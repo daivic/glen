@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+package auth;
+
+option go_package = "github.com/daivic/glen/backend/proto/auth";
+
+// AuthService provides authentication functionality
+service AuthService {
+  // Register creates a new user account
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  
+  // Login authenticates a user and returns a token
+  rpc Login(LoginRequest) returns (LoginResponse);
+  
+  // Validate checks if a token is valid
+  rpc Validate(ValidateRequest) returns (ValidateResponse);
+}
+
+// RegisterRequest contains the information needed to create a new user
+message RegisterRequest {
+  string email = 1;
+  string password = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string phone_number = 5;
+}
+
+// RegisterResponse contains the result of a registration attempt
+message RegisterResponse {
+  bool success = 1;
+  string message = 2;
+  string user_id = 3;
+  string access_token = 4;
+}
+
+// LoginRequest contains credentials for authentication
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+// LoginResponse contains the authentication result
+message LoginResponse {
+  bool success = 1;
+  string message = 2;
+  string user_id = 3;
+  string access_token = 4;
+  User user = 5;
+}
+
+// ValidateRequest contains a token to validate
+message ValidateRequest {
+  string access_token = 1;
+}
+
+// ValidateResponse contains the validation result
+message ValidateResponse {
+  bool valid = 1;
+  string user_id = 2;
+  string message = 3;
+}
+
+// User represents basic user information
+message User {
+  string user_id = 1;
+  string email = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string phone_number = 5;
+  string created_at = 6;
+  string updated_at = 7;
+}

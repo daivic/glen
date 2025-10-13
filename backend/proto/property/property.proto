@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package property;
+
+option go_package = "github.com/daivic/glen/backend/proto/property";
+
+// PropertyService handles property-related operations
+service PropertyService {
+  // List properties owned by the authenticated user
+  rpc ListMyProperties(ListMyPropertiesRequest) returns (ListPropertiesResponse);
+  
+  // List available properties for potential guests
+  rpc ListAvailableProperties(ListAvailablePropertiesRequest) returns (ListPropertiesResponse);
+  
+  // Get details of a specific property
+  rpc GetProperty(GetPropertyRequest) returns (PropertyResponse);
+}
+
+// Property type enum
+enum PropertyType {
+  PROPERTY_TYPE_UNSPECIFIED = 0;
+  ROOM = 1;
+  HOME = 2;
+  APARTMENT = 3;
+}
+
+// Property message
+message Property {
+  string property_id = 1;
+  string host_id = 2;
+  PropertyType property_type = 3;
+  string address_line1 = 4;
+  string address_line2 = 5;
+  string city = 6;
+  string state = 7;
+  string zipcode = 8;
+  string country = 9;
+  double latitude = 10;
+  double longitude = 11;
+  int32 baths_half = 12;
+  int32 baths_full = 13;
+  int32 bedrooms = 14;
+  int32 square_footage = 15;
+  string additional_info = 16;
+  repeated string amenities = 17;
+  string rent_amount = 18;  // Using string for decimal values
+  bool is_available = 19;
+  int32 lease_duration_months = 20;
+  string created_at = 21;
+  string updated_at = 22;
+}
+
+// Request to list user's own properties
+message ListMyPropertiesRequest {
+  int32 page = 1;      // Page number (1-based)
+  int32 page_size = 2; // Number of items per page (default: 20, max: 100)
+}
+
+// Request to list available properties
+message ListAvailablePropertiesRequest {
+  int32 page = 1;      // Page number (1-based)
+  int32 page_size = 2; // Number of items per page (default: 20, max: 100)
+  
+  // Optional filters
+  string city = 3;
+  string state = 4;
+  PropertyType property_type = 5;
+  string min_rent = 6; // Decimal as string
+  string max_rent = 7; // Decimal as string
+  int32 min_bedrooms = 8;
+  int32 max_bedrooms = 9;
+}
+
+// Response for listing properties
+message ListPropertiesResponse {
+  repeated Property properties = 1;
+  int32 total_count = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+  bool has_next_page = 5;
+}
+
+// Request to get a specific property
+message GetPropertyRequest {
+  string property_id = 1;
+}
+
+// Response for getting a property
+message PropertyResponse {
+  Property property = 1;
+}
