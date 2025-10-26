@@ -52,7 +52,10 @@ glen/
    make run
    ```
 
-The API will be available at `http://localhost:8080`
+The API will be available at:
+
+- **REST API**: `http://localhost:8080` (recommended for frontend)
+- **gRPC API**: `localhost:50051` (for direct gRPC clients)
 
 ### Available Make Commands
 
@@ -82,7 +85,7 @@ Run `make help` in the backend directory to see all available commands:
 
 ## Tech Stack
 
-- **Backend**: Go, PostgreSQL, REST API
+- **Backend**: Go, PostgreSQL, gRPC + REST API (via gRPC-Gateway)
 - **Frontend**: React Native (coming soon)
 - **Infrastructure**: Docker, Cloud deployment (TBD)
 
@@ -97,6 +100,7 @@ Run `make help` in the backend directory to see all available commands:
 ### Technical Documentation
 
 - [Backend Data Model TDD](backend/docs/Backend%20Data%20Model%20TDD.md)
+- [Authentication API](backend/docs/Authentication%20API.md)
 
 ## License
 

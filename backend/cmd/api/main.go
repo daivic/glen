@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
+	"time"
 
+	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/reflection"
 
 	"github.com/daivic/glen/backend/internal/auth"
@@ -66,6 +70,17 @@ func main() {
 		}
 	}()
 
+	// Start HTTP gateway server
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		grpcPort := getEnv("GRPC_PORT", "50051")
+		grpcEndpoint := fmt.Sprintf("localhost:%s", grpcPort)
+		if err := startHTTPServer(ctx, grpcEndpoint); err != nil {
+			log.Printf("HTTP server error: %v", err)
+		}
+	}()
+
 	// Wait for servers to finish
 	wg.Wait()
 	log.Println("All servers stopped")
@@ -114,6 +129,53 @@ func startGRPCServer(ctx context.Context, db *database.DB) error {
 		log.Println("Stopping gRPC server...")
 		grpcServer.GracefulStop()
 		return nil
+	case err := <-errChan:
+		return err
+	}
+}
+
+func startHTTPServer(ctx context.Context, grpcEndpoint string) error {
+	httpPort := getEnv("HTTP_PORT", "8080")
+
+	// Create a new gRPC-gateway mux
+	mux := runtime.NewServeMux()
+
+	// Set up gRPC dial options (insecure for local connection)
+	opts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+
+	// Register auth service gateway
+	if err := authPb.RegisterAuthServiceHandlerFromEndpoint(ctx, mux, grpcEndpoint, opts); err != nil {
+		return fmt.Errorf("failed to register auth service gateway: %w", err)
+	}
+
+	// Register property service gateway
+	if err := propertyPb.RegisterPropertyServiceHandlerFromEndpoint(ctx, mux, grpcEndpoint, opts); err != nil {
+		return fmt.Errorf("failed to register property service gateway: %w", err)
+	}
+
+	// Create HTTP server
+	httpServer := &http.Server{
+		Addr:    fmt.Sprintf(":%s", httpPort),
+		Handler: mux,
+	}
+
+	log.Printf("HTTP gateway server starting on port %s", httpPort)
+
+	// Start server in a goroutine
+	errChan := make(chan error, 1)
+	go func() {
+		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			errChan <- err
+		}
+	}()
+
+	// Wait for context cancellation or error
+	select {
+	case <-ctx.Done():
+		log.Println("Stopping HTTP server...")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return httpServer.Shutdown(shutdownCtx)
 	case err := <-errChan:
 		return err
 	}

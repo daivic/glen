@@ -4,16 +4,33 @@ package auth;
 
 option go_package = "github.com/daivic/glen/backend/proto/auth";
 
+import "google/api/annotations.proto";
+
 // AuthService provides authentication functionality
 service AuthService {
   // Register creates a new user account
-  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc Register(RegisterRequest) returns (RegisterResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/register"
+      body: "*"
+    };
+  }
   
   // Login authenticates a user and returns a token
-  rpc Login(LoginRequest) returns (LoginResponse);
+  rpc Login(LoginRequest) returns (LoginResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/login"
+      body: "*"
+    };
+  }
   
   // Validate checks if a token is valid
-  rpc Validate(ValidateRequest) returns (ValidateResponse);
+  rpc Validate(ValidateRequest) returns (ValidateResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/validate"
+      body: "*"
+    };
+  }
 }
 
 // RegisterRequest contains the information needed to create a new user

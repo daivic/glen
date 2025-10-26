@@ -4,16 +4,30 @@ package property;
 
 option go_package = "github.com/daivic/glen/backend/proto/property";
 
+import "google/api/annotations.proto";
+
 // PropertyService handles property-related operations
 service PropertyService {
   // List properties owned by the authenticated user
-  rpc ListMyProperties(ListMyPropertiesRequest) returns (ListPropertiesResponse);
+  rpc ListMyProperties(ListMyPropertiesRequest) returns (ListPropertiesResponse) {
+    option (google.api.http) = {
+      get: "/v1/properties/my"
+    };
+  }
   
   // List available properties for potential guests
-  rpc ListAvailableProperties(ListAvailablePropertiesRequest) returns (ListPropertiesResponse);
+  rpc ListAvailableProperties(ListAvailablePropertiesRequest) returns (ListPropertiesResponse) {
+    option (google.api.http) = {
+      get: "/v1/properties/available"
+    };
+  }
   
   // Get details of a specific property
-  rpc GetProperty(GetPropertyRequest) returns (PropertyResponse);
+  rpc GetProperty(GetPropertyRequest) returns (PropertyResponse) {
+    option (google.api.http) = {
+      get: "/v1/properties/{property_id}"
+    };
+  }
 }
 
 // Property type enum

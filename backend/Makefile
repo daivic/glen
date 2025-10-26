@@ -48,8 +48,10 @@ deps:
 proto:
 	@echo "Generating protobuf code..."
 	@for proto in $(PROTO_FILES); do \
-		protoc --go_out=. --go_opt=paths=source_relative \
+		protoc -I. -I./proto \
+			--go_out=. --go_opt=paths=source_relative \
 			--go-grpc_out=. --go-grpc_opt=paths=source_relative \
+			--grpc-gateway_out=. --grpc-gateway_opt=paths=source_relative \
 			$$proto; \
 	done
 
