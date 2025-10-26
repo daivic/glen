@@ -18,6 +18,34 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+    networks:
+      - glen
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: glen_api
+    restart: unless-stopped
+    ports:
+      - "50051:50051"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: glen_user
+      DB_PASSWORD: glen_password
+      DB_NAME: glen
+      DB_SSLMODE: disable
+      GRPC_PORT: 50051
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - glen
 
 volumes:
   postgres_data:
+
+networks:
+  glen:
+    driver: bridge

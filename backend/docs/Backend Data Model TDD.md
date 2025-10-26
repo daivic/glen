@@ -1,10 +1,16 @@
-Technical Design Document: Glen Backend Data Model and Interactions
+# Technical Design Document: Glen Backend Data Model and Interactions
 
-This document outlines the proposed data model for the Glen backend, focusing on the core functionalities identified as Phase 1 (P0s) in the Glen Product Requirement Document (PRD) and Glen Roadmap. It also details the backend interactions required to support these functionalities.1. Introduction
+This document outlines the proposed data model for the Glen backend, focusing on the core functionalities identified as Phase 1 (P0s) in the Glen Product Requirement Document (PRD) and Glen Roadmap. It also details the backend interactions required to support these functionalities.
 
-Glen is a property management platform designed to streamline the rental process for landlords (hosts) and tenants (guests). This TDD covers the foundational data structures and API interactions necessary to support the MVP features, including property listing, tenant application, basic communication, and initial lease management.2. Core Entities and Data Model
+## 1. Introduction
 
-The following entities represent the primary data structures for Glen's backend. Relationships between entities are indicated.2.1. User
+Glen is a property management platform designed to streamline the rental process for landlords (hosts) and tenants (guests). This TDD covers the foundational data structures and API interactions necessary to support the MVP features, including property listing, tenant application, basic communication, and initial lease management.
+
+## 2. Core Entities and Data Model
+
+The following entities represent the primary data structures for Glen's backend. Relationships between entities are indicated.
+
+### 2.1. User
 
 Represents platform users who can act as hosts (property owners) and/or guests (tenants). A user's role is determined by their relationships: owning properties makes them a host, having applications or leases makes them a guest.
 
@@ -19,7 +25,7 @@ Represents platform users who can act as hosts (property owners) and/or guests (
 | `created_at`    | Timestamp | Timestamp of user creation.              | Not Null, Default: Current Timestamp                               |
 | `updated_at`    | Timestamp | Timestamp of last user update.           | Not Null, Default: Current Timestamp, On Update: Current Timestamp |
 
-2.2. Property
+### 2.2. Property
 
 Represents a rental property listed by a host.
 
@@ -43,7 +49,7 @@ Represents a rental property listed by a host.
 | `created_at`     | Timestamp                    | Timestamp of property listing.                                             | Not Null, Default: Current Timestamp                               |
 | `updated_at`     | Timestamp                    | Timestamp of last property update.                                         | Not Null, Default: Current Timestamp, On Update: Current Timestamp |
 
-2.3. PropertyImage
+### 2.3. PropertyImage
 
 Stores URLs of images associated with a property.
 
@@ -55,7 +61,7 @@ Stores URLs of images associated with a property.
 | `order_index` | Integer   | Order in which the image should be displayed.         | Optional                                     |
 | `uploaded_at` | Timestamp | Timestamp when the image was uploaded.                | Not Null, Default: Current Timestamp         |
 
-2.4. Application
+### 2.4. Application
 
 Represents a tenant's application for a property.
 
@@ -71,7 +77,7 @@ Represents a tenant's application for a property.
 | `submitted_at`       | Timestamp                                     | Timestamp when the application was submitted.                                                                     | Not Null, Default: Current Timestamp                               |
 | `updated_at`         | Timestamp                                     | Timestamp of last application update.                                                                             | Not Null, Default: Current Timestamp, On Update: Current Timestamp |
 
-2.5. Lease
+### 2.5. Lease
 
 Represents a lease agreement for a property.
 
@@ -89,7 +95,7 @@ Represents a lease agreement for a property.
 | `created_at`         | Timestamp       | Timestamp when the lease record was created.                      | Not Null, Default: Current Timestamp                               |
 | `updated_at`         | Timestamp       | Timestamp of last lease update.                                   | Not Null, Default: Current Timestamp, On Update: Current Timestamp |
 
-2.6. Message
+### 2.6. Message
 
 Represents a communication message between a host and a guest.
 
@@ -104,7 +110,7 @@ Represents a communication message between a host and a guest.
 | `sent_at`        | Timestamp | Timestamp when the message was sent.                              | Not Null, Default: Current Timestamp               |
 | `is_read`        | Boolean   | Indicates if the message has been read by the receiver.           | Not Null, Default: False                           |
 
-2.7. Payment
+### 2.7. Payment
 
 Represents a payment made by a guest to a host.
 

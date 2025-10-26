@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/reflection"
 
 	"github.com/daivic/glen/backend/internal/auth"
 	"github.com/daivic/glen/backend/internal/database"
@@ -38,6 +39,8 @@ func main() {
 	}
 	defer db.Close()
 
+	log.Printf("Database connected to %s:%s", dbConfig.Host, dbConfig.Port)
+
 	// Create a context that will be cancelled on interrupt
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -45,7 +48,7 @@ func main() {
 	// Handle shutdown gracefully
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
-	
+
 	go func() {
 		<-sigChan
 		log.Println("Shutting down servers...")
@@ -63,7 +66,6 @@ func main() {
 		}
 	}()
 
-
 	// Wait for servers to finish
 	wg.Wait()
 	log.Println("All servers stopped")
@@ -71,7 +73,7 @@ func main() {
 
 func startGRPCServer(ctx context.Context, db *database.DB) error {
 	grpcPort := getEnv("GRPC_PORT", "50051")
-	
+
 	lis, err := net.Listen("tcp", fmt.Sprintf(":%s", grpcPort))
 	if err != nil {
 		return fmt.Errorf("failed to listen on port %s: %w", grpcPort, err)
@@ -84,14 +86,17 @@ func startGRPCServer(ctx context.Context, db *database.DB) error {
 	grpcServer := grpc.NewServer(
 		grpc.UnaryInterceptor(middleware.AuthInterceptor(tokenManager)),
 	)
-	
+
 	// Register auth service
 	authService := services.NewAuthService(db)
 	authPb.RegisterAuthServiceServer(grpcServer, authService)
-	
+
 	// Register property service
 	propertyService := services.NewPropertyService(db)
 	propertyPb.RegisterPropertyServiceServer(grpcServer, propertyService)
+
+	// Register reflection
+	reflection.Register(grpcServer)
 
 	log.Printf("gRPC server starting on port %s", grpcPort)
 
@@ -113,7 +118,6 @@ func startGRPCServer(ctx context.Context, db *database.DB) error {
 		return err
 	}
 }
-
 
 func getEnv(key, fallback string) string {
 	if value := os.Getenv(key); value != "" {
