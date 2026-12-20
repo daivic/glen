@@ -127,7 +127,13 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 			}
 			return notify(guest, "Leases", "Lease PDF uploaded")
 		}
+	case "read":
+		_, err = tx.Exec("update messages set is_read=true where receiver_id=$1 and sender_id=$2 and property_id=$3 and not is_read", u, a.To, a.Property)
+		return err
 	case "message":
+		if len(a.Notes) > 8000 {
+			return validation("Messages can contain up to 8,000 bytes.")
+		}
 		if strings.TrimSpace(a.Notes) != "" && a.To != u {
 			err = change(tx, `insert into messages(property_id,sender_id,receiver_id,content) select $1,$2,$3,$4 where
  ($3::uuid=$5 and ($6 or exists(select from messages where property_id=$1 and receiver_id=$2) or exists(select from applications where property_id=$1 and guest_id=$2) or exists(select from leases where property_id=$1 and guest_id=$2)))

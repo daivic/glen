@@ -1,0 +1,320 @@
+import React, { useState, useEffect, useRef } from "react";
+import { X, Feather, ArrowUp, ArrowRight } from "lucide-react";
+import { money, date, month, today, sum } from "./common";
+import { monthAt, forecast, statement, label } from "./finance";
+
+async function answer(question, ctx) {
+  const q = question.toLowerCase();
+  const property = ctx.data.properties
+    .filter((p) => (ctx.host ? p.host_id === ctx.user : p.host_id !== ctx.user))
+    .find(
+      (p) =>
+        q.includes(p.name.toLowerCase()) ||
+        q.includes(p.address_line1.toLowerCase()),
+    );
+  const select = (xs) =>
+    property ? xs.filter((x) => x.property_id === property.property_id) : xs;
+  const scoped = {
+    ...ctx,
+    props: select(ctx.props),
+    leases: select(ctx.leases),
+    payments: select(ctx.payments),
+    expenses: select(ctx.expenses),
+  };
+  const { host, props, leases, payments, prop, byLease } = scoped;
+  const target = q.includes("last month") ? monthAt(month, -1) : month;
+  const detail = statement(scoped, target);
+  const { classify } = await import("./semantic");
+  const { key, score } = await classify(
+    property ? q.replace(property.name.toLowerCase(), "the property") : q,
+  );
+  const result = (body, page) => ({
+    body: (property ? property.name + "\n" : "") + body,
+    page,
+    score,
+  });
+  const list = (xs, fn) =>
+    xs.slice(0, 8).map(fn).join("\n") +
+    (xs.length > 8 ? "\n+ " + (xs.length - 8) + " more" : "");
+  if (score > 0.34)
+    switch (key) {
+      case "overdue": {
+        const late = payments.filter(
+          (p) =>
+            !p.paid_on && p.payment_date < today && p.payment_type === "Rent",
+        );
+        return result(
+          late.length
+            ? money(sum(late)) +
+                " in overdue rent as of " +
+                date(today) +
+                ".\n" +
+                list(
+                  late,
+                  (p) =>
+                    byLease(p)?.tenant +
+                    " · " +
+                    prop(p).name +
+                    " · " +
+                    money(p.amount) +
+                    " due " +
+                    date(p.payment_date),
+                )
+            : "No overdue rent as of " + date(today) + ".",
+          "Payments",
+        );
+      }
+      case "next": {
+        const p = payments
+          .filter((x) => !x.paid_on && x.payment_date >= today)
+          .sort((a, b) => a.payment_date.localeCompare(b.payment_date))[0];
+        return result(
+          p
+            ? prop(p).name +
+                " · " +
+                p.payment_type +
+                " of " +
+                money(p.amount) +
+                " is due " +
+                date(p.payment_date) +
+                "."
+            : "No upcoming unpaid installments.",
+          "Payments",
+        );
+      }
+      case "collected":
+        return result(
+          label(target, true) +
+            " · " +
+            money(detail.income) +
+            " in rent " +
+            (host ? "collected" : "paid") +
+            ", excluding deposits.",
+          "Payments",
+        );
+      case "leases": {
+        const l = leases.filter((l) => l.end_date >= today);
+        return result(
+          l.length
+            ? "Upcoming lease end dates\n" +
+                list(
+                  l,
+                  (x) =>
+                    date(x.end_date) + " · " + prop(x).name + " · " + x.tenant,
+                )
+            : "No upcoming lease expirations.",
+          "Leases",
+        );
+      }
+      case "repairs": {
+        let r = select(ctx.repairs).filter((x) => x.status !== "Resolved");
+        if (q.includes("urgent")) r = r.filter((x) => x.priority === "Urgent");
+        return result(
+          r.length
+            ? "Unresolved requests\n" +
+                list(
+                  r,
+                  (x) => x.title + " · " + prop(x).name + " · " + x.priority,
+                )
+            : "No matching open repairs.",
+          "Maintenance",
+        );
+      }
+      case "apps": {
+        const a = select(ctx.applications).filter(
+          (x) => x.status === "PENDING",
+        );
+        return result(
+          a.length +
+            " pending applications.\n" +
+            list(a, (x) => x.name + " · " + prop(x).name),
+          "Applications",
+        );
+      }
+      case "docs": {
+        const files = select(ctx.data.files);
+        return result(
+          files.length +
+            " private files.\n" +
+            list(files, (f) => f.name + " · " + f.category),
+          "Documents",
+        );
+      }
+    }
+  if (host && score > 0.34)
+    switch (key) {
+      case "summary":
+      case "occupancy": {
+        const n = props.filter((p) => p.occupied).length;
+        return result(
+          n +
+            " of " +
+            props.length +
+            " occupied (" +
+            Math.round((n * 100) / (props.length || 1)) +
+            "%).\n" +
+            (key === "summary"
+              ? money(detail.net) +
+                " net cash flow for " +
+                label(target, true) +
+                "."
+              : list(
+                  props.filter((p) => !p.booked && p.is_available),
+                  (x) => x.name + " · vacant",
+                )),
+          "Properties",
+        );
+      }
+      case "renters":
+        return result(
+          list(
+            leases.filter((l) => l.start_date <= today && l.end_date >= today),
+            (x) => x.tenant + " · " + prop(x).name,
+          ) || "No current tenants.",
+          "Tenants",
+        );
+      case "costs":
+      case "profit":
+        return result(
+          label(target, true) +
+            " · " +
+            money(detail.income) +
+            " collected less " +
+            money(detail.spent) +
+            " in expenses gives " +
+            money(detail.net) +
+            " net cash flow.",
+          "Expenses",
+        );
+      case "forecast": {
+        const n = q.includes("next month") ? 1 : 12,
+          rows = forecast(scoped, month, { horizon: n });
+        return result(
+          "Projected net cash flow over " +
+            (n === 1 ? "the next month" : "12 months") +
+            " is " +
+            money(rows.reduce((s, r) => s + r.net, 0)) +
+            ". This assumes 80% renewals, flat rents and the six-month average expense level.",
+          "Projections",
+        );
+      }
+    }
+  return result(
+    "I can check payments, leases, applications, documents and maintenance" +
+      (host ? ", plus occupancy and forecasts" : "") +
+      ". Try a question below.",
+  );
+}
+export function Assistant({ dialogue, setDialogue, dismiss, ...ctx }) {
+  const [question, set] = useState(""),
+    [busy, wait] = useState(false),
+    end = useRef();
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [dialogue, busy]);
+  useEffect(() => {
+    const esc = (e) => {
+      if (e.key === "Escape") dismiss();
+    };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, []);
+  async function send(q) {
+    if (!q.trim() || busy) return;
+    wait(true);
+    set("");
+    setDialogue((d) => [...d, { question: q }]);
+    try {
+      const reply = await answer(q, ctx);
+      setDialogue((d) => [...d, reply]);
+    } catch (e) {
+      console.error(e);
+      setDialogue((d) => [
+        ...d,
+        {
+          body: "The local language model could not load. Refresh and try again.",
+        },
+      ]);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div
+      className="shade ai"
+      onMouseDown={(e) => e.target === e.currentTarget && dismiss()}
+    >
+      <section role="dialog" aria-label="Ask Glen">
+        <div className="between">
+          <h2>
+            <Feather /> Ask Glen
+          </h2>
+          <button aria-label="Close assistant" onClick={dismiss}>
+            <X />
+          </button>
+        </div>
+        <div className="talk">
+          {!dialogue.length && (
+            <>
+              <h1>What would you like to know?</h1>
+              <p>
+                Ask about your {ctx.host ? "portfolio" : "rental"} or mention a
+                property by name. Questions are processed on this device.
+              </p>
+            </>
+          )}
+          {dialogue.map((m, i) => (
+            <div key={i} className={m.question ? "question" : "reply"}>
+              {m.question || m.body}
+              {m.page && (
+                <button className="link" onClick={() => ctx.go(m.page)}>
+                  View {m.page.toLowerCase()} <ArrowRight />
+                </button>
+              )}
+            </div>
+          ))}
+          {busy && <p>Checking your records…</p>}
+          <div ref={end} />
+        </div>
+        <div className="ideas">
+          {[
+            ctx.host
+              ? "Who is behind on rent?"
+              : "When is my next payment due?",
+            ctx.host
+              ? "Forecast next month’s cash flow"
+              : "Which leases are ending soon?",
+            "Any urgent repairs?",
+          ].map((q) => (
+            <button key={q} disabled={busy} onClick={() => send(q)}>
+              {q}
+            </button>
+          ))}
+        </div>
+        <form
+          className="flex"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(question);
+          }}
+        >
+          <input
+            autoFocus
+            placeholder="Ask a question…"
+            maxLength={400}
+            value={question}
+            onChange={(e) => set(e.target.value)}
+          />
+          <button
+            aria-label="Send question"
+            disabled={busy}
+            className="primary"
+          >
+            <ArrowUp />
+          </button>
+        </form>
+        <small>Local AI · Check amounts against the source records.</small>
+      </section>
+    </div>
+  );
+}

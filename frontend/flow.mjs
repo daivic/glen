@@ -17,6 +17,7 @@ async function save(p, label) {
   await p.locator("[role=dialog]").waitFor({ state: "detached" });
 }
 const nav = async (p, n) => {
+  await p.locator("header").waitFor();
   if (await p.locator(".mobile").isVisible()) await click(p, "Menu");
   await p.locator("nav button").filter({ hasText: n }).click();
 };
@@ -24,7 +25,7 @@ const api = async (p, path, body) =>
   p.evaluate(
     async ([path, body]) => {
       const res = await fetch(path, {
-        headers: { Authorization: "Bearer " + localStorage.glen },
+        headers: { "X-Glen": "1" },
         ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
       });
       return res.ok ? (path === "/api/state" ? res.json() : true) : false;
@@ -36,7 +37,7 @@ async function account(name, role) {
   let p = await browser.newPage({
     viewport: { width: role === "Host" ? 1280 : 390, height: 900 },
   });
-  p.setDefaultTimeout(4000);
+  p.setDefaultTimeout(10000);
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("response", async (r) => {
     if (r.status() >= 400 && r.status() !== 404)
@@ -91,10 +92,22 @@ try {
   await nav(r, "Applications");
   await row(r, name);
   await click(r, "Message Taylor Lee");
+  await nav(h, "Messages");
   await fill(r, { notes: "Can we schedule a tour?" });
   await click(r, "Send");
   await r.locator(".stream .self").waitFor();
-  await h.reload();
+  await h
+    .locator(".threads .row")
+    .filter({ hasText: "Can we schedule a tour?" })
+    .click({ timeout: 6000 });
+  await fill(h, { notes: "Tomorrow at 4 PM" });
+  await click(h, "Send");
+  await r
+    .locator(".stream")
+    .getByText("Tomorrow at 4 PM")
+    .waitFor({ timeout: 5000 });
+  await h.locator(".stream .self").getByText(/Read/).waitFor({ timeout: 5000 });
+  console.log("Live chat and read receipts passed");
   await nav(h, "Applications");
   await row(h, name);
   await save(h, "Approve");
@@ -105,19 +118,17 @@ try {
   let data = await state(h),
     lease = data.leases[0],
     pay = data.payments.at(-1);
-  assert.equal(data.messages.length, 1);
+  assert.equal(data.messages.length, 2);
   assert(data.payments.length >= 4);
   assert.equal(data.properties[0].occupied, true);
   console.log("Messaging, application, lease and schedule saved");
   await nav(h, "Leases");
   await row(h, name);
-  await h
-    .locator("[name=document]")
-    .setInputFiles({
-      name: "lease.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-1.4\n%%EOF"),
-    });
+  await h.locator("[name=document]").setInputFiles({
+    name: "lease.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n%%EOF"),
+  });
   await save(h, "Upload lease PDF");
   const path = "/api/pdf?id=" + lease.lease_id;
   assert(await api(r, path));
@@ -161,6 +172,48 @@ try {
   assert.equal((await state(r)).repairs[0].status, "Resolved");
   assert.equal((await state(h)).expenses[0].amount, 150);
   assert.equal((await state(r)).expenses.length, 0);
+  await nav(h, "Documents");
+  await click(h, "Upload file");
+  const fixture = await browser.newPage();
+  await fixture.setContent(
+    "<p>Monthly rent: $2,000.00</p><p>Deposit: $500</p><p>Pets are allowed with written permission.</p>",
+  );
+  const buffer = await fixture.pdf();
+  await fixture.close();
+  await h
+    .locator("[name=file]")
+    .setInputFiles({ name: "house.pdf", mimeType: "application/pdf", buffer });
+  await h.locator("[name=property]").selectOption(p.property_id);
+  await click(h, "Upload and parse");
+  await h.getByText("Review extracted values").waitFor();
+  const doc = (await state(h)).files[0];
+  assert(doc.preview.includes("2,000"));
+  assert.equal(await api(r, "/api/files?id=" + doc.id), false);
+  assert.equal((await state(r)).files.length, 0);
+  await fill(h, { question: "Are pets allowed?" });
+  await click(h, "Ask");
+  await h
+    .locator("blockquote")
+    .filter({ hasText: "written permission" })
+    .waitFor({ timeout: 30000 });
+  await h.getByText("Review terms for River Lee").click();
+  assert.equal(+(await h.locator("[name=rent]").inputValue()), 2000);
+  assert.equal(+(await h.locator("[name=deposit]").inputValue()), 500);
+  await click(h, "Close");
+  await nav(h, "Projections");
+  await h.getByLabel("Horizon").selectOption("6");
+  assert.equal(await h.locator("tbody tr").count(), 6);
+  await h.getByLabel("Renewal likelihood").fill("0");
+  await h.getByLabel("Ask Glen").click();
+  await h.getByText("Forecast next month’s cash flow").click();
+  await h
+    .locator(".reply")
+    .getByText("View projections")
+    .waitFor({ timeout: 30000 });
+  await click(h, "Close assistant");
+  console.log(
+    "PDF extraction, file isolation, scenario switch and local AI passed",
+  );
   await nav(h, "Overview");
   await click(h, "Add property");
   await fill(h, {
@@ -198,7 +251,20 @@ try {
     .inputValue();
   await click(h, "Close");
   await click(h, "Settings");
+  const cookies = await h.context().cookies();
+  const session = cookies.find((c) => c.name === "glen_session");
+  assert(session.httpOnly);
+  assert.equal(await h.evaluate(() => localStorage.glen), undefined);
   await click(h, "Sign out");
+  await h.getByText("Welcome back").waitFor();
+  assert.equal(
+    (
+      await fetch(base + "/api/state", {
+        headers: { Cookie: "glen_session=" + session.value },
+      })
+    ).status,
+    401,
+  );
   await click(h, "Reset with recovery code");
   await fill(h, { current: code, password: "Updated-12345" });
   await click(h, "Reset password");

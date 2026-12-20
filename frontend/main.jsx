@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  FolderOpen,
+  ChartSpline,
+  Feather,
   LayoutDashboard,
   Building2,
   Users,
@@ -25,6 +28,11 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
+import "@fontsource-variable/source-serif-4/index.css";
+import "./earth.css";
+import { Documents } from "./Documents";
+import { Projections } from "./Projections";
+import { Assistant } from "./Assistant";
 import {
   Logo,
   setBusinessDate,
@@ -51,6 +59,8 @@ const invite = params.get("invite");
 const listing = params.get("listing");
 const icons = {
   Overview: LayoutDashboard,
+  Documents: FolderOpen,
+  Projections: ChartSpline,
   Properties: Building2,
   "Find a home": House,
   Tenants: Users,
@@ -75,7 +85,7 @@ const filters = {
   Applications: ["Pending", "Approved", "Rejected", "Withdrawn"],
   Payments: ["Unpaid", "Paid", "Overdue", "Scheduled"],
   Maintenance: ["Open", "Resolved"],
-  Leases: ["Active", "Upcoming", "Expired"],
+  Leases: ["Expiring", "Active", "Upcoming", "Expired"],
   Tenants: ["Active", "Upcoming", "Expired"],
 };
 
@@ -89,9 +99,9 @@ function App() {
       invite || listing ? "Renter" : localStorage.role || "Host",
     );
   async function refresh() {
-    const token = localStorage.glen;
+    const token = localStorage.session;
     const next = await api("state");
-    if (localStorage.glen === token) {
+    if (localStorage.session === token) {
       setBusinessDate(next.me[0].today);
       setData(next);
     }
@@ -99,8 +109,8 @@ function App() {
   async function login(url, body = {}, as = role) {
     try {
       setError("");
-      const res = await api(url, body);
-      localStorage.glen = res.accessToken;
+      await api(url, body);
+      localStorage.session = Date.now();
       localStorage.role = as;
       delete localStorage.out;
       setRole(as);
@@ -112,10 +122,11 @@ function App() {
   useEffect(() => {
     api("config")
       .then(async (c) => {
-        if (localStorage.glen) {
+        delete localStorage.glen;
+        if (c.authenticated) {
           if (invite || listing) localStorage.role = "Renter";
           await refresh();
-        } else if (c.demo && !localStorage.out && !listing && !invite)
+        } else if (c.demo && params.get("demo") === "host")
           await login("demo", {}, "Host");
         setConfig(c);
       })
@@ -124,15 +135,18 @@ function App() {
   useEffect(() => {
     if (!data) return;
     const sync = (e) => {
-      if (e.key === "glen") location.reload();
+      if (e.key === "session") location.reload();
     };
     window.addEventListener("storage", sync);
     const poll = () => {
       if (!document.hidden) refresh().catch(() => {});
     };
+    const feed = new EventSource("/api/events");
+    feed.onmessage = () => refresh().catch(() => {});
     const id = setInterval(poll, 15000);
     window.addEventListener("focus", poll);
     return () => {
+      feed.close();
       clearInterval(id);
       window.removeEventListener("focus", poll);
       window.removeEventListener("storage", sync);
@@ -197,12 +211,15 @@ function App() {
     );
   return (
     <div className="auth">
+      <div className="art">
+        <img src="/hills.svg" alt="" />
+      </div>
       <form
         className="panel"
         onSubmit={(e) => {
           e.preventDefault();
           login(
-            "/v1/auth/" + (register ? "register" : "login"),
+            register ? "register" : "login",
             Object.fromEntries(new FormData(e.target)),
           );
         }}
@@ -231,12 +248,13 @@ function App() {
             <Field label="Last name" name="lastName" />
           </div>
         )}
-        <Field label="Email" name="email" type="email" />
+        <Field label="Email" name="email" type="email" autoComplete="email" />
         <Field
           label="Password"
           name="password"
           type="password"
           minLength={register ? 8 : 1}
+          autoComplete={register ? "new-password" : "current-password"}
         />
         {error && <p role="alert">{error}</p>}
         <button className="primary">
@@ -265,6 +283,11 @@ function App() {
           </button>
         )}
         {config?.demo && (
+          <small className="demo-note">
+            Preview workspace · Use fictional details only.
+          </small>
+        )}
+        {config?.demo && (
           <button
             type="button"
             className="secondary"
@@ -282,6 +305,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     user = me.user_id,
     host = role === "Host";
   const home = host ? "Overview" : "Find a home";
+  const [assistant, showAssistant] = useState(false);
+  const [dialogue, setDialogue] = useState([]);
   const [rentOnly, setRentOnly] = useState(false);
   const [page, setPage] = useState(params.has("payment") ? "Payments" : home),
     [modal, setModal] = useState(null),
@@ -329,6 +354,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     setModal({ title, item });
     setError("");
     setMenu(false);
+    showAssistant(false);
   }
   function close() {
     setModal(null);
@@ -342,8 +368,15 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     }
   }, [modal]);
   function go(p, f = "All") {
-    setRentOnly(page === "Overview" && p === "Payments");
-    setPeriod(page === "Overview" && p === "Payments" ? selected : "All dates");
+    showAssistant(false);
+    setRentOnly(
+      page === "Overview" && p === "Payments" && ["Paid", "Unpaid"].includes(f),
+    );
+    setPeriod(
+      page === "Overview" && p === "Payments" && ["Paid", "Unpaid"].includes(f)
+        ? selected
+        : "All dates",
+    );
     setPage(p);
     setFilter(f);
     setMenu(false);
@@ -417,8 +450,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     try {
       const res = await api(path, body);
       if (path === "password") {
-        delete localStorage.glen;
-        localStorage.out = 1;
+        await api("logout", {});
+        localStorage.session = Date.now();
         location.assign("/");
         return;
       }
@@ -428,7 +461,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
       }
       await refresh();
       close();
-      setToast(msg);
+      if (path !== "message") setToast(msg);
       return true;
     } catch (e) {
       setError(e.message);
@@ -446,18 +479,19 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   const nav = host
     ? [
         ["Overview", "Properties", "Tenants", "Applications", "Leases"],
-        ["Payments", "Expenses"],
-        ["Maintenance", "Messages"],
+        ["Payments", "Expenses", "Projections"],
+        ["Maintenance", "Messages", "Documents"],
       ]
     : [
         ["Find a home", "Applications", "Leases"],
         ["Payments"],
-        ["Maintenance", "Messages"],
+        ["Maintenance", "Messages", "Documents"],
       ];
   const action = !host && page === "Leases" ? null : create[page];
   const matches = (...values) =>
     values.join(" ").toLowerCase().includes(search.toLowerCase());
   const context = {
+    refresh,
     data,
     props,
     applications,
@@ -535,6 +569,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           byLease(x)?.tenant,
         ) &&
         (filter === "All" ||
+          (filter === "Expiring" && reminders.includes(x)) ||
           state.toUpperCase() === filter.toUpperCase() ||
           (filter === "Open" && state === "In progress") ||
           (filter === "Unpaid" && !x.paid_on)) &&
@@ -593,7 +628,9 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                     key === "Applications" && host
                       ? pending.length
                       : key === "Messages"
-                        ? unread.filter((x) => x.page === "Messages").length
+                        ? messages.filter(
+                            (m) => m.receiver_id === user && !m.is_read,
+                          ).length
                         : 0;
                 return (
                   <button
@@ -610,18 +647,11 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             </React.Fragment>
           ))}
         </nav>
+        <div className="landscape" />
         <div className="bottom">
           <button onClick={() => open("Settings")}>
             <Settings />
             Settings
-          </button>
-          <button onClick={() => open("Account")}>
-            <span className="avatar">{initial(me.name)}</span>
-            <span className="grow">
-              <b>{me.name}</b>
-              <small>{host ? "Property manager" : "Renter"}</small>
-            </span>
-            <ChevronDown />
           </button>
         </div>
       </aside>
@@ -634,14 +664,29 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           >
             <Menu />
           </button>
-          <button className="search" onClick={() => open("Search")}>
+          <div className="brand-mobile">
+            <Logo />
+          </div>
+          <button
+            aria-label="Search"
+            className="search"
+            onClick={() => open("Search")}
+          >
             <Search />
             <span>
               Search {host ? "properties, tenants..." : "listings..."}
             </span>
             <kbd>⌘ K</kbd>
           </button>
-          <div className="flex">
+          <div className="flex head-tools">
+            <button
+              className="ask"
+              onClick={() => showAssistant(true)}
+              aria-label="Ask Glen"
+            >
+              <Feather />
+              <span>Ask Glen</span>
+            </button>
             <button
               className="bell"
               aria-label="Notifications"
@@ -661,6 +706,10 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
               onClick={() => open("Account")}
             >
               <span className="avatar">{initial(me.name)}</span>
+              <span className="accountname">
+                {me.name}
+                <small>{host ? "Property manager" : "Renter"}</small>
+              </span>
               <ChevronDown />
             </button>
           </div>
@@ -704,7 +753,11 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             </div>
           </div>
           {error && !modal && <p role="alert">{error}</p>}
-          {page === "Overview" ? (
+          {page === "Documents" ? (
+            <Documents {...context} />
+          ) : page === "Projections" ? (
+            <Projections {...context} />
+          ) : page === "Overview" ? (
             <React.Suspense
               fallback={<div className="empty">Loading portfolio…</div>}
             >
@@ -921,6 +974,14 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           </section>
         </div>
       )}
+      {assistant && (
+        <Assistant
+          {...context}
+          dialogue={dialogue}
+          setDialogue={setDialogue}
+          dismiss={() => showAssistant(false)}
+        />
+      )}
       {toast && (
         <div className="toast" role="status">
           {toast}
@@ -952,12 +1013,29 @@ function Inbox({
       .querySelector(".stream")
       ?.lastElementChild?.scrollIntoView({ block: "nearest" });
   }, [list.length, thread]);
+  useEffect(() => {
+    if (thread && list.some((m) => m.receiver_id === user && !m.is_read))
+      api("read", { to: thread.to, property: thread.property_id }).catch(
+        () => {},
+      );
+  }, [thread, list.length]);
   return (
     <div className="panel inbox">
       <div className="threads">
         {[...conversations].map(([k, x]) => (
           <Row
             key={k}
+            left={<span className="avatar">{initial(x.name)}</span>}
+            right={
+              messages.some(
+                (m) =>
+                  m.property_id === x.property_id &&
+                  m.sender_id === x.to &&
+                  !m.is_read,
+              ) ? (
+                <i />
+              ) : null
+            }
             title={x.name}
             sub={prop(x).name + " · " + x.notes}
             onClick={() => setThread(x)}
@@ -977,11 +1055,15 @@ function Inbox({
                 className={m.sender_id === user ? "self" : ""}
               >
                 {m.content}
-                <small>{new Date(m.sent_at).toLocaleString()}</small>
+                <small>
+                  {new Date(m.sent_at).toLocaleString()}
+                  {m.sender_id === user && (m.is_read ? " · Read" : " · Sent")}
+                </small>
               </div>
             ))}
           </div>
           <form
+            key={thread.to + thread.property_id}
             className="flex"
             onSubmit={async (e) => {
               e.preventDefault();

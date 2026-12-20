@@ -16,10 +16,11 @@ import (
 type server struct {
 	db     *sql.DB
 	tokens *auth.TokenManager
+	live   *feeds
 }
 
 func Handler(db *sql.DB, gateway http.Handler) http.Handler {
-	s := server{db, auth.NewTokenManager(db)}
+	s := server{db, auth.NewTokenManager(db), &feeds{channels: make(map[chan bool]string)}}
 	mux := http.NewServeMux()
 	mux.Handle("/v1/", gateway)
 	mux.HandleFunc("/api/", s.api)
@@ -27,7 +28,7 @@ func Handler(db *sql.DB, gateway http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'")
 		if strings.HasPrefix(r.URL.Path, "/v1/") {
 			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		}
@@ -48,8 +49,20 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
 	demo := os.Getenv("GLEN_DEMO") == "1"
+	if r.Method != "GET" && path != "stripe-hook" && r.Header.Get("X-Glen") != "1" && !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+		http.Error(w, "Invalid request", 403)
+		return
+	}
+	if path == "login" || path == "register" {
+		s.login(w, r, path)
+		return
+	}
+	if path == "logout" && r.Method == "POST" {
+		s.session(w, r, "")
+		return
+	}
 	if path == "config" {
-		reply(w, map[string]bool{"demo": demo, "stripe": stripeEnabled()})
+		reply(w, map[string]bool{"authenticated": s.identity(r) != "", "demo": demo, "stripe": stripeEnabled()})
 		return
 	}
 	if demo && (path == "demo" || path == "renter") && r.Method == "POST" {
@@ -59,8 +72,7 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Demo data unavailable", 404)
 			return
 		}
-		t, _ := s.tokens.GenerateToken(id, email)
-		reply(w, map[string]string{"accessToken": t})
+		s.session(w, r, id.String())
 		return
 	}
 	if strings.HasPrefix(path, "image/") {
@@ -81,12 +93,19 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		s.recovery(w, r, "")
 		return
 	}
-	c, err := s.tokens.ValidateToken(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
-	if err != nil {
+	u := s.identity(r)
+	if u == "" {
 		http.Error(w, "Please sign in again", 401)
 		return
 	}
-	u := c.UserID
+	if path == "events" {
+		s.stream(w, r, u)
+		return
+	}
+	if path == "files" {
+		s.files(w, r, u)
+		return
+	}
 	if path == "recovery" {
 		s.recovery(w, r, u)
 		return
@@ -114,7 +133,7 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		data := map[string]json.RawMessage{}
 		for key, q := range queries {
 			var raw []byte
-			err = s.db.QueryRowContext(r.Context(), "SELECT coalesce(json_agg(t),'[]') FROM ("+q+") t", u).Scan(&raw)
+			err := s.db.QueryRowContext(r.Context(), "SELECT coalesce(json_agg(t),'[]') FROM ("+q+") t", u).Scan(&raw)
 			if err != nil {
 				log.Println(key, err)
 				http.Error(w, "Could not load records", 500)
@@ -168,11 +187,16 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unable to save. Check the details and refresh for recent changes.", 409)
 		return
 	}
+	if path == "message" || path == "read" {
+		s.live.signal(a.To)
+		s.live.signal(u)
+	}
 	reply(w, map[string]string{"url": url})
 }
 
 var queries = map[string]string{
-	"me": "select user_id,name,email,phone_number,current_date as today from users join people using(user_id) where user_id=$1",
+	"files": "select id,property_id,name,category,created,octet_length(content) bytes,left(extracted,4000) preview from files where owner_id=$1 order by created desc",
+	"me":    "select user_id,name,email,phone_number,current_date as today from users join people using(user_id) where user_id=$1",
 	"properties": `select * from rentals p where host_id=$1 or (is_available and not booked)
  or exists(select from applications a where a.property_id=p.property_id and guest_id=$1)
  or exists(select from leases l where l.property_id=p.property_id and guest_id=$1)

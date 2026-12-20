@@ -252,9 +252,9 @@ export default function Details({
           )}
           <button
             className="secondary"
-            onClick={() => {
-              localStorage.out = 1;
-              delete localStorage.glen;
+            onClick={async () => {
+              await api("logout", {});
+              localStorage.session = Date.now();
               location.assign("/");
             }}
           >
@@ -704,14 +704,28 @@ export default function Details({
           {preview}
           <b>{x.name}</b>
           <div className="pair">
-            <Field type="date" label="Start date" name="start" value={today} />
-            <Field type="date" label="End date" name="end" />
+            <Field
+              type="date"
+              label="Start date"
+              name="start"
+              value={x.parsed?.start || today}
+            />
+            <Field
+              type="date"
+              label="End date"
+              name="end"
+              value={x.parsed?.end}
+            />
           </div>
-          <Amount label="Monthly rent ($)" name="rent" value={p.rent_amount} />
+          <Amount
+            label="Monthly rent ($)"
+            name="rent"
+            value={x.parsed?.rent || p.rent_amount}
+          />
           <Amount
             label="Security deposit ($)"
             name="deposit"
-            value={0}
+            value={x.parsed?.deposit || 0}
             min="0"
           />
           <p>
@@ -916,8 +930,13 @@ export default function Details({
         run(repair ? "repair" : "expense", v),
       )(
         <>
-          <Field label="Property" name="property" options={options} />
-          <Field label="Description" name="title" />
+          <Field
+            label="Property"
+            name="property"
+            options={options}
+            value={x.property_id}
+          />
+          <Field label="Description" name="title" value={x.name} />
           {repair ? (
             <>
               <Field
@@ -929,13 +948,17 @@ export default function Details({
             </>
           ) : (
             <>
-              <Amount label="Amount ($)" name="amount" />
+              <Amount
+                label="Amount ($)"
+                name="amount"
+                value={x.parsed?.amount}
+              />
               <Field
                 label="Date"
                 name="date"
                 type="date"
                 max={today}
-                value={today}
+                value={x.parsed?.date || today}
               />
             </>
           )}

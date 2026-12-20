@@ -7,6 +7,7 @@ RUN --mount=type=bind,source=backend,target=/src \
     cd /src && CGO_ENABLED=0 go build -o /glen-api ./cmd/api && chmod 755 /glen-api
 
 FROM alpine:3.23
+RUN apk add --no-cache poppler-utils tesseract-ocr tesseract-ocr-data-eng
 WORKDIR /app
 COPY --from=builder /glen-api .
 COPY --from=web /web ./web

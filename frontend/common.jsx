@@ -41,10 +41,7 @@ export const status = (p) =>
 export function Logo() {
   return (
     <div className="logo">
-      <svg viewBox="0 0 40 40" width="37" fill="currentColor">
-        <path d="M2 17 20 3l18 14v7L20 10 2 24zM6 24l14-11 14 11v12h-7V26l-7-5-7 5v10H6zM16 28l4-3 4 3v8h-8z" />
-      </svg>
-      Glen
+      <img src="/logo.svg" alt="glen" />
     </div>
   );
 }
@@ -56,7 +53,7 @@ export function Tag({ children }) {
         "tag " +
         (/paid|occupied|approved|resolved|active/.test(s)
           ? "good"
-          : /open|pending|vacant|normal|due/.test(s)
+          : /open|pending|vacant|normal|^due$/.test(s)
             ? "warn"
             : /urgent|overdue|rejected/.test(s)
               ? "bad"
@@ -140,16 +137,16 @@ export function Field({
 export const Amount = (props) => (
   <Field type="number" step=".01" min=".01" max="99999999.99" {...props} />
 );
-export async function api(path, data, token = localStorage.glen) {
+export async function api(path, data) {
   const r = await fetch(path.startsWith("/") ? path : "/api/" + path, {
     headers: {
-      Authorization: "Bearer " + (token || ""),
+      "X-Glen": "1",
       "Content-Type": "application/json",
     },
     ...(data ? { method: "POST", body: JSON.stringify(data) } : {}),
   });
   if (r.status === 401) {
-    delete localStorage.glen;
+    localStorage.session = Date.now();
     localStorage.out = 1;
     location.reload();
   }

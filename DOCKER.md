@@ -8,7 +8,13 @@ docker compose ps
 docker compose logs --tail=100 api
 ```
 
-The web app listens on port 3000 by default. Compose reads the root .env file. Set WEB_PORT or PG_LOCAL_PORT to override the published ports. Change DB_PASSWORD before creating a database. Changing the variable later does not change the database user's password. Set JWT_SECRET to a long, securely generated random value. With no value, sessions expire on API restart. Sessions otherwise last 24 hours. Password changes invalidate older sessions and recovery codes.
+The web app listens on port 3000 by default. Compose reads the root .env file. Set WEB_PORT or PG_LOCAL_PORT to override the published ports. Change DB_PASSWORD before creating a database. Changing the variable later does not change the database user's password.
+
+Browser sign-in issues a random seven-day HttpOnly, SameSite=Lax cookie. PostgreSQL stores the session digest. Signing out revokes the session, and password changes invalidate older sessions and recovery codes. Browser writes to /api use the X-Glen header. Serve the app and API from the same origin. Set PUBLIC_URL to the HTTPS origin in production and ensure the trusted proxy overwrites X-Forwarded-Proto. Verify the Secure cookie flag after deployment.
+
+Set JWT_SECRET to a long, securely generated random value for the original /v1 API. Its bearer tokens expire in 24 hours, or on API restart if no secret was configured.
+
+For live messages, disable proxy buffering on /api/events and set the idle timeout above the 20-second heartbeat. Live event delivery runs in one API process. Clients also poll while visible.
 
 ## Optional demo
 
@@ -20,17 +26,18 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < back
 GLEN_DEMO=1 docker compose up -d --build api
 ```
 
-Open the account menu and choose **Open renter demo** to see the other side. All edits persist. Use a separate database for real use.
+Select **Explore host demo** at sign-in. Open the account menu and choose **Open renter demo** to see the other side. All edits persist. Use a separate database for real use.
 
 ## Migrations and backups
 
-New databases run all files under backend/migrations in filename order. For a database that already has 001_init.sql only, stop writes, back up and apply the following once. Check that you can restore backups in isolation.
+New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 003_accounts.sql, run only the 004_workspace.sql migration between backup and restart. Check that you can restore backups in isolation.
 
 ```sh
 docker compose stop api
 docker compose exec -T postgres pg_dump -U glen_user -Fc glen > glen-backup.dump
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/002_portal.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/003_accounts.sql
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/004_workspace.sql
 docker compose up -d --build api
 ```
 
@@ -48,4 +55,4 @@ Restart the API after changing configuration. Validate checkout, expiration and 
 
 ## Before real deployment
 
-Put the web port behind an HTTPS reverse proxy with rate limiting and a request size limit allowing 12 MiB. Restrict registration to the intended audience at the deployment boundary. Keep gRPC internal. Use private database networking, TLS for remote database connections, encrypted volumes and backups, monitoring, and malware scanning for user files. Listing photos are accessible to anyone with the image URL. Never upload private documents as photos. The web client stores a bearer token in local storage. Review session handling, privacy, financial controls, lease terms, regulatory obligations and incident response before inviting real tenants.
+Put the web port behind an HTTPS reverse proxy with rate limiting and a request size limit allowing 12 MiB. Restrict registration to the intended audience at the deployment boundary. Keep gRPC internal. Use private database networking, TLS for remote database connections, encrypted volumes and backups, monitoring, and malware scanning for user files. Listing photos are accessible to anyone with the image URL. Never upload private documents as photos. Keep document parsers updated and set CPU and memory limits for the API. Restrict access to backups of uploaded files and extracted text. Review session handling, privacy, financial controls, lease terms, regulatory obligations and incident response before inviting real tenants.

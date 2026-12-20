@@ -1,0 +1,301 @@
+import React, { useState } from "react";
+import { Upload, Download, FileText, Trash2, ArrowRight } from "lucide-react";
+import { api, download, Row, date, Empty } from "./common";
+import { parseFields } from "./parseFields";
+
+function AskDocument({ text }) {
+  const [result, show] = useState(""),
+    [busy, wait] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    const question = e.target.elements.question.value.trim();
+    if (!question || busy) return;
+    wait(true);
+    try {
+      const { retrieve } = await import("./semantic");
+      const line = await retrieve(question, text);
+      show(
+        line
+          ? "“" + line + "”"
+          : "No close match found. Check the document text below.",
+      );
+    } catch {
+      show("The local model could not load. Please try again.");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div className="excerpt">
+      <h3>Ask Glen about this file</h3>
+      <form className="flex" onSubmit={submit}>
+        <input
+          required
+          maxLength={250}
+          name="question"
+          placeholder="What does it say about pets?"
+        />
+        <button disabled={busy} className="secondary">
+          {busy ? "Reading…" : "Ask"}
+        </button>
+      </form>
+      {result && (
+        <>
+          <small>Closest passage · Check the surrounding terms</small>
+          <blockquote>{result}</blockquote>
+        </>
+      )}
+    </div>
+  );
+}
+export function Documents({
+  data,
+  props,
+  leases,
+  prop,
+  host,
+  refresh,
+  open,
+  applications,
+  toast,
+}) {
+  const [current, set] = useState(null),
+    [q, search] = useState(""),
+    [upload, toggle] = useState(false),
+    [busy, wait] = useState(false),
+    [error, fail] = useState(""),
+    [confirm, ask] = useState(false);
+  const options = host
+    ? props
+    : data.properties.filter((p) =>
+        leases.some((l) => l.property_id === p.property_id),
+      );
+  const parsed = parseFields(current?.text || "");
+  const list = data.files.filter((f) =>
+    [f.name, f.category, prop(f).name, f.preview]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.toLowerCase()),
+  );
+  const perform = async (fn) => {
+    fail("");
+    wait(true);
+    try {
+      await fn();
+    } catch (e) {
+      fail(e.message);
+    } finally {
+      wait(false);
+    }
+  };
+  async function request(path, method, body) {
+    const res = await fetch("/api/files" + path, {
+      method,
+      body,
+      headers: { "X-Glen": "1" },
+    });
+    if (!res.ok) throw Error(await res.text());
+    return res;
+  }
+  return (
+    <div className="documents">
+      <div className="tools">
+        <input
+          placeholder="Search files and extracted text"
+          value={q}
+          onChange={(e) => search(e.target.value)}
+        />
+        <button
+          className="primary"
+          onClick={() => {
+            toggle(!upload);
+            fail("");
+          }}
+        >
+          <Upload />
+          {upload ? "Cancel" : "Upload file"}
+        </button>
+      </div>
+      {upload && (
+        <form
+          className="panel upload"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const body = new FormData(e.target);
+            perform(async () => {
+              const result = await (await request("", "POST", body)).json();
+              await refresh();
+              toggle(false);
+              ask(false);
+              set({
+                ...result,
+                name: body.get("file").name,
+                category: body.get("category"),
+                property_id: body.get("property"),
+              });
+              toast("Saved privately");
+            });
+          }}
+        >
+          <label className="drop">
+            PDF, JPG, PNG, TXT or CSV · Up to 8 MB
+            <input
+              type="file"
+              required
+              accept=".pdf,.jpg,.jpeg,.png,.txt,.csv"
+              name="file"
+            />
+          </label>
+          <label>
+            Category
+            <select name="category">
+              {["Lease", "Invoice", "Receipt", "Inspection", "Other"].map(
+                (k) => (
+                  <option key={k}>{k}</option>
+                ),
+              )}
+            </select>
+          </label>
+          <label>
+            Property
+            <select name="property">
+              <option value="">Unassigned</option>
+              {options.map((p) => (
+                <option value={p.property_id} key={p.property_id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button disabled={busy} className="primary">
+            {busy ? "Reading file…" : "Upload and parse"}
+          </button>
+        </form>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <p className="explain">
+        Only you can see these files. To share a signed agreement, use the PDF
+        upload in Leases.
+      </p>
+      <div className="file-grid">
+        <section>
+          {list.length ? (
+            list.map((f) => (
+              <Row
+                key={f.id}
+                left={<FileText />}
+                title={f.name}
+                sub={[prop(f).name, f.category, date(f.created)]
+                  .filter(Boolean)
+                  .join(" · ")}
+                onClick={() =>
+                  perform(async () => {
+                    ask(false);
+                    set({ ...f, ...(await api("files?id=" + f.id + "&text")) });
+                  })
+                }
+              />
+            ))
+          ) : (
+            <Empty>
+              {q ? "No matching files" : "Upload your first document"}
+            </Empty>
+          )}
+        </section>
+        {current ? (
+          <section className="panel">
+            <div className="between">
+              <h2>{current.name}</h2>
+              <div className="flex">
+                <button
+                  aria-label="Download file"
+                  onClick={() =>
+                    perform(async () =>
+                      download(
+                        await (
+                          await request("?id=" + current.id, "GET")
+                        ).blob(),
+                        current.name,
+                      ),
+                    )
+                  }
+                >
+                  <Download />
+                </button>
+                <button aria-label="Delete file" onClick={() => ask(!confirm)}>
+                  <Trash2 />
+                </button>
+              </div>
+            </div>
+            {confirm && (
+              <button
+                className="danger"
+                disabled={busy}
+                onClick={() =>
+                  perform(async () => {
+                    await request("?id=" + current.id, "DELETE");
+                    await refresh();
+                    set(null);
+                    ask(false);
+                  })
+                }
+              >
+                Permanently delete file
+              </button>
+            )}
+            {Object.values(parsed).some(Boolean) && (
+              <>
+                <h3>Review extracted values</h3>
+                <dl>
+                  {Object.entries(parsed)
+                    .filter(([, v]) => v)
+                    .map(([k, v]) => (
+                      <div key={k}>
+                        <dt>{k}</dt>
+                        <dd>{v}</dd>
+                      </div>
+                    ))}
+                </dl>
+                {host && parsed.amount && props.length > 0 && (
+                  <button
+                    className="link"
+                    onClick={() => open("Add expense", { ...current, parsed })}
+                  >
+                    Review expense <ArrowRight />
+                  </button>
+                )}
+                {host &&
+                  parsed.rent &&
+                  applications
+                    .filter(
+                      (a) =>
+                        a.status === "APPROVED" &&
+                        a.property_id === current.property_id,
+                    )
+                    .map((a) => (
+                      <button
+                        key={a.application_id}
+                        className="link"
+                        onClick={() => open("Lease terms", { ...a, parsed })}
+                      >
+                        Review terms for {a.name} <ArrowRight />
+                      </button>
+                    ))}
+              </>
+            )}
+            {current.text && (
+              <AskDocument key={current.id} text={current.text} />
+            )}
+            <h3>Document text</h3>
+            <pre>
+              {current.text ||
+                "No text detected. Try uploading a clear photo of the page."}
+            </pre>
+          </section>
+        ) : (
+          <Empty>Select a file to review its contents</Empty>
+        )}
+      </div>
+    </div>
+  );
+}
