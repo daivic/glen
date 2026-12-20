@@ -1,0 +1,188 @@
+package portal
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/daivic/glen/backend/internal/auth"
+	"github.com/google/uuid"
+)
+
+type server struct {
+	db     *sql.DB
+	tokens *auth.TokenManager
+}
+
+func Handler(db *sql.DB, gateway http.Handler) http.Handler {
+	s := server{db, auth.NewTokenManager(db)}
+	mux := http.NewServeMux()
+	mux.Handle("/v1/", gateway)
+	mux.HandleFunc("/api/", s.api)
+	mux.Handle("/", http.FileServer(http.Dir(env("WEB_DIR", "../frontend/dist"))))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'")
+		if strings.HasPrefix(r.URL.Path, "/v1/") {
+			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+func env(key, fallback string) string {
+	if s := os.Getenv(key); s != "" {
+		return s
+	}
+	return fallback
+}
+func reply(w http.ResponseWriter, data any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(data)
+}
+func (s server) api(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	path := strings.TrimPrefix(r.URL.Path, "/api/")
+	demo := os.Getenv("GLEN_DEMO") == "1"
+	if path == "config" {
+		reply(w, map[string]bool{"demo": demo, "stripe": stripeEnabled()})
+		return
+	}
+	if demo && (path == "demo" || path == "renter") && r.Method == "POST" {
+		var id uuid.UUID
+		email := path + "@demo.glen.invalid"
+		if s.db.QueryRow("select user_id from users where email=$1 and password_hash='!demo'", email).Scan(&id) != nil {
+			http.Error(w, "Demo data unavailable", 404)
+			return
+		}
+		t, _ := s.tokens.GenerateToken(id, email)
+		reply(w, map[string]string{"accessToken": t})
+		return
+	}
+	if strings.HasPrefix(path, "image/") {
+		var b []byte
+		if s.db.QueryRow("SELECT photo FROM property_images WHERE image_id=$1 AND photo IS NOT NULL", strings.TrimPrefix(path, "image/")).Scan(&b) != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", http.DetectContentType(b))
+		w.Write(b)
+		return
+	}
+	if path == "stripe-hook" && stripeEnabled() {
+		s.webhook(w, r)
+		return
+	}
+	if path == "reset" {
+		s.recovery(w, r, "")
+		return
+	}
+	c, err := s.tokens.ValidateToken(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+	if err != nil {
+		http.Error(w, "Please sign in again", 401)
+		return
+	}
+	u := c.UserID
+	if path == "recovery" {
+		s.recovery(w, r, u)
+		return
+	}
+	if path == "invitation" {
+		var property, title, owner string
+		if s.db.QueryRow("select property_id,name,owner from rentals join invitations using(property_id) where token=$1 and expires>now() and host_id<>$2", r.URL.Query().Get("token"), u).Scan(&property, &title, &owner) != nil {
+			http.Error(w, "Invitation unavailable. Sign in with a different account or request a new link.", 404)
+			return
+		}
+		reply(w, map[string]string{"property": property, "name": title, "owner": owner})
+		return
+	}
+	if path == "invite" && r.Method == "POST" {
+		var token string
+		if s.db.QueryRow(`insert into invitations(property_id) select property_id from properties where property_id=$1 and host_id=$2
+ on conflict(property_id) do update set token=default,expires=default returning token`, r.URL.Query().Get("property"), u).Scan(&token) != nil {
+			http.Error(w, "Unable to create invitation", 403)
+			return
+		}
+		reply(w, map[string]string{"token": token})
+		return
+	}
+	if path == "state" {
+		data := map[string]json.RawMessage{}
+		for key, q := range queries {
+			var raw []byte
+			err = s.db.QueryRowContext(r.Context(), "SELECT coalesce(json_agg(t),'[]') FROM ("+q+") t", u).Scan(&raw)
+			if err != nil {
+				log.Println(key, err)
+				http.Error(w, "Could not load records", 500)
+				return
+			}
+			data[key] = raw
+		}
+		reply(w, data)
+		return
+	}
+	if path == "pdf" {
+		var b []byte
+		if s.db.QueryRow("select document from leases where lease_id=$1 and $2 in (guest_id,host_id) and document is not null", r.URL.Query().Get("id"), u).Scan(&b) != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/pdf")
+		w.Header().Set("Content-Disposition", "attachment; filename=lease.pdf")
+		w.Write(b)
+		return
+	}
+	var a action
+	if r.Method != "POST" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 12<<20)).Decode(&a) != nil {
+		http.Error(w, "Invalid request or file too large", 400)
+		return
+	}
+	tx, err := s.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		http.Error(w, "Database unavailable", 503)
+		return
+	}
+	defer tx.Rollback()
+	var url string
+	if path == "checkout" && stripeEnabled() {
+		url, err = checkout(tx, u, a.ID)
+	} else {
+		err = a.run(tx, u, path, demo && !stripeEnabled())
+	}
+	if err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
+		var problem validation
+		if errors.As(err, &problem) {
+			http.Error(w, string(problem), 422)
+			return
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			log.Print(path, ": ", err)
+		}
+		http.Error(w, "Unable to save. Check the details and refresh for recent changes.", 409)
+		return
+	}
+	reply(w, map[string]string{"url": url})
+}
+
+var queries = map[string]string{
+	"me": "select user_id,name,email,phone_number,current_date as today from users join people using(user_id) where user_id=$1",
+	"properties": `select * from rentals p where host_id=$1 or (is_available and not booked)
+ or exists(select from applications a where a.property_id=p.property_id and guest_id=$1)
+ or exists(select from leases l where l.property_id=p.property_id and guest_id=$1)
+ or exists(select from messages m where m.property_id=p.property_id and $1 in(sender_id,receiver_id))
+ order by created_at desc`,
+	"applications": `select a.*,p.host_id,u.name,u2.email from applications a join properties p using(property_id) join people u on u.user_id=guest_id join users u2 on u2.user_id=guest_id where $1 in(guest_id,host_id) order by submitted_at desc`,
+	"leases":       "select * from agreements where $1 in(guest_id,host_id) order by end_date",
+	"payments":     "select p.*,l.property_id from payments p join leases l using(lease_id) where $1 in(p.guest_id,p.host_id) order by payment_date desc",
+	"expenses":     "select e.* from expenses e join properties using(property_id) where host_id=$1 order by incurred desc",
+	"repairs":      "select r.*,host_id,name from repairs r join properties p using(property_id) join people on user_id=reporter where $1 in(host_id,reporter) order by created desc",
+	"messages":     "select m.*,s.name as sender,t.name as receiver from messages m join people s on sender_id=s.user_id join people t on receiver_id=t.user_id where $1 in(sender_id,receiver_id) order by sent_at",
+	"notices":      "select * from notices where recipient=$1 order by created desc limit 60",
+}

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"log"
+	"net/mail"
+	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 	"google.golang.org/grpc/codes"
@@ -28,7 +30,7 @@ type AuthService struct {
 func NewAuthService(db *database.DB) *AuthService {
 	return &AuthService{
 		userRepo:     repository.NewUserRepository(db),
-		tokenManager: auth.NewTokenManager(),
+		tokenManager: auth.NewTokenManager(db.DB),
 	}
 }
 
@@ -42,13 +44,18 @@ func (s *AuthService) Register(ctx context.Context, req *pb.RegisterRequest) (*p
 		}, nil
 	}
 
+	req.Email = strings.TrimSpace(req.Email)
+	address, err := mail.ParseAddress(req.Email)
+	if err != nil || address.Address != req.Email || len(req.Password) < 8 || len(req.Password) > 72 || strings.HasSuffix(req.Email, "@demo.glen.invalid") {
+		return &pb.RegisterResponse{Message: "Use a valid email and an 8–72 byte password."}, nil
+	}
 	// Check if user already exists
 	exists, err := s.userRepo.EmailExists(ctx, req.Email)
 	if err != nil {
 		log.Printf("Database error checking existing user: %v", err)
 		return nil, status.Error(codes.Internal, "Internal server error")
 	}
-	
+
 	if exists {
 		return &pb.RegisterResponse{
 			Success: false,
@@ -142,7 +149,7 @@ func (s *AuthService) Login(ctx context.Context, req *pb.LoginRequest) (*pb.Logi
 		CreatedAt: user.CreatedAt.Format("2006-01-02T15:04:05Z"),
 		UpdatedAt: user.UpdatedAt.Format("2006-01-02T15:04:05Z"),
 	}
-	
+
 	if user.FirstName != nil {
 		pbUser.FirstName = *user.FirstName
 	}

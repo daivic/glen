@@ -1,218 +1,51 @@
-# Docker Setup for Project Glen
+# Operating Glen
 
-## Overview
+Use Docker Compose v2 from the repository root. The build uses BuildKit to compile the React app and Go server. The API container runs as a non-root user. PostgreSQL uses a named volume and binds to loopback on the host.
 
-The Glen project uses Docker and Docker Compose to manage both the PostgreSQL database and the gRPC API server. This ensures consistent environments across development, testing, and production.
-
-## Quick Start
-
-### Prerequisites
-
-- Docker
-- Docker Compose
-
-### Start All Services
-
-```bash
-docker-compose up
+```sh
+docker compose up -d --build --wait
+docker compose ps
+docker compose logs --tail=100 api
 ```
 
-This will:
+The web app listens on port 3000 by default. Compose reads the root .env file. Set WEB_PORT or PG_LOCAL_PORT to override the published ports. Change DB_PASSWORD before creating a database. Changing the variable later does not change the database user's password. Set JWT_SECRET to a long, securely generated random value. With no value, sessions expire on API restart. Sessions otherwise last 24 hours. Password changes invalidate older sessions and recovery codes.
 
-1. Start PostgreSQL database (port 5432)
-2. Build and start the gRPC API (port 50051)
-3. Initialize the database with migrations
+## Optional demo
 
-### Stop All Services
+Use a separate, empty development database with fictional records only. Demo mode gives anyone with access to the server the ability to open the demo accounts and simulate payments. The following seeds the database once. Keep GLEN_DEMO enabled only for this isolated instance.
 
-```bash
-docker-compose down
+```sh
+docker compose up -d --wait postgres
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/scripts/demo.sql
+GLEN_DEMO=1 docker compose up -d --build api
 ```
 
-To also remove data volumes:
+Open the account menu and choose **Open renter demo** to see the other side. All edits persist. Use a separate database for real use.
 
-```bash
-docker-compose down -v
+## Migrations and backups
+
+New databases run all files under backend/migrations in filename order. For a database that already has 001_init.sql only, stop writes, back up and apply the following once. Check that you can restore backups in isolation.
+
+```sh
+docker compose stop api
+docker compose exec -T postgres pg_dump -U glen_user -Fc glen > glen-backup.dump
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/002_portal.sql
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/003_accounts.sql
+docker compose up -d --build api
 ```
 
-## Services
+Keep backups encrypted and outside the source tree. They contain personal information and lease documents. Use `docker compose stop` to stop services while preserving data.
 
-### PostgreSQL (`postgres`)
+## Stripe
 
-- **Port**: 5432
-- **Container**: glen_postgres
-- **Image**: postgres:15-alpine
-- **User**: glen_user
-- **Password**: glen_password
-- **Database**: glen
-- **Health Check**: Every 30s
+Use a single operator's merchant account. All payments settle to that account. Do not enable this for unrelated landlords sharing a deployment. Set GLEN_DEMO=0 and configure the following through secret management or the local Compose environment.
 
-### gRPC API (`api`)
+- PUBLIC_URL should be the externally reachable HTTPS origin without a trailing slash.
+- STRIPE_SECRET_KEY should begin with a Stripe test key during validation.
+- STRIPE_WEBHOOK_SECRET should be the signing secret for the endpoint at PUBLIC_URL followed by /api/stripe-hook. Subscribe to checkout.session.completed and checkout.session.expired.
 
-- **Port**: 50051
-- **Container**: glen_api
-- **Image**: Built from `backend/Dockerfile`
-- **Health Check**: Every 10s
+Restart the API after changing configuration. Validate checkout, expiration and signed event delivery in Stripe test mode before enabling real funds. Glen uses card Checkout with server-side amounts. Only a signed paid event matching the stored session, charge ID, amount and currency marks the charge paid. An open session prevents duplicate manual entry. A canceled browser checkout can be resumed until the session expires. Monitor delivery failures and reconcile missing events in Stripe.
 
-## Development Workflow
+## Before real deployment
 
-### Running Services in Background
-
-```bash
-docker-compose up -d
-```
-
-### View Logs
-
-```bash
-# All services
-docker-compose logs
-
-# API service only
-docker-compose logs api
-
-# PostgreSQL only
-docker-compose logs postgres
-
-# Follow logs in real-time
-docker-compose logs -f
-```
-
-### Rebuilding After Code Changes
-
-```bash
-# Rebuild the API image
-docker-compose build api
-
-# Start with fresh build
-docker-compose up --build api
-```
-
-## Testing gRPC Services
-
-### List Available Services
-
-```bash
-grpcurl -plaintext localhost:50051 list
-```
-
-### Describe a Service
-
-```bash
-grpcurl -plaintext localhost:50051 describe auth.AuthService
-```
-
-### Interactive UI
-
-```bash
-grpcui -plaintext localhost:50051
-```
-
-## Networking
-
-Both services are connected on a custom Docker network called `glen`. This allows:
-
-- Services to communicate by service name (e.g., `postgres:5432`)
-- Isolation from other Docker networks
-- Predictable networking behavior
-
-Inside the container, use:
-
-- Database: `postgres:5432`
-- gRPC API: `glen_api:50051`
-
-From your Mac (localhost):
-
-- Database: `localhost:5432`
-- gRPC API: `localhost:50051`
-
-## Environment Variables
-
-The API service uses these environment variables (set in docker-compose.yml):
-
-```
-DB_HOST: postgres          # Internal Docker hostname
-DB_PORT: 5432
-DB_USER: glen_user
-DB_PASSWORD: glen_password
-DB_NAME: glen
-DB_SSLMODE: disable
-GRPC_PORT: 50051
-```
-
-To override these locally, create a `.env` file:
-
-```bash
-# .env
-DB_HOST=postgres
-GRPC_PORT=50051
-```
-
-## Common Issues
-
-### Port Already in Use
-
-```bash
-# Kill local processes holding ports
-lsof -i :5432 -t | xargs kill -9
-lsof -i :50051 -t | xargs kill -9
-
-# Then restart docker-compose
-docker-compose up -d
-```
-
-### Database Connection Issues
-
-```bash
-# Check PostgreSQL is healthy
-docker-compose logs postgres | grep "ready to accept"
-
-# Verify network connectivity
-docker-compose exec api ping postgres
-```
-
-### Container Won't Start
-
-```bash
-# Check build errors
-docker-compose build --no-cache api
-
-# View service logs
-docker-compose logs api
-```
-
-## Performance Tips
-
-1. **Rebuild only when needed**:
-
-   ```bash
-   docker-compose up  # Uses cached layers
-   docker-compose up --build  # Force rebuild
-   ```
-
-2. **Clean up unused images/containers**:
-
-   ```bash
-   docker system prune
-   ```
-
-3. **Check resource usage**:
-   ```bash
-   docker stats
-   ```
-
-## Production Considerations
-
-For production deployment:
-
-1. Use secrets management (not env vars)
-2. Set proper resource limits
-3. Use health checks for container orchestration
-4. Consider multi-stage builds (already implemented)
-5. Minimize image size (using Alpine)
-
-## Additional Resources
-
-- [Docker Documentation](https://docs.docker.com/)
-- [Docker Compose Documentation](https://docs.docker.com/compose/)
-- [gRPC Documentation](https://grpc.io/docs/)
+Put the web port behind an HTTPS reverse proxy with rate limiting and a request size limit allowing 12 MiB. Restrict registration to the intended audience at the deployment boundary. Keep gRPC internal. Use private database networking, TLS for remote database connections, encrypted volumes and backups, monitoring, and malware scanning for user files. Listing photos are accessible to anyone with the image URL. Never upload private documents as photos. The web client stores a bearer token in local storage. Review session handling, privacy, financial controls, lease terms, regulatory obligations and incident response before inviting real tenants.

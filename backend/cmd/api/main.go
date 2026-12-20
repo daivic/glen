@@ -20,6 +20,7 @@ import (
 	"github.com/daivic/glen/backend/internal/auth"
 	"github.com/daivic/glen/backend/internal/database"
 	"github.com/daivic/glen/backend/internal/middleware"
+	"github.com/daivic/glen/backend/internal/portal"
 	"github.com/daivic/glen/backend/internal/services"
 	authPb "github.com/daivic/glen/backend/proto/auth"
 	propertyPb "github.com/daivic/glen/backend/proto/property"
@@ -76,7 +77,7 @@ func main() {
 		defer wg.Done()
 		grpcPort := getEnv("GRPC_PORT", "50051")
 		grpcEndpoint := fmt.Sprintf("localhost:%s", grpcPort)
-		if err := startHTTPServer(ctx, grpcEndpoint); err != nil {
+		if err := startHTTPServer(ctx, grpcEndpoint, db); err != nil {
 			log.Printf("HTTP server error: %v", err)
 		}
 	}()
@@ -95,7 +96,7 @@ func startGRPCServer(ctx context.Context, db *database.DB) error {
 	}
 
 	// Create token manager for auth
-	tokenManager := auth.NewTokenManager()
+	tokenManager := auth.NewTokenManager(db.DB)
 
 	// Create gRPC server with auth interceptor
 	grpcServer := grpc.NewServer(
@@ -134,7 +135,7 @@ func startGRPCServer(ctx context.Context, db *database.DB) error {
 	}
 }
 
-func startHTTPServer(ctx context.Context, grpcEndpoint string) error {
+func startHTTPServer(ctx context.Context, grpcEndpoint string, db *database.DB) error {
 	httpPort := getEnv("HTTP_PORT", "8080")
 
 	// Create a new gRPC-gateway mux
@@ -156,7 +157,7 @@ func startHTTPServer(ctx context.Context, grpcEndpoint string) error {
 	// Create HTTP server
 	httpServer := &http.Server{
 		Addr:    fmt.Sprintf(":%s", httpPort),
-		Handler: mux,
+		Handler: portal.Handler(db.DB, mux), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 45 * time.Second, IdleTimeout: 90 * time.Second,
 	}
 
 	log.Printf("HTTP gateway server starting on port %s", httpPort)

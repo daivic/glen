@@ -1,107 +1,58 @@
-# Glen - Property Management Platform
+# Glen
 
-Glen is a modern property management platform designed to streamline the rental process for landlords (hosts) and tenants (guests).
+Glen is a mobile-friendly web app for a small rental portfolio. It uses React, Go and PostgreSQL. Each listing represents one independently rentable home, apartment or room. Amounts are in USD.
 
-## Project Structure
+## Start locally
 
-```
-glen/
-├── backend/           # Go backend API
-│   ├── cmd/api/      # Main application entry point
-│   ├── internal/     # Private application code
-│   ├── configs/      # Configuration files
-│   └── docs/         # Technical documentation
-├── frontend/         # React Native mobile app (coming soon)
-└── docker-compose.yml # Local development environment
+Install Docker with Compose v2 and run the following from the repository root.
+
+```sh
+docker compose up --build -d
 ```
 
-## Getting Started
+Open [Glen](http://localhost:3000). A new database starts empty. Register as a host and add a property. Generate a single-use password recovery code under Settings and store it privately. You can switch between host and renter views in the account menu. Use two separate browser profiles for two different people.
 
-### Prerequisites
+If you have a database from an earlier version, apply the missing migrations first. See [installation, configuration and backup](DOCKER.md).
 
-- Go 1.21+ installed
-- Docker and Docker Compose
-- PostgreSQL (via Docker)
+## Try the rental workflow
 
-### Backend Setup
+1. Add a property with rent, address, amenities and photos. Select **List for rent** to show it to renters. Open the property to edit it or copy the listing link. Keep occupied homes and historical records off the market.
+2. A renter opens the link, registers, sends inquiries and applies. The host reviews the application, then approves or rejects it. For an existing tenant, leave the property unlisted and use **Tenants → Invite tenant**. Send the private link directly. The first account to accept it joins as an approved applicant. The link expires after seven days. Creating another link invalidates the old one.
+3. Verify the applicant's identity before entering lease terms. In **Applications**, select an approved renter and set dates, monthly rent and deposit. This creates a lease, unlists the property and closes other pending applications. A renewal can start after the old lease ends. Overlapping dates are rejected.
+4. Under **Leases**, review the payment schedule, print an agreement draft or upload a signed PDF. Only the lease participants can retrieve it. The draft needs local legal review and any required disclosures. Glen does not collect signatures.
+5. **Payments** tracks full installments. Rent starts on the first lease day and repeats monthly through the inclusive end date. A positive deposit is due at move-in. The host can record cash, checks or transfers already received. Stripe Checkout is optional. The dashboard counts rent by receipt date, excludes deposits from revenue and shows unpaid rent by due month. Occupancy and repair counts reflect current status. Export filtered payments and expenses to CSV.
+6. Renters with active leases can report repairs. Hosts can update status, message the tenant and log expenses. Notices include lease expirations within 30 days. Records refresh on focus and every 15 seconds while visible.
 
-1. Clone the repository:
+## Development
 
-   ```bash
-   git clone https://github.com/yourusername/glen.git
-   cd glen
-   ```
+Use Go 1.24.1 or newer, Node 24 and PostgreSQL 15 or newer. The Go HTTP server serves the built frontend, the original gRPC gateway under `/v1` and the property management API under `/api`. It reads environment variables from the process. From the repository root, with default database settings, run these commands.
 
-2. Start the database:
+```sh
+docker compose up -d --wait postgres
+(cd frontend && npm ci && npm run build)
+cd backend
+HTTP_PORT=3000 go run ./cmd/api
+```
 
-   ```bash
-   docker-compose up -d postgres
-   ```
+Rebuild the frontend after editing it. The Go server reads the new assets on each request. Images and PDFs are stored in PostgreSQL. Sample image sources are in [photos.txt](frontend/photos.txt).
 
-3. Set up environment variables:
+## Tests
 
-   ```bash
-   # Create a .env file in the backend directory
-   cp backend/.env.example backend/.env
-   # Update the values as needed
-   ```
+Run `go test ./...` and `go vet ./...` in backend. Set `GLEN_TEST_DSN` to a PostgreSQL test database to include the Stripe test with a local Checkout server, signed webhooks and temporary tables. No Stripe credentials are needed for that test.
 
-4. Run the backend:
-   ```bash
-   cd backend
-   make run
-   ```
+The browser suite creates persistent test accounts and records. Point it at a disposable, migrated instance with demo mode and Stripe disabled. In frontend run the following, or set `CHROMIUM` to the path of an installed browser instead of installing Chromium.
 
-The API will be available at:
+```sh
+npx playwright install chromium
+TEST_URL=http://localhost:3000 npm test
+```
 
-- **REST API**: `http://localhost:8080` (recommended for frontend)
-- **gRPC API**: `localhost:50051` (for direct gRPC clients)
+## Scope
 
-### Available Make Commands
+The starting revision `eb8d038` had account endpoints, read-only property methods, a proposed schema and no frontend. The portal adds listing writes, application decisions, lease and payment transactions, private documents, invitations, maintenance, messaging, notices and reporting. It also resolves the original listing query and generated protobuf build failures.
 
-Run `make help` in the backend directory to see all available commands:
+This is a responsive web MVP. Native store packages, bank reconciliation, deposit refunds, partial payments, prorating, lease cancellation, multi-owner payouts, email verification and fine-grained staff permissions are outside this build. Check [deployment notes](DOCKER.md) before handling real records.
 
-- `make build` - Build the application
-- `make run` - Run the application
-- `make test` - Run tests
-- `make db-up` - Start PostgreSQL database
-- `make db-down` - Stop PostgreSQL database
+[Original product requirements](docs/GLEN%20PRD.md) · [MVP plan](docs/MVP%20Spec.md) · [Roadmap](docs/Glen%20Roadmap.md)
 
-## MVP Features (8-Week Timeline)
-
-### Month 1: Backend Foundation & Core Host Features
-
-- User authentication (registration/login)
-- Property listings management
-- Application submission system
-
-### Month 2: Guest Features, Payments & Deployment
-
-- Guest application tracking
-- Lease management
-- Payment integration
-- In-app messaging
-- Deployment to production
-
-## Tech Stack
-
-- **Backend**: Go, PostgreSQL, gRPC + REST API (via gRPC-Gateway)
-- **Frontend**: React Native (coming soon)
-- **Infrastructure**: Docker, Cloud deployment (TBD)
-
-## Documentation
-
-### Project Documentation
-
-- [Product Requirements Document](docs/GLEN%20PRD.md)
-- [MVP Specification](docs/MVP%20Spec.md)
-- [Roadmap](docs/Glen%20Roadmap.md)
-
-### Technical Documentation
-
-- [Backend Data Model TDD](backend/docs/Backend%20Data%20Model%20TDD.md)
-- [Authentication API](backend/docs/Authentication%20API.md)
-
-## License
-
-This project is proprietary software. All rights reserved.
+Proprietary software. All rights reserved.

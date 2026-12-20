@@ -1,0 +1,1015 @@
+import React, { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  LayoutDashboard,
+  Building2,
+  Users,
+  Files,
+  FileText,
+  Wallet,
+  ReceiptText,
+  Wrench,
+  MessageSquare,
+  Settings,
+  Search,
+  Bell,
+  ChevronDown,
+  CalendarDays,
+  Plus,
+  Menu,
+  X,
+  Download,
+  Send,
+  MapPin,
+  House,
+} from "lucide-react";
+import "@fontsource-variable/inter/index.css";
+import "./style.css";
+import {
+  Logo,
+  setBusinessDate,
+  api,
+  initial,
+  Field,
+  money,
+  date,
+  month,
+  today,
+  status,
+  Tag,
+  Empty,
+  Row,
+  Thumb,
+  download,
+  sum,
+} from "./common";
+import Repairs from "./Repairs";
+const Overview = React.lazy(() => import("./Overview"));
+import Details from "./Details";
+const params = new URLSearchParams(location.search);
+const invite = params.get("invite");
+const listing = params.get("listing");
+const icons = {
+  Overview: LayoutDashboard,
+  Properties: Building2,
+  "Find a home": House,
+  Tenants: Users,
+  Applications: Files,
+  Leases: FileText,
+  Payments: Wallet,
+  Expenses: ReceiptText,
+  Maintenance: Wrench,
+  Messages: MessageSquare,
+};
+const create = {
+  Tenants: "Invite tenant",
+  Overview: "Add property",
+  Properties: "Add property",
+  Maintenance: "New request",
+  Expenses: "Add expense",
+  Leases: "Create lease",
+  Messages: "New message",
+};
+const filters = {
+  Properties: ["Occupied", "Vacant", "Reserved", "Off market"],
+  Applications: ["Pending", "Approved", "Rejected", "Withdrawn"],
+  Payments: ["Unpaid", "Paid", "Overdue", "Scheduled"],
+  Maintenance: ["Open", "Resolved"],
+  Leases: ["Active", "Upcoming", "Expired"],
+  Tenants: ["Active", "Upcoming", "Expired"],
+};
+
+function App() {
+  const [reset, setReset] = useState(false);
+  const [config, setConfig] = useState(),
+    [data, setData] = useState(),
+    [error, setError] = useState(""),
+    [register, setRegister] = useState(!!listing || !!invite),
+    [role, setRole] = useState(
+      invite || listing ? "Renter" : localStorage.role || "Host",
+    );
+  async function refresh() {
+    const token = localStorage.glen;
+    const next = await api("state");
+    if (localStorage.glen === token) {
+      setBusinessDate(next.me[0].today);
+      setData(next);
+    }
+  }
+  async function login(url, body = {}, as = role) {
+    try {
+      setError("");
+      const res = await api(url, body);
+      localStorage.glen = res.accessToken;
+      localStorage.role = as;
+      delete localStorage.out;
+      setRole(as);
+      await refresh();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  useEffect(() => {
+    api("config")
+      .then(async (c) => {
+        if (localStorage.glen) {
+          if (invite || listing) localStorage.role = "Renter";
+          await refresh();
+        } else if (c.demo && !localStorage.out && !listing && !invite)
+          await login("demo", {}, "Host");
+        setConfig(c);
+      })
+      .catch((e) => setError(e.message));
+  }, []);
+  useEffect(() => {
+    if (!data) return;
+    const sync = (e) => {
+      if (e.key === "glen") location.reload();
+    };
+    window.addEventListener("storage", sync);
+    const poll = () => {
+      if (!document.hidden) refresh().catch(() => {});
+    };
+    const id = setInterval(poll, 15000);
+    window.addEventListener("focus", poll);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", poll);
+      window.removeEventListener("storage", sync);
+    };
+  }, [!!data]);
+  if (data && config)
+    return (
+      <Workspace
+        {...{ config, data, refresh, role, login }}
+        key={data.me[0].user_id}
+        switchRole={() => {
+          localStorage.role = role === "Host" ? "Renter" : "Host";
+          location.assign("/");
+        }}
+      />
+    );
+  if (reset)
+    return (
+      <div className="auth">
+        <form
+          className="panel"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await api("reset", Object.fromEntries(new FormData(e.target)));
+              setReset(false);
+              setError("Password reset. Sign in with your new password.");
+            } catch (e) {
+              setError(e.message);
+            }
+          }}
+        >
+          <Logo />
+          <h2>Reset password</h2>
+          <p>Enter the single-use recovery code you saved in Settings.</p>
+          <Field name="current" label="Recovery code" />
+          <Field
+            name="password"
+            type="password"
+            label="New password"
+            minLength={8}
+          />
+          {error && <p role="alert">{error}</p>}
+          <button className="primary">Reset password</button>
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              setReset(false);
+            }}
+          >
+            Back to sign in
+          </button>
+        </form>
+      </div>
+    );
+  if (!config && !error)
+    return (
+      <div className="empty">
+        <Logo />
+      </div>
+    );
+  return (
+    <div className="auth">
+      <form
+        className="panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          login(
+            "/v1/auth/" + (register ? "register" : "login"),
+            Object.fromEntries(new FormData(e.target)),
+          );
+        }}
+      >
+        <Logo />
+        <h1>{register ? "Create your account" : "Welcome back"}</h1>
+        {invite && (
+          <p>Sign in or register as a renter to accept the invitation.</p>
+        )}
+        {listing && <p>Sign in or register to view the shared listing.</p>}
+        <div className="tabs">
+          {["Host", "Renter"].map((r) => (
+            <button
+              key={r}
+              type="button"
+              className={role === r ? "on" : ""}
+              onClick={() => setRole(r)}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+        {register && (
+          <div className="pair">
+            <Field label="First name" name="firstName" />
+            <Field label="Last name" name="lastName" />
+          </div>
+        )}
+        <Field label="Email" name="email" type="email" />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          minLength={register ? 8 : 1}
+        />
+        {error && <p role="alert">{error}</p>}
+        <button className="primary">
+          {register ? "Create account" : "Sign in"}
+        </button>
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            setRegister(!register);
+            setError("");
+          }}
+        >
+          {register ? "Already registered? Sign in" : "Create an account"}
+        </button>
+        {!register && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setError("");
+              setReset(true);
+            }}
+          >
+            Reset with recovery code
+          </button>
+        )}
+        {config?.demo && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => login(role === "Host" ? "demo" : "renter")}
+          >
+            Explore {role.toLowerCase()} demo
+          </button>
+        )}
+      </form>
+    </div>
+  );
+}
+function Workspace({ data, role, config, refresh, login, switchRole }) {
+  const me = data.me[0],
+    user = me.user_id,
+    host = role === "Host";
+  const home = host ? "Overview" : "Find a home";
+  const [rentOnly, setRentOnly] = useState(false);
+  const [page, setPage] = useState(params.has("payment") ? "Payments" : home),
+    [modal, setModal] = useState(null),
+    [filter, setFilter] = useState("All"),
+    [selected, setSelected] = useState(month),
+    [search, setSearch] = useState(""),
+    [menu, setMenu] = useState(false),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [toast, setToast] = useState(""),
+    [thread, setThread] = useState(null),
+    [period, setPeriod] = useState("All dates");
+  const mine = (x) => (host ? x.host_id === user : x.guest_id === user);
+  const props = data.properties.filter((p) =>
+    host
+      ? p.host_id === user
+      : p.host_id !== user && p.is_available && !p.booked,
+  );
+  const applications = data.applications.filter(mine),
+    leases = data.leases.filter(mine),
+    payments = data.payments.filter(mine),
+    repairs = data.repairs.filter((r) =>
+      host ? r.host_id === user : r.reporter === user && r.host_id !== user,
+    ),
+    expenses = data.expenses;
+  const prop = (x) =>
+    data.properties.find((p) => p.property_id === x.property_id) || {};
+  const byLease = (x) => leases.find((l) => l.lease_id === x.lease_id);
+  const messages = data.messages.filter(
+    (m) => host === (prop(m).host_id === user),
+  );
+  const conversations = new Map();
+  for (const m of [...messages].reverse()) {
+    const other = m.sender_id === user ? m.receiver_id : m.sender_id,
+      key = m.property_id + other;
+    if (!conversations.has(key))
+      conversations.set(key, {
+        property_id: m.property_id,
+        to: other,
+        name: m.sender_id === user ? m.receiver : m.sender,
+        notes: m.content,
+      });
+  }
+  function open(title, item = {}) {
+    setModal({ title, item });
+    setError("");
+    setMenu(false);
+  }
+  function close() {
+    setModal(null);
+    setError("");
+  }
+  useEffect(() => {
+    if (modal) {
+      const d = document.querySelector("[role=dialog]");
+      if (!d.contains(document.activeElement))
+        d.querySelector("button").focus();
+    }
+  }, [modal]);
+  function go(p, f = "All") {
+    setRentOnly(page === "Overview" && p === "Payments");
+    setPeriod(page === "Overview" && p === "Payments" ? selected : "All dates");
+    setPage(p);
+    setFilter(f);
+    setMenu(false);
+    setSearch("");
+    close();
+    setThread(null);
+    window.scrollTo(0, 0);
+  }
+  function chat(p, to, name) {
+    go("Messages");
+    setThread({ property_id: p.property_id, to, name });
+  }
+  useEffect(() => {
+    if (invite)
+      api("invitation?token=" + encodeURIComponent(invite))
+        .then((info) => open("Tenant invitation", { ...info, id: invite }))
+        .catch((e) => setToast(e.message));
+    if (listing) {
+      let p = data.properties.find((p) => p.property_id === listing);
+      if (p) open("Property details", p);
+      else setToast("This listing is unavailable.");
+    }
+    if (params.has("payment"))
+      setToast(
+        params.get("payment") === "cancel"
+          ? "Checkout canceled"
+          : "Checking payment confirmation…",
+      );
+    history.replaceState(null, "", "/");
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        close();
+        setMenu(false);
+      }
+      if (e.key === "Tab") {
+        const dialog = document.querySelector("[role=dialog]");
+        if (dialog) {
+          const nodes = dialog.querySelectorAll(
+            "button:not(:disabled),input,textarea,select",
+          );
+          const first = nodes[0],
+            last = nodes[nodes.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            last.focus();
+            e.preventDefault();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            first.focus();
+            e.preventDefault();
+          }
+        }
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        open("Search");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  async function run(path, body, msg = "Changes saved") {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api(path, body);
+      if (path === "password") {
+        delete localStorage.glen;
+        localStorage.out = 1;
+        location.assign("/");
+        return;
+      }
+      if (res.url) {
+        location.assign(res.url);
+        return;
+      }
+      await refresh();
+      close();
+      setToast(msg);
+      return true;
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const pending = applications.filter((a) => a.status === "PENDING");
+  const unread = data.notices.filter((n) => !n.seen);
+  const reminders = leases.filter(
+    (l) =>
+      l.end_date >= today &&
+      Date.parse(l.end_date) - Date.parse(today) <= 30 * 86400000,
+  );
+  const nav = host
+    ? [
+        ["Overview", "Properties", "Tenants", "Applications", "Leases"],
+        ["Payments", "Expenses"],
+        ["Maintenance", "Messages"],
+      ]
+    : [
+        ["Find a home", "Applications", "Leases"],
+        ["Payments"],
+        ["Maintenance", "Messages"],
+      ];
+  const action = !host && page === "Leases" ? null : create[page];
+  const matches = (...values) =>
+    values.join(" ").toLowerCase().includes(search.toLowerCase());
+  const context = {
+    data,
+    props,
+    applications,
+    leases,
+    payments,
+    expenses,
+    repairs,
+    go,
+    open,
+    prop,
+    byLease,
+    selected,
+    host,
+    user,
+    me,
+    chat,
+    run,
+    busy,
+    close,
+    config,
+    login,
+    switchRole,
+    setError,
+    toast: setToast,
+  };
+  const orderedPayments = [...payments].sort((a, b) => {
+    if (!!a.paid_on !== !!b.paid_on) return a.paid_on ? 1 : -1;
+    return a.paid_on
+      ? b.paid_on.localeCompare(a.paid_on)
+      : a.payment_date.localeCompare(b.payment_date);
+  });
+  const periodKey = (x) => x.incurred || x.paid_on || x.payment_date;
+  const rows = (
+    {
+      Applications: applications,
+      Payments: orderedPayments,
+      Expenses: expenses,
+      Leases: leases,
+      Tenants: leases,
+      Maintenance: repairs,
+    }[page] || props
+  )
+    .map((x) => {
+      const p = prop(x);
+      const state =
+        x.lease_id && !x.payment_id
+          ? x.start_date > today
+            ? "Upcoming"
+            : x.end_date < today
+              ? "Expired"
+              : "Active"
+          : x.payment_id
+            ? x.paid_on
+              ? "Paid"
+              : x.payment_date < today
+                ? "Overdue"
+                : x.payment_date > today
+                  ? "Scheduled"
+                  : "Due"
+            : x.status || status(p);
+      return { x, p, state };
+    })
+    .filter(
+      ({ x, p, state }) =>
+        (!rentOnly || x.payment_type === "Rent") &&
+        matches(
+          p.name,
+          p.address_line1,
+          p.city,
+          x.name,
+          x.title,
+          x.tenant,
+          x.email,
+          x.payment_type,
+          byLease(x)?.tenant,
+        ) &&
+        (filter === "All" ||
+          state.toUpperCase() === filter.toUpperCase() ||
+          (filter === "Open" && state === "In progress") ||
+          (filter === "Unpaid" && !x.paid_on)) &&
+        (period === "All dates" || periodKey(x)?.startsWith(period)),
+    );
+  const dates = Array.from({ length: 12 }, (_, i) => {
+    let d = new Date(month + "-01T12:00");
+    d.setMonth(d.getMonth() - i);
+    return d.toLocaleDateString("sv-SE").slice(0, 7);
+  });
+  const financial = ["Payments", "Expenses"].includes(page);
+  const exportCSV = () =>
+    download(
+      new Blob(
+        [
+          [
+            "Property,Item,Date,Amount USD,Status",
+            ...rows.map(({ p, x, state }) =>
+              [
+                p.name,
+                x.title || x.payment_type,
+                periodKey(x),
+                x.amount,
+                x.incurred ? "Expense" : state,
+              ]
+                .map(
+                  (s) =>
+                    '"' +
+                    String(s)
+                      .replace(/^[=+@-]/, "'$&")
+                      .replaceAll('"', '""') +
+                    '"',
+                )
+                .join(","),
+            ),
+          ].join("\n"),
+        ],
+        { type: "text/csv" },
+      ),
+      page + ".csv",
+    );
+  return (
+    <div className="app">
+      {menu && <div className="shade" onClick={() => setMenu(false)} />}
+      <aside className={menu ? "show" : ""}>
+        <Logo />
+        <nav>
+          {nav.map((group, i) => (
+            <React.Fragment key={i}>
+              <div className="caption">
+                {["Management", "Finances", "Operations"][i]}
+              </div>
+              {group.map((key) => {
+                const Icon = icons[key],
+                  n =
+                    key === "Applications" && host
+                      ? pending.length
+                      : key === "Messages"
+                        ? unread.filter((x) => x.page === "Messages").length
+                        : 0;
+                return (
+                  <button
+                    key={key}
+                    className={page === key ? "active" : ""}
+                    onClick={() => go(key)}
+                  >
+                    <Icon />
+                    {key}
+                    {n > 0 && <em>{n}</em>}
+                  </button>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </nav>
+        <div className="bottom">
+          <button onClick={() => open("Settings")}>
+            <Settings />
+            Settings
+          </button>
+          <button onClick={() => open("Account")}>
+            <span className="avatar">{initial(me.name)}</span>
+            <span className="grow">
+              <b>{me.name}</b>
+              <small>{host ? "Property manager" : "Renter"}</small>
+            </span>
+            <ChevronDown />
+          </button>
+        </div>
+      </aside>
+      <main>
+        <header>
+          <button
+            className="mobile"
+            aria-label="Menu"
+            onClick={() => setMenu(true)}
+          >
+            <Menu />
+          </button>
+          <button className="search" onClick={() => open("Search")}>
+            <Search />
+            <span>
+              Search {host ? "properties, tenants..." : "listings..."}
+            </span>
+            <kbd>⌘ K</kbd>
+          </button>
+          <div className="flex">
+            <button
+              className="bell"
+              aria-label="Notifications"
+              onClick={() => {
+                open("Notifications");
+                api("seen", {})
+                  .then(refresh)
+                  .catch((e) => setError(e.message));
+              }}
+            >
+              <Bell />
+              {(unread.length > 0 || reminders.length > 0) && <i />}
+            </button>
+            <button
+              aria-label="Account"
+              className="account"
+              onClick={() => open("Account")}
+            >
+              <span className="avatar">{initial(me.name)}</span>
+              <ChevronDown />
+            </button>
+          </div>
+        </header>
+        <article>
+          <div className="heading">
+            <h1>{page === "Overview" ? "Portfolio overview" : page}</h1>
+            <div className="flex">
+              {page === "Overview" && (
+                <div className="picker calendar">
+                  <CalendarDays />
+                  <select
+                    aria-label="Reporting month"
+                    value={selected}
+                    onChange={(e) => setSelected(e.target.value)}
+                  >
+                    {dates.map((d) => (
+                      <option key={d} value={d}>
+                        {new Date(d + "-01T12:00").toLocaleDateString("en-US", {
+                          month: "long",
+                          year: "numeric",
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown />
+                </div>
+              )}
+              {financial && (
+                <button className="secondary" onClick={exportCSV}>
+                  <Download />
+                  Export
+                </button>
+              )}
+              {action && (
+                <button className="primary" onClick={() => open(action)}>
+                  <Plus />
+                  {action}
+                </button>
+              )}
+            </div>
+          </div>
+          {error && !modal && <p role="alert">{error}</p>}
+          {page === "Overview" ? (
+            <React.Suspense
+              fallback={<div className="empty">Loading portfolio…</div>}
+            >
+              <Overview {...context} />
+            </React.Suspense>
+          ) : page === "Messages" ? (
+            <Inbox
+              {...{
+                conversations,
+                thread,
+                setThread,
+                messages,
+                prop,
+                user,
+                run,
+                busy,
+                open,
+              }}
+            />
+          ) : (
+            <>
+              {page === "Payments" && (
+                <div className="panel balances">
+                  {[
+                    [
+                      "Past due",
+                      payments.filter(
+                        (p) => !p.paid_on && p.payment_date < today,
+                      ),
+                    ],
+                    [
+                      "Due today",
+                      payments.filter(
+                        (p) => !p.paid_on && p.payment_date === today,
+                      ),
+                    ],
+                    [
+                      "Paid this month",
+                      payments.filter((p) => p.paid_on?.startsWith(month)),
+                    ],
+                  ].map(([label, list]) => (
+                    <div key={label}>
+                      <small>{label}</small>
+                      <b>{money(sum(list))}</b>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="tools">
+                <input
+                  placeholder={"Search " + page.toLowerCase()}
+                  aria-label="Filter results"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {filters[page] && (
+                  <select
+                    aria-label="Status"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                  >
+                    {["All", ...filters[page]].map((f) => (
+                      <option key={f}>{f}</option>
+                    ))}
+                  </select>
+                )}
+                {financial && (
+                  <>
+                    {rentOnly && (
+                      <button onClick={() => setRentOnly(false)}>
+                        Rent only ×
+                      </button>
+                    )}
+                    <input
+                      type="month"
+                      aria-label="Month"
+                      value={period === "All dates" ? "" : period}
+                      onChange={(e) => setPeriod(e.target.value || "All dates")}
+                    />
+                    {period !== "All dates" && (
+                      <button onClick={() => setPeriod("All dates")}>
+                        All dates
+                      </button>
+                    )}
+                    <b>{money(sum(rows.map((r) => r.x)))} total</b>
+                  </>
+                )}
+              </div>
+              {!rows.length ? (
+                <div className="panel">
+                  <Empty>
+                    {search || filter !== "All" || period !== "All dates"
+                      ? "No matching records"
+                      : "No records yet"}
+                  </Empty>
+                </div>
+              ) : page === "Properties" || page === "Find a home" ? (
+                <div className="grid">
+                  {rows.map(({ p }) => (
+                    <button
+                      key={p.property_id}
+                      className="panel card"
+                      onClick={() => open("Property details", p)}
+                    >
+                      <Thumb p={p} />
+                      <div>
+                        <div className="between">
+                          <h2>{p.name}</h2>
+                          <Tag>{host ? status(p) : "Available"}</Tag>
+                        </div>
+                        <p>
+                          <MapPin />
+                          {p.address_line1}, {p.city}
+                        </p>
+                        <div className="between">
+                          <b>{money(p.rent_amount)} / mo</b>
+                          <small>
+                            {p.bedrooms} bed · {p.bathrooms} bath
+                          </small>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <section className="panel flush">
+                  {page === "Maintenance" ? (
+                    <Repairs list={rows.map((r) => r.x)} {...{ prop, open }} />
+                  ) : (
+                    rows.map(({ p, x, state }) => {
+                      const app = page === "Applications",
+                        pay = page === "Payments",
+                        exp = page === "Expenses";
+                      return (
+                        <Row
+                          key={
+                            x.application_id ||
+                            x.payment_id ||
+                            x.id ||
+                            x.lease_id
+                          }
+                          title={
+                            app
+                              ? x.name
+                              : pay
+                                ? x.payment_type +
+                                  " · " +
+                                  (byLease(x)?.tenant || "")
+                                : exp
+                                  ? x.title
+                                  : x.tenant
+                          }
+                          left={<Thumb p={p} />}
+                          sub={
+                            p.name +
+                            " · " +
+                            (app
+                              ? date(x.submitted_at)
+                              : financial
+                                ? (pay && !x.paid_on ? "Due " : "") +
+                                  date(periodKey(x))
+                                : date(x.start_date) + " – " + date(x.end_date))
+                          }
+                          right={
+                            <>
+                              {financial && <b>{money(x.amount)}</b>}
+                              {!exp && <Tag>{state}</Tag>}
+                            </>
+                          }
+                          onClick={() =>
+                            open(
+                              app
+                                ? "Application"
+                                : exp
+                                  ? "Expense"
+                                  : pay
+                                    ? "Payment details"
+                                    : "Lease details",
+                              x,
+                            )
+                          }
+                        />
+                      );
+                    })
+                  )}
+                </section>
+              )}
+            </>
+          )}
+        </article>
+      </main>
+      {modal && (
+        <div
+          className="shade modal"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !busy) close();
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={modal.title}
+            className="panel"
+            key={modal.title}
+          >
+            <div className="between">
+              <h2>{modal.title}</h2>
+              <button aria-label="Close" onClick={close}>
+                <X />
+              </button>
+            </div>
+            <Details {...context} {...modal} />
+            {error && <p role="alert">{error}</p>}
+          </section>
+        </div>
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+function Inbox({
+  conversations,
+  thread,
+  setThread,
+  messages,
+  prop,
+  user,
+  run,
+  busy,
+  open,
+}) {
+  const list = thread
+    ? messages.filter(
+        (m) =>
+          m.property_id === thread.property_id &&
+          [m.sender_id, m.receiver_id].includes(thread.to),
+      )
+    : [];
+  useEffect(() => {
+    document
+      .querySelector(".stream")
+      ?.lastElementChild?.scrollIntoView({ block: "nearest" });
+  }, [list.length, thread]);
+  return (
+    <div className="panel inbox">
+      <div className="threads">
+        {[...conversations].map(([k, x]) => (
+          <Row
+            key={k}
+            title={x.name}
+            sub={prop(x).name + " · " + x.notes}
+            onClick={() => setThread(x)}
+          />
+        ))}
+        {!conversations.size && <Empty>No conversations</Empty>}
+      </div>
+      {thread ? (
+        <div className="conversation">
+          <b>
+            {thread.name} · {prop(thread).name}
+          </b>
+          <div className="stream">
+            {list.map((m) => (
+              <div
+                key={m.message_id}
+                className={m.sender_id === user ? "self" : ""}
+              >
+                {m.content}
+                <small>{new Date(m.sent_at).toLocaleString()}</small>
+              </div>
+            ))}
+          </div>
+          <form
+            className="flex"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              let f = e.target;
+              if (
+                await run(
+                  "message",
+                  {
+                    property: thread.property_id,
+                    to: thread.to,
+                    notes: f.notes.value,
+                  },
+                  "Message sent",
+                )
+              )
+                f.reset();
+            }}
+          >
+            <input required name="notes" placeholder="Write a message" />
+            <button className="primary" aria-label="Send" disabled={busy}>
+              <Send />
+            </button>
+          </form>
+        </div>
+      ) : (
+        <Empty>Select a conversation or start a new message.</Empty>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);
