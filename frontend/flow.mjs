@@ -766,21 +766,19 @@ try {
   await nav(h, "Tenants");
   await click(h, "Import rent roll");
   await h.getByLabel("Building", { exact: true }).fill("Park House");
-  await h
-    .getByLabel("Rent roll CSV")
-    .setInputFiles({
-      name: "roll.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        "Unit,Tenant,Email,Lease From,Lease To,Rent,Deposit,Assistance,Authority,First Due\nA,Test Resident," +
-          email +
-          ",2025-01-01," +
-          nextYear +
-          ",2100,1000,800,City," +
-          day +
-          "\nB,Vacant,,,,2200,,,,",
-      ),
-    });
+  await h.getByLabel("Rent roll CSV").setInputFiles({
+    name: "roll.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Unit,Tenant,Email,Lease From,Lease To,Rent,Deposit,Assistance,Authority,First Due\nA,Test Resident," +
+        email +
+        ",2025-01-01," +
+        nextYear +
+        ",2100,1000,800,City," +
+        day +
+        "\nB,Vacant,,,,2200,,,,",
+    ),
+  });
   await fill(h, {
     address: "22 Demo Street",
     city: "San Jose",
@@ -854,6 +852,94 @@ try {
   assert.equal((await state(z)).payments.length, charges.length + 1);
   console.log(
     "Import, opening deposit, duplicate rollback and verified lease linking passed",
+  );
+  await click(h, "Close");
+  await nav(h, "Applications");
+  await row(h, "Private");
+  await click(h, "Set lease terms");
+  await h.locator("[name=kind]").selectOption("monthly");
+  assert.equal(await h.locator("[name=end]").count(), 0);
+  await fill(h, { deposit: "0" });
+  await save(h, "Create lease");
+  const openLease = (await state(h)).leases.find(
+    (l) => l.end_date === "9999-12-31",
+  );
+  const installments = async (l) =>
+    (await state(h)).payments.filter(
+      (x) => x.lease_id === l.lease_id && x.payment_type === "Rent",
+    );
+  const schedule = await installments(openLease);
+  assert.equal(schedule.length, 25);
+  assert(
+    await api(h, "/api/share", { ...share, id: schedule.at(-1).payment_id }),
+  );
+  assert.equal((await installments(openLease))[0].assistance, 1300);
+  const term = (l) => ({
+    property: l.property_id,
+    id: l.lease_id,
+    current: l.end_date,
+    notes: "Signed agreement",
+  });
+  const moveOut = { ...term(openLease), end: lease.end_date };
+  assert.equal(await api(z, "/api/end-lease", moveOut), false);
+  assert(
+    await api(h, "/api/pay", {
+      property: openLease.property_id,
+      id: schedule[0].payment_id,
+      method: "Cash",
+    }),
+  );
+  assert.equal(await api(h, "/api/end-lease", moveOut), false);
+  const previous = await installments(lease);
+  await nav(h, "Leases");
+  await row(h, name);
+  await h.getByText("Continue month-to-month", { exact: true }).click();
+  await h
+    .locator(".termActions details[open] [name=notes]")
+    .fill("Signed agreement");
+  await save(h, "Confirm continuation");
+  assert.equal(await api(h, "/api/continue-monthly", term(lease)), false);
+  const added = (await installments(lease)).filter(
+    (x) => x.payment_date > lease.end_date,
+  );
+  assert.equal(added.length, 25);
+  assert.equal(added[0].assistance, previous[0].assistance);
+  await row(h, name);
+  await h.getByText("Record move-out", { exact: true }).click();
+  await fill(h, { end: lease.end_date, notes: "Signed agreement" });
+  await h.getByText(/25 later installments/).waitFor();
+  await save(h, "Confirm move-out");
+  assert.deepEqual(await installments(lease), previous);
+  assert.equal(
+    await api(h, "/api/pay", {
+      property: lease.property_id,
+      id: added[0].payment_id,
+      method: "Cash",
+    }),
+    false,
+  );
+  assert(
+    await api(h, "/api/import-roll", {
+      ...duplicateRoll,
+      request: uuid(),
+      roll: [
+        {
+          unit: "C",
+          resident: "Monthly Resident",
+          rent: "2100",
+          start: day,
+          firstDue: day,
+          monthly: true,
+        },
+      ],
+    }),
+  );
+  assert.equal(
+    (await state(h)).leases.filter((l) => l.end_date === "9999-12-31").length,
+    2,
+  );
+  console.log(
+    "Monthly creation, import, continuation, payment protection and move-out passed",
   );
   assert.deepEqual(errors, []);
   console.log(

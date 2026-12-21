@@ -180,9 +180,10 @@ export default function ImportRoll({ data, run, busy, go, config }) {
             />
           </label>
           <p>
-            Use the first full installment Glen should collect. Earlier charges,
-            unpaid balances, credits and prorations are excluded. Confirm that
-            the deposit column contains funds actually held.
+            Enter MTM in Lease End for a month-to-month tenancy. Use the first
+            full installment Glen should collect. Earlier charges, unpaid
+            balances, credits and prorations are excluded. Confirm that the
+            deposit column contains funds actually held.
           </p>
           <h3>
             {fresh.length} new · {comparison.length} existing
@@ -228,7 +229,9 @@ export default function ImportRoll({ data, run, busy, go, config }) {
                     !r.row.vacant,
                     !!r.lease,
                     r.row.end,
-                    r.lease?.end_date,
+                    r.lease?.end_date === "9999-12-31"
+                      ? "MTM"
+                      : r.lease?.end_date,
                     r.problems.join(" · "),
                   ]),
                   ...missing.map((g) => [
@@ -267,7 +270,9 @@ export default function ImportRoll({ data, run, busy, go, config }) {
                         " rent difference"
                       : "Check rent"}
                     {r.vacant === !!lease ? " · occupancy differs" : ""}
-                    {lease && r.end && r.end !== lease.end_date
+                    {lease &&
+                    r.end &&
+                    (r.monthly ? "9999-12-31" : r.end) !== lease.end_date
                       ? " · Glen lease ends " + date(lease.end_date)
                       : ""}
                     {due && +r.assistance !== due.assistance
@@ -277,7 +282,8 @@ export default function ImportRoll({ data, run, busy, go, config }) {
                 ) : (
                   !r.vacant && (
                     <small>
-                      {date(r.start)} – {date(r.end)} · first due{" "}
+                      {date(r.start)} –{" "}
+                      {r.monthly ? "Month-to-month" : date(r.end)} · first due{" "}
                       {date(r.firstDue)}
                       <br />
                       Held {money(+r.held)} · Assistance {money(+r.assistance)}{" "}

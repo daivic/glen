@@ -37,7 +37,7 @@ export function Projections(ctx) {
   const columns = ["signed", "renewal", "spent", "net"];
   const headings = [
     "Period",
-    "Contracted rent",
+    "Scheduled rent",
     "Renewal estimate",
     "Expenses",
     "Net cash flow",
@@ -95,7 +95,7 @@ export function Projections(ctx) {
           <div className="legend">
             <span>
               <i />
-              Contracted
+              Scheduled
             </span>
             <span>
               <i style={{ background: "#dfac89" }} />
@@ -119,7 +119,7 @@ export function Projections(ctx) {
                 <Tooltip formatter={money} />
                 <Bar
                   dataKey="signed"
-                  name="Contracted"
+                  name="Scheduled"
                   fill="#b44e2b"
                   stackId="a"
                 />
@@ -174,10 +174,11 @@ export function Projections(ctx) {
         </div>
       </section>
       <p className="explain">
-        Contracted rent includes unpaid scheduled rent from next month. Renewals
-        assume continued occupancy after expiration at the probability above.
-        Expenses use the previous six full months, including months without
-        entries. Deposits, arrears and new listings are excluded.
+        Scheduled rent includes unpaid installments from next month.
+        Month-to-month leases assume continued occupancy until a move-out is
+        recorded. Renewals assume continued occupancy after expiration at the
+        probability above. Expenses use the previous six full months, including
+        months without entries. Deposits, arrears and new listings are excluded.
       </p>
       <div className="scroll">
         <table>

@@ -57,10 +57,10 @@ func (a action) share(tx *sql.Tx, u string) error {
 		return validation("Check the authority and monthly amount.")
 	}
 	var lease, day string
-	if e := tx.QueryRow("select lease_id,payment_date::text from payments where payment_id=$1 and host_id=$2 and payment_type='Rent' for update", a.ID, u).Scan(&lease, &day); e != nil {
+	if e := tx.QueryRow("select p.lease_id,p.payment_date::text from payments p join leases l using(lease_id) where p.payment_id=$1 and p.host_id=$2 and payment_type='Rent' and payment_status='PENDING' for update of l,p", a.ID, u).Scan(&lease, &day); e != nil {
 		return validation("Rent installment unavailable.")
 	}
-	rows, e := tx.Query(`select payment_id from payments where lease_id=$1 and payment_type='Rent' and (payment_id=$2 or ($3 and payment_date>$4)) order by payment_date for update`, lease, a.ID, a.Future, day)
+	rows, e := tx.Query(`select payment_id from payments where lease_id=$1 and payment_type='Rent' and payment_status<>'CANCELLED' and (payment_id=$2 or ($3 and payment_date>$4)) order by payment_date for update`, lease, a.ID, a.Future, day)
 	if e != nil {
 		return e
 	}
@@ -86,6 +86,10 @@ func (a action) share(tx *sql.Tx, u string) error {
 			return validation("Enter an authority and share up to total rent. Only untouched months can be changed. Try this month alone.")
 		}
 	}
+	if a.Future {
+		_, e = tx.Exec("update monthly_terms set assistance=$1::numeric,authority=case when $1::numeric=0 then '' else $2 end where lease_id=$3", a.Amount, authority, lease)
+		return e
+	}
 	return nil
 }
 func (a action) check(tx *sql.Tx, u, path string) error {
@@ -100,7 +104,7 @@ func (a action) check(tx *sql.Tx, u, path string) error {
 			return validation("Invalid scan.")
 		}
 		var id string
-		if e := tx.QueryRow("select payment_id from payments where payment_id=$1 and host_id=$2 for update", a.ID, u).Scan(&id); e != nil {
+		if e := tx.QueryRow("select payment_id from payments where payment_id=$1 and host_id=$2 and payment_status<>'CANCELLED' for update", a.ID, u).Scan(&id); e != nil {
 			return validation("Payment unavailable.")
 		}
 		e := change(tx, `insert into assistance_checks(payment_id,host_id,authority,reference,amount,received,fingerprint)

@@ -35,3 +35,9 @@ test("invalid lease and amounts fail review", () => {
   ])
     assert.ok(review(line)[0].problems.length);
 });
+test("month-to-month is explicit and never inferred from missing dates", () => {
+  const monthly = review(one.replace("3/31/2027", "MTM"))[0];
+  assert.equal(monthly.row.monthly, true);
+  assert.deepEqual(monthly.problems, []);
+  assert.ok(review(one.replace("3/31/2027", ""))[0].problems.length);
+});

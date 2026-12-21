@@ -11,6 +11,7 @@ import (
 )
 
 type importRow struct {
+	Monthly                                                                                     bool
 	Unit, Resident, Email, Rent, Start, End, FirstDue, Held, Assistance, Authority, Beds, Baths string
 	Vacant                                                                                      bool
 }
@@ -58,6 +59,9 @@ func (a action) importUnit(tx *sql.Tx, u, batch, building string, r importRow) e
 	r.Authority = strings.TrimSpace(r.Authority)
 	r.Resident = strings.TrimSpace(r.Resident)
 	r.Email = strings.TrimSpace(r.Email)
+	if r.Monthly {
+		r.End = openEnd
+	}
 	if r.Vacant {
 		if r.Resident+r.Email+r.Start+r.End+r.FirstDue+r.Authority != "" || strings.Trim(r.Held+r.Assistance, "0.") != "" {
 			return validation("Vacant units cannot carry tenant data.")
@@ -74,7 +78,7 @@ func (a action) importUnit(tx *sql.Tx, u, batch, building string, r importRow) e
 		}
 		end, e := time.Parse("2006-01-02", r.End)
 		due, e2 := time.Parse("2006-01-02", r.FirstDue)
-		if e != nil || e2 != nil || r.Start > r.FirstDue || r.End < r.FirstDue || end.After(due.AddDate(10, 0, 0)) || r.End < time.Now().UTC().Format("2006-01-02") {
+		if e != nil || e2 != nil || r.Start > r.FirstDue || r.End < r.FirstDue || (!r.Monthly && (r.End == openEnd || end.After(due.AddDate(10, 0, 0)))) || r.End < time.Now().UTC().Format("2006-01-02") {
 			return validation("Check active lease dates and the first unpaid rent date.")
 		}
 		if strings.Trim(r.Assistance, "0.") != "" && r.Authority == "" {
@@ -108,8 +112,12 @@ func (a action) importUnit(tx *sql.Tx, u, batch, building string, r importRow) e
 	if err = change(tx, `insert into imported_units(property_id,batch,lease_id,offline_id,contact,first_due) values($1,$2,$3,$4,$5,$6)`, property, batch, lease, guest, r.Email, r.FirstDue); err != nil {
 		return err
 	}
-	if err = change(tx, `insert into payments(lease_id,guest_id,host_id,amount,payment_date,payment_type,assistance,authority)
- select lease_id,guest_id,host_id,rent_amount,d,'Rent',$2::numeric,$3 from leases cross join lateral generate_series($4::timestamp,end_date::timestamp,interval '1 month') d
+	if r.Monthly {
+		if err = startMonthly(tx, lease, r.FirstDue, r.Assistance, r.Authority); err != nil {
+			return err
+		}
+	} else if err = change(tx, `insert into payments(lease_id,guest_id,host_id,amount,payment_date,payment_type,assistance,authority)
+ select lease_id,guest_id,host_id,rent_amount,d,'Rent',$2::numeric,$3 from leases cross join lateral rent_dates($4::date,end_date) d
  where lease_id=$1 and rent_amount>=$2::numeric`, lease, r.Assistance, r.Authority, r.FirstDue); err != nil {
 		return validation("Check the schedule and assistance share.")
 	}

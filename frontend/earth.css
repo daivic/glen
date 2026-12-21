@@ -1041,3 +1041,20 @@ th:first-child {
   flex: none;
   accent-color: var(--terracotta);
 }
+.termActions summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.termActions p,
+.termActions small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 13px;
+}
+.termActions form {
+  margin: 12px 0;
+}

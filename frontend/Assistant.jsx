@@ -325,7 +325,9 @@ async function answer(question, ctx) {
           "Payments",
         );
       case "leases": {
-        const l = leases.filter((l) => l.end_date >= today);
+        const l = leases.filter(
+          (l) => l.end_date >= today && l.end_date !== "9999-12-31",
+        );
         return result(
           l.length
             ? "Upcoming lease end dates\n" +

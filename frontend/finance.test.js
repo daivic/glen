@@ -22,3 +22,7 @@ test('year rollover, six full months, prepayments, vacancy and renewal',()=>{
  assert.equal(rows[1].net,585)
  assert.equal(forecast(ctx,'2026-12',{renew:0})[1].net,-200)
 })
+test('recorded move-outs do not generate renewal income',()=>{
+ const leases=[{...ctx.leases[0],final_day:'2027-01-31'}]
+ assert.equal(forecast({...ctx,leases},'2026-12',{renew:100})[1].renewal,0)
+})

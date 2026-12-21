@@ -242,8 +242,8 @@ var queries = map[string]string{
  or exists(select from messages m where m.property_id=p.property_id and $1 in(sender_id,receiver_id))
  order by created_at desc`,
 	"applications": `select a.*,p.host_id,u.name,u2.email from applications a join properties p using(property_id) join people u on u.user_id=guest_id join users u2 on u2.user_id=guest_id where $1 in(guest_id,host_id) order by submitted_at desc`,
-	"leases":       "select * from managed_leases where $1 in(guest_id,host_id) order by end_date",
-	"payments":     "select * from payment_balances where $1 in(guest_id,host_id) order by payment_date desc",
+	"leases":       "select * from lease_terms where $1 in(guest_id,host_id) order by end_date",
+	"payments":     "select * from payment_balances where payment_status<>'CANCELLED' and $1 in(guest_id,host_id) order by payment_date desc",
 	"expenses":     "select e.* from expenses e join properties using(property_id) where host_id=$1 order by incurred desc",
 	"repairs":      "select r.*,host_id,name from repairs r join properties p using(property_id) join people on user_id=reporter where $1 in(host_id,reporter) order by created desc",
 	"messages":     "select m.*,s.name as sender,t.name as receiver from messages m join people s on sender_id=s.user_id join people t on receiver_id=t.user_id where $1 in(sender_id,receiver_id) order by sent_at",

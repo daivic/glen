@@ -1,3 +1,4 @@
+import TermActions from "./TermActions";
 import ImportRoll from "./ImportRoll";
 import { BillForm } from "./Bills";
 import { ExpenseAccount } from "./Reports";
@@ -621,7 +622,11 @@ export default function Details({
             <Row
               key={l.lease_id}
               title={l.tenant}
-              sub={"Lease ends " + date(l.end_date)}
+              sub={
+                l.end_date === "9999-12-31"
+                  ? "Month-to-month"
+                  : "Lease ends " + date(l.end_date)
+              }
               onClick={() => open("Lease details", l)}
             />
           ))}
@@ -844,6 +849,15 @@ export default function Details({
         <>
           {preview}
           <b>{x.name}</b>
+          <Field
+            label="Lease term"
+            name="kind"
+            options={[
+              ["fixed", "Fixed term"],
+              ["monthly", "Month-to-month"],
+            ]}
+            onChange={(e) => setQ(e.target.value)}
+          />
           <div className="pair">
             <Field
               type="date"
@@ -851,12 +865,14 @@ export default function Details({
               name="start"
               value={x.parsed?.start || today}
             />
-            <Field
-              type="date"
-              label="End date"
-              name="end"
-              value={x.parsed?.end}
-            />
+            {q !== "monthly" && (
+              <Field
+                type="date"
+                label="End date"
+                name="end"
+                value={x.parsed?.end}
+              />
+            )}
           </div>
           <Amount
             label="Monthly rent ($)"
@@ -871,8 +887,11 @@ export default function Details({
           />
           <p>
             This reserves the home, closes pending applications and schedules
-            full rent monthly from the start date through the inclusive end
-            date. Upload your signed PDF in Leases.
+            full rent monthly from the start date{" "}
+            {q === "monthly"
+              ? "on a rolling schedule through the next 24 months"
+              : "through the inclusive end date"}
+            . Upload your signed PDF in Leases.
           </p>
         </>,
       );
@@ -884,7 +903,11 @@ export default function Details({
           <p>
             {p.owner} (landlord) agrees to rent {p.address_line1}, {p.city},{" "}
             {p.state} {p.zip_code} to {x.tenant} (tenant) from{" "}
-            {date(x.start_date)} through {date(x.end_date)}.
+            {date(x.start_date)}
+            {x.end_date === "9999-12-31"
+              ? " on a month-to-month basis"
+              : " through " + date(x.end_date)}
+            .
           </p>
           <p>
             Monthly rent is {money(x.rent_amount)}, first due on{" "}
@@ -926,10 +949,14 @@ export default function Details({
               Host: p.owner,
               Start: date(x.start_date),
               End: date(x.end_date),
+              ...(x.monthly_from
+                ? { "Monthly from": date(x.monthly_from) }
+                : {}),
               "Monthly rent": money(x.rent_amount),
               Deposit: money(x.security_deposit),
             }}
           />
+          {owner && <TermActions lease={x} {...{ charges, submit, act }} />}
           {x.pdf && (
             <button
               className="secondary"
@@ -965,12 +992,19 @@ export default function Details({
           <button className="secondary" onClick={() => window.print()}>
             Print lease summary
           </button>
-          <button
-            className="secondary"
-            onClick={() => open("Rental agreement draft", x)}
-          >
-            Generate agreement draft
-          </button>
+          {x.prior_end || x.final_day ? (
+            <p>
+              See the original agreement and any amendments for the signed
+              terms.
+            </p>
+          ) : (
+            <button
+              className="secondary"
+              onClick={() => open("Rental agreement draft", x)}
+            >
+              Generate agreement draft
+            </button>
+          )}
           {owner && x.offline ? (
             <>
               <p>

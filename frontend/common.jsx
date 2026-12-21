@@ -7,13 +7,15 @@ export const money = (n) =>
     minimumFractionDigits: n % 1 ? 2 : 0,
   }).format(n || 0);
 export const date = (d) =>
-  d
-    ? new Date(d.slice(0, 10) + "T12:00").toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
-    : "—";
+  d === "9999-12-31"
+    ? "Month-to-month"
+    : d
+      ? new Date(d.slice(0, 10) + "T12:00").toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : "—";
 export let today = new Date().toLocaleDateString("sv-SE");
 export let month = today.slice(0, 7);
 export function setBusinessDate(day) {

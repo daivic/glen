@@ -110,6 +110,10 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 		return change(tx, "insert into notices(recipient,page,body)values($1,$2,$3)", to, page, name+" · "+body)
 	}
 	switch path {
+	case "continue-monthly", "end-lease":
+		if owner {
+			return a.termChange(tx, u, path)
+		}
 	case "connect-resident":
 		if owner {
 			return a.connectResident(tx, u)
@@ -283,17 +287,26 @@ func (a action) saveProperty(tx *sql.Tx, u string) error {
 }
 func (a action) lease(tx *sql.Tx, host string, notify func(string, string, string) error) error {
 	var guest, id string
+	monthly := a.Kind == "monthly"
+	if monthly {
+		a.End = openEnd
+	}
 	err := tx.QueryRow(`insert into leases(property_id,host_id,guest_id,start_date,end_date,rent_amount,security_deposit)
  select $1,$2,guest_id,$3,$4,$5,$6 from applications where property_id=$1 and application_id=$7 and status='APPROVED'
- and $6::numeric>=0 and $4::date<=$3::date+interval '10 years'
- and not exists(select from leases where property_id=$1 and start_date<=$4 and end_date>=$3) returning lease_id,guest_id`, a.Property, host, a.Start, a.End, a.Rent, a.Deposit, a.ID).Scan(&id, &guest)
+ and $6::numeric>=0 and (($8 and $4::date='9999-12-31') or (not $8 and $4::date<'9999-12-31' and $4::date<=$3::date+interval '10 years'))
+ and not exists(select from leases where property_id=$1 and start_date<=$4 and end_date>=$3) returning lease_id,guest_id`, a.Property, host, a.Start, a.End, a.Rent, a.Deposit, a.ID, monthly).Scan(&id, &guest)
 	if err != nil {
 		return validation("Check dates and amounts. Leases must not overlap and can span up to ten years.")
 	}
-	if err = change(tx, `insert into payments(lease_id,guest_id,host_id,amount,payment_date,payment_type)
- select lease_id,guest_id,host_id,rent_amount,d,'Rent' from leases cross join lateral generate_series(start_date::timestamp,end_date::timestamp,interval '1 month') d where lease_id=$1
+	if _, err = tx.Exec(`insert into payments(lease_id,guest_id,host_id,amount,payment_date,payment_type)
+ select lease_id,guest_id,host_id,rent_amount,d,'Rent' from leases cross join lateral rent_dates(start_date,case when end_date<'9999-12-31' then end_date end) d where lease_id=$1
  union all select lease_id,guest_id,host_id,security_deposit,start_date,'Deposit' from leases where lease_id=$1 and security_deposit>0`, id); err != nil {
 		return err
+	}
+	if monthly {
+		if err = startMonthly(tx, id, a.Start, "0", ""); err != nil {
+			return err
+		}
 	}
 	if _, err = tx.Exec("delete from invitations where property_id=$1", a.Property); err != nil {
 		return err

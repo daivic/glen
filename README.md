@@ -34,10 +34,18 @@ If you have a database from an earlier version, apply the missing migrations fir
 Choose **Tenants → Import rent roll**. Use a flat CSV per street address with one unit per row. Download the example and review column mappings for exports from AppFolio or other managers. Remove report totals, multi-line groups, duplicate residents and subtotals. Each import supports up to 150 new or existing units. Avoid real resident data in demo environments.
 
 - Enter the same building name and unit identifiers used in Glen to compare existing records. Matching ignores case and repeated spaces. Existing units are never modified. Export differences for manual investigation. The comparison uses scheduled assistance in the selected first-due month or the current month, and leaves missing records untouched.
-- Use positive monthly rent (asking rent for vacancies). Vacant rows require explicit Vacant status or the resident value Vacant and no tenant data. All new units remain off market. Occupied rows require one resident, actual start and fixed end dates and the first full unpaid installment date. A common first due date can fill blanks. This tool does not import historical rent activity, credits, opening arrears, month-to-month terms or partial installments.
+- Use positive monthly rent (asking rent for vacancies). Vacant rows require explicit Vacant status or the resident value Vacant and no tenant data. All new units remain off market. Occupied rows require one resident, the actual start date, a fixed end date or MTM in Lease End and the first full unpaid installment date. A common first due date can fill blanks. This tool does not import historical rent activity, credits, opening arrears or partial installments.
 - Confirm the amount of security deposit actually held and the monthly housing authority share. A deposit held is carried forward at import with equal cash and liability amounts. Do not add this cash again in opening entries. It is excluded from bank matching. No payment is initiated. A single invalid new record rolls back the entire import. There is no bulk undo after confirmation.
 - Imported leases use offline identities. From an offline lease, choose **Invite resident**, then copy the single-use link for the intended resident. After acceptance, verify their identity independently. In Applications choose **Connect existing lease** and confirm the account email. An imported email, if present, must match. This grants access to the existing lease, payments and PDF. No email is sent automatically.
 - Verify rent totals, deposit balances and the first charge for each unit before switching rent collection. Keep the original ledger and documents for historical reporting.
+
+## Month-to-month rent and move-outs
+
+Choose Month-to-month when creating a lease, or enter MTM in the CSV end column. A blank end date needs review. The server generates rent through the next 24 months on startup and hourly, anchored to the first due date. A charge due on January 31 falls on the last day of February and returns to March 31. These entries schedule obligations only. They never debit a resident.
+
+In **Leases**, record an agreed continuation within a year of fixed expiry. It begins the next day at the existing rent and final scheduled housing share. Verify the subsidy agreement before confirming. There is no automatic conversion. Subsequent share changes applied to future months also update the rolling schedule.
+
+To record an earlier agreed move-out, verify the final day and agreement reference. The action keeps full charges through that day and the original deposit. It cancels untouched later rent and blocks changes if later payments or checks exist. It cannot be undone in the UI. Handle any proration, legal notices, signatures and deposit settlement separately.
 
 ## Assisted rent and statement reconciliation
 

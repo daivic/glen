@@ -48,7 +48,7 @@ export function forecast(
       const prior = terms
         .filter((l) => l.end_date.slice(0, 7) < key)
         .sort((a, b) => b.end_date.localeCompare(a.end_date))[0];
-      if (prior)
+      if (prior && !prior.final_day)
         renewal += ((prior.rent_amount * renew) / 100) * (1 + growth / 100);
     }
     const spent = round(baseline * (1 + cost / 100));

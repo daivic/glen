@@ -104,6 +104,7 @@ export function reviewRoll({ labels, rows, map }, first, today) {
       assistance: usd(get("assistance") || "0"),
       authority: get("authority"),
       start: iso(get("start")),
+      monthly: /^(mtm|m2m|month[ -]to[ -]month)$/i.test(get("end")),
       end: iso(get("end")),
       firstDue: iso(get("firstDue") || (vacant ? "" : first)),
       beds: get("beds"),
@@ -134,16 +135,15 @@ export function reviewRoll({ labels, rows, map }, first, today) {
       if (!row.resident) problems.push("Add a resident or mark Vacant");
       if (
         !valid(row.start) ||
-        !valid(row.end) ||
+        (!row.monthly && !valid(row.end)) ||
         row.start > today ||
-        row.end < today ||
-        row.start >= row.end
+        (!row.monthly && (row.end < today || row.start >= row.end))
       )
         problems.push("Active lease dates required");
       if (
         !valid(row.firstDue) ||
         row.firstDue < row.start ||
-        row.firstDue > row.end
+        (!row.monthly && row.firstDue > row.end)
       )
         problems.push("Check first unpaid date");
     }
