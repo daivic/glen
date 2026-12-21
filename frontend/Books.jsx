@@ -1,3 +1,4 @@
+import Reports, { ExpenseAccount } from "./Reports";
 import React, { useState } from "react";
 import { date, month, money, Field, sum, Empty, Row, Tag } from "./common";
 import { csv } from "./Payments";
@@ -15,13 +16,17 @@ export default function Books(ctx) {
     (e) => e.posted.startsWith(period) && (!unit || unit === e.property_id),
   );
   const income = sum(
-      rows.filter((e) => !["Deposit", "Expense"].includes(e.kind)),
+      rows.filter((e) =>
+        ["Rent", "Assistance", "Other income"].includes(e.kind),
+      ),
     ),
-    expenses = -sum(rows.filter((e) => e.kind === "Expense"));
+    expenses = -sum(
+      rows.filter((e) => ["Expense", "Bank fee"].includes(e.kind)),
+    );
   return (
     <div className="books">
       <div className="tools">
-        {["Cash book", "Reconcile", "Activity"].map((t) => (
+        {["Cash book", "Reports", "Reconcile", "Activity"].map((t) => (
           <button
             key={t}
             className={tab === t ? "primary" : "secondary"}
@@ -96,9 +101,15 @@ export default function Books(ctx) {
             ))}
           </div>
           <p>
-            Refundable deposits of{" "}
-            {money(sum(rows.filter((e) => e.kind === "Deposit")))} are excluded
-            from income.
+            Net deposit activity of{" "}
+            {money(
+              sum(
+                rows.filter((e) =>
+                  ["Deposit", "Deposit refund"].includes(e.kind),
+                ),
+              ),
+            )}{" "}
+            is excluded from income.
           </p>
           <section className="panel flush">
             {!rows.length && <Empty>No entries this month.</Empty>}
@@ -116,6 +127,8 @@ export default function Books(ctx) {
             ))}
           </section>
         </>
+      ) : tab === "Reports" ? (
+        <Reports {...ctx} period={period} />
       ) : tab === "Activity" ? (
         <section className="panel flush">
           {!data.audit.length && <Empty>No statement activity yet.</Empty>}
@@ -526,7 +539,10 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                act("bank-entry", { property: e.currentTarget.property.value });
+                act(
+                  "bank-entry",
+                  Object.fromEntries(new FormData(e.currentTarget)),
+                );
               }}
             >
               <Field
@@ -537,6 +553,7 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
                   ...props.map((p) => [p.property_id, p.name]),
                 ]}
               />
+              {l.amount < 0 && <ExpenseAccount data={data} />}
               <button className="secondary" disabled={busy}>
                 Create and match
               </button>

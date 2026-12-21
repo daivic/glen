@@ -11,6 +11,7 @@ import (
 
 	"github.com/daivic/glen/backend/internal/auth"
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 type server struct {
@@ -192,6 +193,11 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		err = tx.Commit()
 	}
 	if err != nil {
+		var dbErr *pq.Error
+		if errors.As(err, &dbErr) && dbErr.Code == "GL001" {
+			http.Error(w, "Books are locked for this date. Review the close in Books.", 422)
+			return
+		}
 		var problem validation
 		if errors.As(err, &problem) {
 			http.Error(w, string(problem), 422)
@@ -211,6 +217,9 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 }
 
 var queries = map[string]string{
+	"chart":       "select code,name,class from gl_accounts where $1::uuid is not null order by code",
+	"journal":     "select * from gl_journal where host_id=$1 order by posted desc,created desc,id",
+	"locks":       "select through_date from gl_periods where host_id=$1",
 	"checkStatus": "select c.payment_id,c.amount,c.received,c.deposited,c.cleared,c.returned from assistance_checks c join payments p using(payment_id) where p.guest_id=$1 order by received desc",
 	"checks":      "select id,payment_id,authority,reference,amount,received,deposited,cleared,returned,reason,bank,deposit_ref,fingerprint is not null as scanned from assistance_checks where host_id=$1 order by received desc,id",
 	"book":        "select b.*,m.line_id from cash_book b left join bank_matches m on m.entry_id=b.id where host_id=$1 order by posted desc,created desc",

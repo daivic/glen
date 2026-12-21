@@ -37,7 +37,18 @@ If you have a database from an earlier version, apply the missing migrations fir
 4. **Books → Cash book** shows monthly receipts, expenses and refundable deposits by unit. **Reconcile** accepts up to 2,000 lines per monthly CSV with Date or Posting Date, Description, signed Amount and optional Transaction ID. Use a consistent account nickname. Without transaction IDs, matching uses date, description, amount and occurrence within a file. Reimport full months and review duplicates, especially identical deposits in overlapping files.
 5. Match each line to one or more entries totaling the same amount. Create missing expenses or other income only when appropriate. Enter the statement balances, review outstanding entries and close. Every bank line must be matched and the opening plus net change must equal the ending balance. Adjacent closed statements must agree. A close freezes that statement. Unmatched entries across all accounts remain available for future matching. Reopening requires a reason. Export the cash book and statement for review.
 
-The demo includes assisted units 201 and 301 at The Meridian. Use fictional data only. Confirm the opening balances and run a parallel monthly close before replacing an existing accounting workflow. This cash book does not handle transfers, full general-ledger accounting or trust reconciliations.
+The demo includes assisted units 201 and 301 at The Meridian. Use fictional data only. Confirm the opening balances and run a parallel monthly close before replacing an existing accounting workflow. The statement tool matches bank activity to book entries. It does not independently verify bank balances or perform three-way trust reconciliation.
+
+## Cash-basis reporting
+
+**Books → Reports** provides an income statement, balance sheet, trial balance and general ledger with CSV export. Scope by building or unit. Income and journal periods cover a month, year to date or trailing twelve months. Balance sheet and trial balance amounts accumulate through the selected month. An account’s unposted market value or mortgage estimate does not appear on the balance sheet.
+
+- Cash events produce paired debit and credit entries. Select a category when recording expenses. Legacy expenses without an exact known label fall under other operating expenses. Review classifications during migration.
+- Use **New journal entry** for opening balances, balance-sheet movements or noncash adjustments. Entries affect a single unit. Use the source workflows for income, operating expenses and resident deposits. For a combined mortgage payment, debit mortgage payable and credit cash for principal, record interest in Expenses, then match both entries to the bank debit. General ledger allows reversing opening balances and noncash adjustments. Use an opposite movement to correct a cash movement.
+- In Payments, open the original deposit to record a full or partial refund already paid externally. The refund reduces cash and the liability without creating new rent due. No transfer is initiated. Review records before posting. The current workflow lacks refund corrections, deductions and trust segregation.
+- After statement reconciliation and review, use **Close books** to prevent new postings and changes to bank records through a completed month for the entire owner portfolio. A close requires closed statements for all imported lines through that date. Missing statements and outstanding book amounts require manual review. An owner can remove the accounting lock with an explanation in Activity. Statement locks remain until separately reopened.
+
+The fixed chart aggregates bank and cash balances. The ledger covers recorded transactions only. It requires opening entries and independent reconciliation for an accurate transition. There is no automated migration of AppFolio balances or separate account for each linked bank.
 
 ## Apartment complexes
 
@@ -106,7 +117,7 @@ TEST_URL=http://localhost:3000 npm test
 
 The starting revision `eb8d038` had account endpoints, read-only property methods, a proposed schema and no frontend. The portal adds listing writes, application decisions, lease and payment transactions, private documents, invitations, maintenance, messaging, notices and reporting. It also resolves the original listing query and generated protobuf build failures.
 
-This is a responsive web MVP. Native store packages, direct bank deposits, double-entry and trust accounting, deposit refunds, prorating, lease cancellation, multi-owner payouts, email verification and fine-grained staff permissions are outside this build. Check [deployment notes](DOCKER.md) before handling real records.
+This is a responsive web MVP. Native store packages, direct bank deposits, trust accounting, electronic deposit refunds, prorating, lease cancellation, multi-owner payouts, email verification and fine-grained staff permissions are outside this build. Check [deployment notes](DOCKER.md) before handling real records.
 
 [Original planning documents](docs/archive/README.md)
 

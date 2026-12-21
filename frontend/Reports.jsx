@@ -1,0 +1,404 @@
+import React, { useState } from "react";
+import { date, money, Field, Amount, today, Empty } from "./common";
+import { csv } from "./Payments";
+import { balances, periodEnd } from "./ledger";
+import { label, monthAt } from "./finance";
+
+export function ExpenseAccount({ data }) {
+  return (
+    <Field
+      name="account"
+      label="Expense account"
+      value="5090"
+      options={data.chart
+        .filter((a) => a.class === "Expense")
+        .map((a) => [a.code, a.code + " · " + a.name])}
+    />
+  );
+}
+
+export default function Reports(ctx) {
+  const { data, period, props, prop, run, busy } = ctx;
+  const [report, choose] = useState("Income statement"),
+    [scope, filter] = useState(""),
+    [span, range] = useState("Month"),
+    [account, select] = useState("");
+  const end = periodEnd(period),
+    start =
+      (span === "Month"
+        ? period
+        : span === "Year to date"
+          ? period.slice(0, 4) + "-01"
+          : monthAt(period, -11)) + "-01";
+  const all = data.journal.filter(
+    (e) =>
+      e.posted <= end &&
+      (!scope ||
+        scope === e.property_id ||
+        scope ===
+          "group:" +
+            data.groups.find((g) => g.property_id === e.property_id)?.building),
+  );
+  const periodRows = all.filter((e) => e.posted >= start);
+  const journal = report === "General ledger",
+    pnl = report === "Income statement",
+    trial = report === "Trial balance";
+  const summary = balances(data.chart, pnl ? periodRows : all);
+  const names = Object.fromEntries(
+    data.chart.map((a) => [a.code, a.code + " · " + a.name]),
+  );
+  const entries = periodRows.filter(
+    (e) => !account || [e.debit, e.credit].includes(account),
+  );
+  const group = (type) =>
+    summary.rows
+      .filter((a) => a.class === type && a.amount)
+      .map((a) => [names[a.code], a.amount]);
+  const table = trial
+    ? [
+        ["Account", "Debit", "Credit"],
+        ...summary.rows.map((a) => [names[a.code], a.debit, a.credit]),
+        ["Total", summary.debits, summary.credits],
+      ]
+    : pnl
+      ? [
+          ["Account", "Amount"],
+          ...group("Income"),
+          ["Total income", summary.income],
+          ...group("Expense"),
+          ["Total expenses", summary.expenses],
+          ["Net income", summary.profit],
+        ]
+      : [
+          ["Account", "Amount"],
+          ...group("Asset"),
+          ["Total assets", summary.assets],
+          ...group("Liability"),
+          ["Total liabilities", summary.liabilities],
+          ...group("Equity"),
+          ["Cumulative earnings", summary.profit],
+          ["Total liabilities and equity", summary.right],
+        ];
+  const exportRows = journal
+    ? [
+        [
+          "Date",
+          "Unit",
+          "Description",
+          "Debit",
+          "Credit",
+          "Amount",
+          "Entry ID",
+          "Reversal of",
+        ],
+        ...entries.map((e) => [
+          e.posted,
+          prop(e).name,
+          e.memo,
+          names[e.debit],
+          names[e.credit],
+          e.amount,
+          e.id,
+          e.reversal_of,
+        ]),
+      ]
+    : table;
+  const locked = data.locks[0]?.through_date;
+  const units = props.map((p) => [p.property_id, p.name]);
+  const title = scope.startsWith("group:")
+    ? scope.slice(6)
+    : units.find(([id]) => id === scope)?.[1] || "All units";
+  const dates =
+    pnl || journal ? date(start) + " – " + date(end) : "As of " + date(end);
+  return (
+    <>
+      <div className="tools">
+        <select
+          aria-label="Report"
+          value={report}
+          onChange={(e) => choose(e.target.value)}
+        >
+          {[
+            "Income statement",
+            "Balance sheet",
+            "Trial balance",
+            "General ledger",
+          ].map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Report property"
+          value={scope}
+          onChange={(e) => filter(e.target.value)}
+        >
+          <option value="">All units</option>
+          {[...new Set(data.groups.map((g) => g.building))].map((g) => (
+            <option key={g} value={"group:" + g}>
+              {g}
+            </option>
+          ))}
+          {units.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+        {(pnl || journal) && (
+          <select
+            aria-label="Report period"
+            value={span}
+            onChange={(e) => range(e.target.value)}
+          >
+            {["Month", "Year to date", "Trailing 12 months"].map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        )}
+        {journal && (
+          <select
+            aria-label="Ledger account"
+            value={account}
+            onChange={(e) => select(e.target.value)}
+          >
+            <option value="">All accounts</option>
+            {data.chart.map((a) => (
+              <option key={a.code} value={a.code}>
+                {names[a.code]}
+              </option>
+            ))}
+          </select>
+        )}
+        <button
+          className="secondary"
+          onClick={() =>
+            csv(report + "-" + period, [[report, title, dates], ...exportRows])
+          }
+        >
+          Export report
+        </button>
+      </div>
+      <section className="panel">
+        <h2>{report}</h2>
+        <p>
+          {title} · {dates}
+        </p>
+        {journal ? (
+          <>
+            <p>
+              Each entry debits the first account and credits the second for the
+              same amount.
+            </p>
+            {!entries.length && <Empty>No entries in this range.</Empty>}
+            {entries.map((e) => (
+              <div className="bookItem" key={e.id}>
+                <span>
+                  {e.memo} · {prop(e).name}
+                  <small>
+                    {date(e.posted)} · {e.kind}
+                    {e.reversal_of ? " · Reversal" : ""}
+                  </small>
+                  <small>
+                    Dr {names[e.debit]}
+                    <br />
+                    Cr {names[e.credit]}
+                  </small>
+                  {["Adjustment", "Opening"].includes(e.kind) &&
+                    !e.reversal_of &&
+                    !data.journal.some((x) => x.reversal_of === e.id) && (
+                      <Reverse {...{ e, run, busy }} />
+                    )}
+                </span>
+                <b>{money(e.amount)}</b>
+              </div>
+            ))}
+          </>
+        ) : (
+          <div className="scroll">
+            <table className="reportTable">
+              <thead>
+                <tr>
+                  {table[0].map((n) => (
+                    <th key={n}>{n}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {table.slice(1).map(([name, ...amounts]) => (
+                  <tr
+                    key={name}
+                    className={/^(Total|Net)/.test(name) ? "subtotal" : ""}
+                  >
+                    <td>{name}</td>
+                    {amounts.map((n, i) => (
+                      <td key={i}>{money(n)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p>
+          {pnl
+            ? "Cash basis. Deposits, capital and loan principal are excluded."
+            : trial
+              ? "Cumulative balances since the first posting."
+              : journal
+                ? ""
+                : "Includes recorded balances only. Enter opening balances before relying on these totals."}
+        </p>
+      </section>
+      <Entry {...{ units, run, busy, data }} />
+      <details className="panel">
+        <summary>
+          Close books ·{" "}
+          {locked ? "Locked through " + date(locked) : "All periods open"}
+        </summary>
+        <p>
+          Applies to all properties. Review outstanding items and close imported
+          statements first. Locking prevents backdated postings and bank edits
+          through the selected month. Unlocking removes the entire accounting
+          lock and keeps statement locks in place.
+        </p>
+        {end < today && (!locked || locked < end) && (
+          <Lock
+            {...{ busy, run }}
+            day={end}
+            text={"Lock through " + label(period, true)}
+          />
+        )}
+        {locked && (
+          <Lock
+            {...{ busy, run }}
+            day={locked}
+            unlock
+            text="Unlock all periods"
+          />
+        )}
+        {end >= today && <p>Select a completed month to lock it.</p>}
+      </details>
+    </>
+  );
+}
+function Lock({ busy, run, day, text, unlock }) {
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const f = e.currentTarget;
+        if (
+          await run(
+            unlock ? "unlock-books" : "lock-books",
+            { date: day, notes: f.notes.value },
+            "Accounting lock updated",
+          )
+        )
+          f.reset();
+      }}
+    >
+      <Field
+        label={unlock ? "Reason for reopening" : "Review note"}
+        name="notes"
+        maxLength={240}
+      />
+      <button className="secondary" disabled={busy}>
+        {text}
+      </button>
+    </form>
+  );
+}
+function Reverse({ busy, run, e }) {
+  const [request] = useState(() => crypto.randomUUID());
+  return (
+    <details>
+      <summary>Reverse posting</summary>
+      <form
+        onSubmit={(v) => {
+          v.preventDefault();
+          run("reverse-journal", {
+            request,
+            id: e.id,
+            date: today,
+            notes: v.currentTarget.notes.value,
+          });
+        }}
+      >
+        <Field name="notes" label="Reason" maxLength={240} />
+        <button disabled={busy}>Reverse today</button>
+      </form>
+    </details>
+  );
+}
+function Entry({ units, run, busy, data }) {
+  const [request, update] = useState(() => crypto.randomUUID());
+  const options = [
+    ["", "Select account"],
+    ...data.chart
+      .filter(
+        (a) =>
+          ["Asset", "Liability", "Equity"].includes(a.class) &&
+          a.code !== "2100",
+      )
+      .map((a) => [a.code, a.code + " · " + a.name]),
+  ];
+  return (
+    <details className="panel">
+      <summary>New journal entry</summary>
+      <p>
+        Opening balances establish starting amounts without adding bank
+        transactions. For cash movements, debit cash for deposits or credit cash
+        for withdrawals. Record mortgage principal here and interest separately
+        in Expenses. Use Payments for rent and resident deposits.
+      </p>
+      <form
+        key={request}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const f = e.currentTarget;
+          if (
+            await run(
+              "journal",
+              { ...Object.fromEntries(new FormData(f)), request },
+              "Entry posted",
+            )
+          ) {
+            update(crypto.randomUUID());
+            f.closest("details").open = false;
+          }
+        }}
+      >
+        <Field
+          name="kind"
+          label="Entry type"
+          options={[
+            ["opening", "Opening balance"],
+            ["movement", "Cash movement"],
+            ["adjustment", "Noncash adjustment"],
+          ]}
+        />
+        <Field
+          name="property"
+          label="Unit"
+          options={[["", "Select unit"], ...units]}
+        />
+        <div className="pair">
+          <Field
+            name="date"
+            type="date"
+            value={today}
+            max={today}
+            label="Posting date"
+          />
+          <Amount name="amount" label="Amount" />
+        </div>
+        <Field name="debit" label="Debit" options={options} />
+        <Field name="credit" label="Credit" options={options} />
+        <Field name="notes" label="Memo" maxLength={240} />
+        <button className="primary" disabled={busy}>
+          Post entry
+        </button>
+      </form>
+    </details>
+  );
+}

@@ -352,6 +352,9 @@ function Scan({ available, demo }) {
   );
 }
 export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
+  const [request] = useState(() => crypto.randomUUID());
+  const held = sum(p.receipts),
+    refunded = p.receipts.some((r) => r.kind === "Deposit refund");
   const id = p.payment_id,
     available = round(agency(p) - p.pending_check);
   function form(label, path, children, extra = {}) {
@@ -399,6 +402,7 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
       <dl>
         {[
           ["Total", p.amount],
+          ...(p.payment_type === "Deposit" ? [["Deposit held", held]] : []),
           [
             owner ? "Resident share" : "Your share",
             round(p.amount - p.assistance),
@@ -628,6 +632,34 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
         ) : (
           <p>Contact your host to arrange payment.</p>
         ))}
+      {owner && p.payment_type === "Deposit" && held > 0 && (
+        <details>
+          <summary>Record deposit refund</summary>
+          <p>
+            Record only funds already returned outside Glen. This reduces the
+            deposit held without reopening the original charge.
+          </p>
+          {form(
+            "Record refund",
+            "refund-deposit",
+            <>
+              <Amount
+                label="Returned amount"
+                name="amount"
+                max={held}
+                value={held}
+              />
+              {when("Refund date")}
+              <Field
+                name="notes"
+                label="Reference visible to resident"
+                maxLength={240}
+              />
+            </>,
+            { request },
+          )}
+        </details>
+      )}
       {!!p.receipts.length && (
         <>
           <h3>Payment history</h3>
@@ -638,6 +670,7 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
               {owner &&
                 r.amount > 0 &&
                 r.kind !== "Assistance" &&
+                !refunded &&
                 !r.reversed &&
                 r.method !== "Stripe" && (
                   <details>

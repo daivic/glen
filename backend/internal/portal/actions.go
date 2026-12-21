@@ -15,6 +15,7 @@ type validation string
 func (v validation) Error() string { return string(v) }
 
 type action struct {
+	Account, Debit, Credit, Request                                                                                                  string
 	Authority, Reference, Bank, Fingerprint                                                                                          string
 	Future                                                                                                                           bool
 	Revision                                                                                                                         *int
@@ -51,6 +52,8 @@ func change(tx *sql.Tx, q string, args ...any) error {
 }
 func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 	switch path {
+	case "journal", "reverse-journal", "lock-books", "unlock-books", "refund-deposit":
+		return a.ledger(tx, u, path)
 	case "share":
 		return a.share(tx, u)
 	case "check", "deposit", "clear", "return":
@@ -193,7 +196,7 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 		}
 	case "expense":
 		if owner && a.Title != "" {
-			return change(tx, "insert into expenses(property_id,title,amount,incurred) select $1,$2,$3,$4 where $4::date<=current_date", a.Property, a.Title, a.Amount, a.Date)
+			return change(tx, "insert into expenses(property_id,title,amount,incurred,account) select $1,$2,$3,$4,coalesce(nullif($5,''),'5090') where $4::date<=current_date", a.Property, a.Title, a.Amount, a.Date, a.Account)
 		}
 	case "pay":
 		if owner && (a.Method == "Cash" || a.Method == "Check" || a.Method == "Bank transfer") || simulate && !owner && a.Method == "Simulation" {

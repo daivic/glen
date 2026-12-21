@@ -1,3 +1,4 @@
+import { ExpenseAccount } from "./Reports";
 import { PaymentDetails, paymentState } from "./Payments";
 import { ChannelForm } from "./Listings";
 import { PurchaseFields, Investment } from "./Investment";
@@ -966,6 +967,7 @@ export default function Details({
             </>
           ) : (
             <>
+              <ExpenseAccount data={data} />
               <Amount
                 label="Amount ($)"
                 name="amount"
@@ -990,6 +992,7 @@ export default function Details({
           <Info
             values={{
               Description: x.title,
+              Account: data.chart.find((a) => a.code === x.account)?.name,
               Amount: money(x.amount),
               Date: date(x.incurred),
             }}

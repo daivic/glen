@@ -114,3 +114,20 @@
     line-height: 1.55;
   }
 }
+.reportTable :is(td, th):first-child {
+  text-align: left;
+  white-space: normal;
+}
+.reportTable .subtotal {
+  font-weight: 650;
+  background: var(--paper);
+}
+.books .panel h2 {
+  margin: 0;
+}
+.books .bookItem span {
+  min-width: 0;
+}
+.books .bookItem small {
+  line-height: 1.6;
+}

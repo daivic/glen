@@ -559,6 +559,113 @@ try {
   console.log(
     "Split rent, check scan, posting, bank reconciliation, statement lock and reversals passed",
   );
+  const prior = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, 0))
+    .toISOString()
+    .slice(0, 10);
+  const uuid = () => crypto.randomUUID();
+  const opening = {
+    date: prior,
+    property: p.property_id,
+    debit: "1000",
+    credit: "3200",
+    amount: "5000",
+    notes: "Carry forward",
+    kind: "opening",
+    request: uuid(),
+  };
+  assert.equal(await api(r, "/api/journal", opening), false);
+  assert(await api(h, "/api/journal", opening));
+  assert.equal(await api(h, "/api/journal", opening), false);
+  assert.equal(
+    await api(h, "/api/journal", {
+      ...opening,
+      request: uuid(),
+      credit: "4000",
+    }),
+    false,
+  );
+  assert(
+    await api(h, "/api/lock-books", {
+      date: prior,
+      notes: "Prior statement verified",
+    }),
+  );
+  assert.equal(
+    await api(h, "/api/journal", { ...opening, request: uuid() }),
+    false,
+  );
+  assert.equal(
+    await api(h, "/api/expense", {
+      date: prior,
+      property: p.property_id,
+      title: "Late entry",
+      amount: "15",
+    }),
+    false,
+  );
+  assert(await api(h, "/api/unlock-books", { date: prior, notes: "Review" }));
+  assert(
+    await api(h, "/api/journal", {
+      ...opening,
+      request: uuid(),
+      date: day,
+      kind: "movement",
+      debit: "2300",
+      credit: "1000",
+      amount: "310",
+    }),
+  );
+  const deposit = (await state(h)).payments.find(
+    (x) => x.payment_type === "Deposit",
+  );
+  if (deposit.resident_due)
+    assert(
+      await api(h, "/api/pay", {
+        id: deposit.payment_id,
+        property: p.property_id,
+        method: "Cash",
+      }),
+    );
+  const refund = {
+    id: deposit.payment_id,
+    date: day,
+    amount: "700",
+    request: uuid(),
+    notes: "External refund",
+  };
+  assert.equal(await api(r, "/api/refund-deposit", refund), false);
+  assert(await api(h, "/api/refund-deposit", refund));
+  assert.equal(
+    await api(h, "/api/refund-deposit", { ...refund, request: uuid() }),
+    false,
+  );
+  const gl = await state(h);
+  assert.equal(gl.journal.filter((e) => e.kind === "Opening").length, 1);
+  assert.equal(
+    gl.journal.filter((e) => e.kind === "Deposit refund")[0].debit,
+    "2100",
+  );
+  assert.equal((await state(r)).journal.length, 0);
+  await h.reload();
+  await nav(h, "Books");
+  await click(h, "Reports");
+  await h.getByLabel("Report", { exact: true }).selectOption("Balance sheet");
+  await h.locator(".reportTable").getByText("Total assets").waitFor();
+  assert.equal(
+    await h
+      .locator(".reportTable tr")
+      .filter({ hasText: "Resident deposits held" })
+      .locator("td")
+      .last()
+      .innerText(),
+    "$300",
+  );
+  await h.getByLabel("Report", { exact: true }).selectOption("Trial balance");
+  const totals = await h
+    .locator(".reportTable tr.subtotal td")
+    .allTextContents();
+  assert.equal(totals[1], totals[2]);
+  console.log("Journal, lock, deposit liability, isolation and reports passed");
   assert.deepEqual(errors, []);
   console.log(
     "Access control, payment, PDF, repair, expense and persistence passed",

@@ -31,6 +31,10 @@ func (a action) bankAction(tx *sql.Tx, u, path string) error {
 	if bank == "" || len(bank) > 100 || !pastDate(day) || !strings.HasSuffix(day, "-01") {
 		return validation("Enter the bank nickname and statement month.")
 	}
+	var locked bool
+	if err := tx.QueryRow("select exists(select from gl_periods where host_id=$1 and through_date>=$2::date)", u, day).Scan(&locked); err != nil || locked {
+		return validation("Books are locked for this period.")
+	}
 	var closed bool
 	if err := tx.QueryRow("select exists(select from bank_closes where host_id=$1 and account=$2 and period=$3)", u, bank, day).Scan(&closed); err != nil {
 		return err
@@ -112,7 +116,7 @@ func (a action) bankAction(tx *sql.Tx, u, path string) error {
 			var id string
 			if strings.HasPrefix(amount, "-") {
 				var expense string
-				if err := tx.QueryRow(`insert into expenses(property_id,title,amount,incurred) select property_id,left(b.description,100),-amount,posted from properties p join bank_lines b using(host_id) where p.property_id=$1 and b.id=$2 returning id`, a.Property, a.ID).Scan(&expense); err != nil {
+				if err := tx.QueryRow(`insert into expenses(property_id,title,amount,incurred,account) select property_id,left(b.description,100),-amount,posted,coalesce(nullif($3,''),'5090') from properties p join bank_lines b using(host_id) where p.property_id=$1 and b.id=$2 returning id`, a.Property, a.ID, a.Account).Scan(&expense); err != nil {
 					return err
 				}
 				if err := tx.QueryRow("select id from cash_book where expense_id=$1", expense).Scan(&id); err != nil {
