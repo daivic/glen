@@ -10,7 +10,12 @@ import (
 	"github.com/google/uuid"
 )
 
+type arrear struct {
+	Unit, Resident, Due, ResidentDue, AgencyDue, Authority string
+}
+
 type importRow struct {
+	Arrears                                                                                     []arrear
 	Monthly                                                                                     bool
 	Unit, Resident, Email, Rent, Start, End, FirstDue, Held, Assistance, Authority, Beds, Baths string
 	Vacant                                                                                      bool
@@ -31,7 +36,12 @@ func (a action) importRoll(tx *sql.Tx, u string) error {
 	if err := tx.QueryRow("insert into rent_imports(host_id,building,request_id) values($1,$2,$3) returning id", u, building, a.Request).Scan(&batch); err != nil {
 		return validation("Import already submitted. Check Tenants.")
 	}
+	count := 0
 	for i, r := range a.Roll {
+		count += len(r.Arrears)
+		if count > 1000 {
+			return validation("Limit the import to 1,000 prior rent balances.")
+		}
 		if err := a.importUnit(tx, u, batch, building, r); err != nil {
 			var reason = "Check for a duplicate unit, invalid dates, account lock or invalid values."
 			if v, ok := err.(validation); ok {
@@ -40,7 +50,7 @@ func (a action) importRoll(tx *sql.Tx, u string) error {
 			return validation(fmt.Sprintf("Row %d · %s No rows imported.", i+1, reason))
 		}
 	}
-	return change(tx, "insert into book_audit(host_id,action,detail) values($1,'rent-roll',$2)", u, fmt.Sprintf("%s · %d units · %s", building, len(a.Roll), batch))
+	return change(tx, "insert into book_audit(host_id,action,detail) values($1,'rent-roll',$2)", u, fmt.Sprintf("%s · %d units · %d prior balances · %s", building, len(a.Roll), count, batch))
 }
 func (a action) importUnit(tx *sql.Tx, u, batch, building string, r importRow) error {
 	unit := strings.Join(strings.Fields(r.Unit), " ")
@@ -63,7 +73,7 @@ func (a action) importUnit(tx *sql.Tx, u, batch, building string, r importRow) e
 		r.End = openEnd
 	}
 	if r.Vacant {
-		if r.Resident+r.Email+r.Start+r.End+r.FirstDue+r.Authority != "" || strings.Trim(r.Held+r.Assistance, "0.") != "" {
+		if len(r.Arrears) > 0 || r.Resident+r.Email+r.Start+r.End+r.FirstDue+r.Authority != "" || strings.Trim(r.Held+r.Assistance, "0.") != "" {
 			return validation("Vacant units cannot carry tenant data.")
 		}
 	} else {
@@ -121,6 +131,9 @@ func (a action) importUnit(tx *sql.Tx, u, batch, building string, r importRow) e
  where lease_id=$1 and rent_amount>=$2::numeric`, lease, r.Assistance, r.Authority, r.FirstDue); err != nil {
 		return validation("Check the schedule and assistance share.")
 	}
+	if err = importArrears(tx, lease, r); err != nil {
+		return err
+	}
 	if strings.Trim(r.Held, "0.") != "" {
 		var payment string
 		if err = tx.QueryRow(`insert into payments(lease_id,guest_id,host_id,amount,payment_date,payment_type,payment_status,paid_on,payment_method)
@@ -155,4 +168,30 @@ func (a action) connectResident(tx *sql.Tx, u string) error {
 		return err
 	}
 	return change(tx, "insert into book_audit(host_id,action,detail) values($1,'connect-resident',$2)", u, a.ID+" · "+guest)
+}
+
+// Only outstanding principal enters the rent schedule. The cash book records
+// actual collections later, through the same receipt path as ordinary rent.
+func importArrears(tx *sql.Tx, lease string, row importRow) error {
+	seen := map[string]bool{}
+	clean := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	for _, b := range row.Arrears {
+		if !strings.EqualFold(clean(b.Unit), clean(row.Unit)) || !strings.EqualFold(clean(b.Resident), clean(row.Resident)) {
+			return validation("Match each prior balance to its unit and resident.")
+		}
+		if !pastDate(b.Due) || b.Due < row.Start || b.Due[:7] >= row.FirstDue[:7] || seen[b.Due[:7]] {
+			return validation("Use one prior rent balance per month, within the tenancy and before the first full month.")
+		}
+		seen[b.Due[:7]] = true
+		authority := clean(b.Authority)
+		if !cashAmount.MatchString(b.ResidentDue) || !cashAmount.MatchString(b.AgencyDue) || len(authority) > 140 {
+			return validation("Check prior resident and agency balances.")
+		}
+		if err := change(tx, `insert into payments(lease_id,guest_id,host_id,amount,payment_date,payment_type,assistance,authority)
+ select lease_id,guest_id,host_id,$2::numeric+$3::numeric,$4,'Rent',$3::numeric,case when $3::numeric>0 then $5::text else '' end
+ from leases where lease_id=$1 and $2::numeric+$3::numeric>0 and $2::numeric+$3::numeric<=rent_amount and ($3::numeric=0 or $5::text<>'')`, lease, b.ResidentDue, b.AgencyDue, b.Due, authority); err != nil {
+			return validation("Prior rent must be positive, within monthly rent, and include the authority for unpaid assistance.")
+		}
+	}
+	return nil
 }

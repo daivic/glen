@@ -785,6 +785,15 @@ try {
     state: "CA",
     zip: "95112",
   });
+  await h.getByText("Bring forward unpaid rent (optional)").click();
+  await h.getByLabel("Unpaid rent CSV").setInputFiles({
+    name: "balances.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Unit,Resident,Due date,Resident due,Agency due,Authority\nA,Test Resident,2025-02-01,50.25,350,City\nA,Test Resident,2025-03-01,75,0,",
+    ),
+  });
+  await h.getByText("2 prior rent balances").waitFor();
   await h.locator(".importConfirm input").check();
   await save(h, "Import 2 units");
   const importedState = await state(h);
@@ -796,13 +805,35 @@ try {
     (x) => x.lease_id === offline.lease_id && x.payment_type === "Rent",
   );
   assert(
-    charges.every((x) => x.payment_date >= day && x.resident_due === 1300),
+    charges
+      .filter((x) => !x.carried)
+      .every((x) => x.payment_date >= day && x.resident_due === 1300),
   );
   assert.equal(
     (await state(z)).payments.filter((x) => x.lease_id === offline.lease_id)
       .length,
     0,
   );
+  const balances = charges.filter((x) => x.carried);
+  assert.equal(balances.length, 2);
+  const priorRent = balances.find((x) => x.assistance === 350);
+  assert.equal(priorRent.resident_due, 50.25);
+  assert.equal(
+    importedState.book.some((x) => x.payment_id === priorRent.payment_id),
+    false,
+  );
+  assert(
+    await api(h, "/api/pay", {
+      property: offline.property_id,
+      id: priorRent.payment_id,
+      method: "Cash",
+    }),
+  );
+  const collected = (await state(h)).book.filter(
+    (x) => x.payment_id === priorRent.payment_id,
+  );
+  assert.equal(collected.length, 1);
+  assert.equal(collected[0].amount, 50.25);
   const duplicateRoll = {
     request: uuid(),
     building: "Park House",
@@ -850,6 +881,14 @@ try {
   assert.equal(await api(h, "/api/connect-resident", connect), false);
   assert.equal((await state(z)).leases[0].lease_id, offline.lease_id);
   assert.equal((await state(z)).payments.length, charges.length + 1);
+  const linkedBalance = (await state(z)).payments.find(
+    (x) => x.payment_id === priorRent.payment_id,
+  );
+  assert.equal(linkedBalance.resident_due, 0);
+  assert.equal(linkedBalance.assistance, 350);
+  console.log(
+    "Prior balances, cash recognition and linked resident access passed",
+  );
   console.log(
     "Import, opening deposit, duplicate rollback and verified lease linking passed",
   );
@@ -940,6 +979,16 @@ try {
   );
   console.log(
     "Monthly creation, import, continuation, payment protection and move-out passed",
+  );
+  await nav(h, "Payments");
+  await h.getByLabel("Status", { exact: true }).selectOption("Rent aging");
+  await h.getByLabel("Filter results", { exact: true }).fill("Prior rent");
+  await h.getByText("91+ days", { exact: true }).waitFor();
+  assert.equal(await h.locator(".collections .row").count(), 2);
+  const oldRows = await h.locator(".collections tbody tr").last().innerText();
+  assert(oldRows.includes("$75") && oldRows.includes("$350"));
+  console.log(
+    "Rent aging separates agency and resident balances across periods",
   );
   assert.deepEqual(errors, []);
   console.log(

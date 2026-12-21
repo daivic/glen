@@ -13,7 +13,12 @@ export const rollFields = {
     "Lease Start Date",
   ],
   end: ["Lease End", "Lease To", "Lease Expiration", "Lease End Date"],
-  firstDue: ["First Unpaid Rent Date", "First Due", "Next Due Date"],
+  firstDue: [
+    "First Full Rent Date",
+    "First Unpaid Rent Date",
+    "First Due",
+    "Next Due Date",
+  ],
   held: [
     "Deposit Held",
     "Security Deposit Held",
@@ -145,8 +150,86 @@ export function reviewRoll({ labels, rows, map }, first, today) {
         row.firstDue < row.start ||
         (!row.monthly && row.firstDue > row.end)
       )
-        problems.push("Check first unpaid date");
+        problems.push("Check first full rent date");
     }
     return { row, problems, index: i + 1 };
   });
+}
+
+export const balanceHeaders = [
+  "Unit",
+  "Resident",
+  "Due date",
+  "Resident due",
+  "Agency due",
+  "Authority",
+];
+export function attachBalances(fresh, text, today) {
+  if (text === null) return [];
+  const { data, errors } = Papa.parse(text, {
+    delimiter: ",",
+    skipEmptyLines: "greedy",
+  });
+  const norm = (s) => s.trim().replace(/\s+/g, " ").toLowerCase();
+  const [header, ...rows] = data;
+  if (
+    errors.length ||
+    header?.length !== balanceHeaders.length ||
+    balanceHeaders.some((s, i) => norm(header[i]) !== norm(s)) ||
+    !rows.length ||
+    rows.length > 1000
+  )
+    throw Error(
+      "Use the balances template with 1–1,000 entries and the original column order.",
+    );
+  const units = new Map(fresh.map(({ row }) => [norm(row.unit), row]));
+  const seen = new Set();
+  const entries = rows.map((cells, i) => {
+    function fail(message) {
+      throw Error("Balance " + (i + 1) + " · " + message);
+    }
+    if (cells.length !== 6) fail("Check the column count.");
+    const [unit, resident, raw, r, a, authority] = cells.map((x) => x.trim());
+    const row = units.get(norm(unit));
+    if (
+      !row ||
+      row.vacant ||
+      !resident ||
+      norm(resident) !== norm(row.resident)
+    )
+      fail("Match the unit and resident to a new occupied apartment.");
+    const due = iso(raw),
+      key = norm(unit) + "|" + due.slice(0, 7);
+    if (
+      !valid(due) ||
+      due > today ||
+      due < row.start ||
+      !valid(row.firstDue) ||
+      due.slice(0, 7) >= row.firstDue.slice(0, 7)
+    )
+      fail(
+        "Use an original due date within the lease, through today and before the first full rent month.",
+      );
+    if (seen.has(key)) fail("Duplicate month for unit " + unit);
+    seen.add(key);
+    const residentDue = usd(r),
+      agencyDue = usd(a);
+    const cents = (x) => Math.round(+x * 100);
+    const total = cents(residentDue) + cents(agencyDue);
+    if (
+      [residentDue, agencyDue].some(
+        (x) => !/^\d{1,8}(?:\.\d{1,2})?$/.test(x),
+      ) ||
+      total <= 0 ||
+      total > cents(row.rent)
+    )
+      fail(
+        "Enter both shares, using 0 where needed. Total must be positive and within monthly rent.",
+      );
+    if (+agencyDue && !authority) fail("Enter the housing authority.");
+    return { unit, resident, due, residentDue, agencyDue, authority };
+  });
+  for (const row of units.values())
+    row.arrears = entries.filter((e) => norm(e.unit) === norm(row.unit));
+  return entries;
 }

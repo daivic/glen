@@ -1,12 +1,19 @@
 import React, { useState } from "react";
 import { Field, today, money, date, sum } from "./common";
 import { csv } from "./Payments";
-import { rollFields, readRoll, reviewRoll } from "./importRoll";
+import {
+  attachBalances,
+  balanceHeaders,
+  rollFields,
+  readRoll,
+  reviewRoll,
+} from "./importRoll";
 import { monthAt } from "./finance";
 
 const normalize = (s) => s.trim().replace(/\s+/g, " ").toLowerCase();
 export default function ImportRoll({ data, run, busy, go, config }) {
   const [source, set] = useState(null),
+    [balanceFile, selectBalances] = useState(null),
     [error, warn] = useState(""),
     [building, name] = useState(""),
     [first, start] = useState(""),
@@ -50,8 +57,21 @@ export default function ImportRoll({ data, run, busy, go, config }) {
     (g) => !result.some((r) => r.g?.property_id === g.property_id),
   );
   const fresh = result.filter((r) => !r.g);
+  let prior = [],
+    problem = "";
+  if (balanceFile) {
+    try {
+      if (balanceFile.error) throw Error(balanceFile.error);
+      prior = attachBalances(fresh, balanceFile.text, today);
+    } catch (e) {
+      problem = e.message;
+    }
+  }
   const blocked =
-    fresh.some((r) => r.problems.length) || !fresh.length || !building.trim();
+    !!problem ||
+    fresh.some((r) => r.problems.length) ||
+    !fresh.length ||
+    !building.trim();
   const total = (key) =>
     sum(
       fresh.filter((r) => !r.row.vacant).map((r) => ({ amount: +r.row[key] })),
@@ -60,6 +80,7 @@ export default function ImportRoll({ data, run, busy, go, config }) {
   async function load(file) {
     warn("");
     set(null);
+    selectBalances(null);
     confirm(false);
     if (!file) return;
     try {
@@ -108,7 +129,7 @@ export default function ImportRoll({ data, run, busy, go, config }) {
               "sample@example.invalid",
               "Occupied",
               2400,
-              today,
+              monthAt(today.slice(0, 7), -2) + "-01",
               monthAt(today.slice(0, 7), 12) + "-28",
               next,
               1200,
@@ -172,7 +193,7 @@ export default function ImportRoll({ data, run, busy, go, config }) {
             ))}
           </details>
           <label>
-            First unpaid rent date for blank rows
+            First full rent date for blank rows
             <input
               type="date"
               value={first}
@@ -181,10 +202,74 @@ export default function ImportRoll({ data, run, busy, go, config }) {
           </label>
           <p>
             Enter MTM in Lease End for a month-to-month tenancy. Use the first
-            full installment Glen should collect. Earlier charges, unpaid
-            balances, credits and prorations are excluded. Confirm that the
-            deposit column contains funds actually held.
+            full installment Glen should collect. Enter earlier unpaid rent
+            separately below. Confirm that the deposit column contains funds
+            actually held.
           </p>
+          <details>
+            <summary>Bring forward unpaid rent (optional)</summary>
+            <p>
+              One row per new unit and month. Enter only the remaining rent owed
+              through today, before the first full month. Use 0 for a paid
+              share. Exclude fees, credits and payments in transit. No income is
+              recorded until payment.
+            </p>
+            <button
+              type="button"
+              className="link"
+              onClick={() =>
+                csv("prior-rent", [
+                  balanceHeaders,
+                  [
+                    "101",
+                    "Sample Resident",
+                    today.slice(0, 7) + "-01",
+                    150,
+                    700,
+                    "Demo Authority",
+                  ],
+                ])
+              }
+            >
+              Download balances template
+            </button>
+            <Field
+              label="Unpaid rent CSV"
+              type="file"
+              accept=".csv,text/csv"
+              optional
+              onChange={async (e) => {
+                const input = e.target,
+                  file = input.files[0];
+                confirm(false);
+                if (!file) {
+                  selectBalances(null);
+                  return;
+                }
+                selectBalances({ error: "Reading balances…" });
+                try {
+                  if (file.size > 1000000)
+                    throw Error("Use a balances CSV under 1 MB.");
+                  const text = await file.text();
+                  if (input.files[0] === file) selectBalances({ text });
+                } catch (e) {
+                  if (input.files[0] === file)
+                    selectBalances({ error: e.message });
+                }
+              }}
+            />
+          </details>
+          {problem && <p role="alert">{problem}</p>}
+          {!!prior.length && (
+            <p>
+              <strong>{prior.length} prior rent balances</strong>
+              <br />
+              {money(sum(prior.map((b) => ({ amount: +b.residentDue }))))}{" "}
+              resident due ·{" "}
+              {money(sum(prior.map((b) => ({ amount: +b.agencyDue }))))} agency
+              due
+            </p>
+          )}
           <h3>
             {fresh.length} new · {comparison.length} existing
           </h3>
@@ -283,11 +368,23 @@ export default function ImportRoll({ data, run, busy, go, config }) {
                   !r.vacant && (
                     <small>
                       {date(r.start)} –{" "}
-                      {r.monthly ? "Month-to-month" : date(r.end)} · first due{" "}
-                      {date(r.firstDue)}
+                      {r.monthly ? "Month-to-month" : date(r.end)} · first full
+                      rent due {date(r.firstDue)}
                       <br />
                       Held {money(+r.held)} · Assistance {money(+r.assistance)}{" "}
                       {r.authority}
+                      {r.arrears?.map((b) => (
+                        <span key={b.due}>
+                          <br />
+                          {date(b.due)} · Resident owes {money(+b.residentDue)}
+                          {+b.agencyDue > 0
+                            ? " · " +
+                              b.authority +
+                              " owes " +
+                              money(+b.agencyDue)
+                            : ""}
+                        </span>
+                      ))}
                     </small>
                   )
                 )}

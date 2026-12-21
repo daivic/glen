@@ -1,3 +1,4 @@
+import { daysLate, rentAging } from "./aging";
 import React, { useState } from "react";
 import {
   date,
@@ -82,11 +83,17 @@ export function Payments({
   search,
   setSearch,
 }) {
+  const aging = host && filter === "Rent aging";
   const monthMatch = (d) => period === "All dates" || d.startsWith(period);
   const selected = charges.filter(
     (p) =>
       (!rentOnly || p.payment_type === "Rent") &&
-      [prop(p).name, byLease(p)?.tenant, p.authority, p.payment_type]
+      [
+        prop(p).name,
+        byLease(p)?.tenant,
+        p.authority,
+        p.carried ? "Prior rent" : p.payment_type,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(search.toLowerCase()),
@@ -94,16 +101,20 @@ export function Payments({
   const dueBalance = (p) => round(p.resident_due + (host ? agency(p) : 0));
   const rows = selected
     .filter((p) =>
-      filter === "Collected"
-        ? p.receipts.some(
-            (r) => (host || r.kind !== "Assistance") && monthMatch(r.posted),
-          )
-        : monthMatch(p.payment_date) &&
-          (filter === "All" ||
-            filter === paymentState(p, host) ||
-            (filter === "Assisted" && p.assistance) ||
-            (filter === "Agency due" && agency(p)) ||
-            (filter === "Unpaid" && (p.resident_due || (host && agency(p))))),
+      aging
+        ? p.payment_type === "Rent" &&
+          daysLate(p, today) > 0 &&
+          dueBalance(p) > 0
+        : filter === "Collected"
+          ? p.receipts.some(
+              (r) => (host || r.kind !== "Assistance") && monthMatch(r.posted),
+            )
+          : monthMatch(p.payment_date) &&
+            (filter === "All" ||
+              filter === paymentState(p, host) ||
+              (filter === "Assisted" && p.assistance) ||
+              (filter === "Agency due" && agency(p)) ||
+              (filter === "Unpaid" && (p.resident_due || (host && agency(p))))),
     )
     .sort(
       (a, b) =>
@@ -134,7 +145,7 @@ export function Payments({
             "Paid",
             "Scheduled",
             "Collected",
-            ...(host ? ["Assisted", "Agency due"] : []),
+            ...(host ? ["Assisted", "Agency due", "Rent aging"] : []),
           ].map((s) => (
             <option key={s}>{s}</option>
           ))}
@@ -142,29 +153,35 @@ export function Payments({
         {rentOnly && (
           <button onClick={() => setRentOnly(false)}>Rent only ×</button>
         )}
-        <input
-          aria-label="Month"
-          type="month"
-          value={period === "All dates" ? "" : period}
-          onChange={(e) => setPeriod(e.target.value || "All dates")}
-        />
-        <button
-          onClick={() =>
-            setPeriod(period === "All dates" ? month : "All dates")
-          }
-        >
-          {period === "All dates" ? "This month" : "All dates"}
-        </button>
+        {!aging && (
+          <>
+            {" "}
+            <input
+              aria-label="Month"
+              type="month"
+              value={period === "All dates" ? "" : period}
+              onChange={(e) => setPeriod(e.target.value || "All dates")}
+            />
+            <button
+              onClick={() =>
+                setPeriod(period === "All dates" ? month : "All dates")
+              }
+            >
+              {period === "All dates" ? "This month" : "All dates"}
+            </button>
+          </>
+        )}
         <button
           className="secondary"
           onClick={() =>
-            csv("payments", [
+            csv(aging ? "rent-aging-" + today : "payments", [
               [
                 "Unit",
                 "Resident",
                 "Item",
                 "Due date",
-                "Contract",
+                ...(aging ? ["Days past due"] : []),
+                "Charge",
                 "Resident paid",
                 "Resident due",
                 "Assistance",
@@ -175,8 +192,9 @@ export function Payments({
               ...rows.map((p) => [
                 prop(p).name,
                 byLease(p)?.tenant,
-                p.payment_type,
+                p.carried ? "Prior rent" : p.payment_type,
                 p.payment_date,
+                ...(aging ? [daysLate(p, today)] : []),
                 p.amount,
                 p.resident_paid,
                 p.resident_due,
@@ -205,7 +223,12 @@ export function Payments({
             ]
           : host
             ? [
-                ["Collected", total((p) => p.resident_paid + p.agency_paid)],
+                aging
+                  ? ["Total outstanding", total(dueBalance)]
+                  : [
+                      "Collected",
+                      total((p) => p.resident_paid + p.agency_paid),
+                    ],
                 ["Resident due", total((p) => p.resident_due)],
                 ["Agency due", total(agency)],
               ]
@@ -221,6 +244,37 @@ export function Payments({
           </div>
         ))}
       </div>
+      {aging && (
+        <section className="panel">
+          <h3>Rent aging · {date(today)}</h3>
+          <p>
+            All past due rent in this search. Agency balances include pending
+            checks.
+          </p>
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Past due</th>
+                  <th>Resident</th>
+                  <th>Agency</th>
+                  <th>Of which pending</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rentAging(rows, today).map((b) => (
+                  <tr key={b.label}>
+                    <td>{b.label}</td>
+                    <td>{money(b.resident)}</td>
+                    <td>{money(b.agency)}</td>
+                    <td>{money(b.pending)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <section className="panel flush">
         {!rows.length && <Empty>No charges match this view.</Empty>}
         {rows.map((p) => (
@@ -229,7 +283,7 @@ export function Payments({
             title={
               (host ? byLease(p)?.tenant : prop(p).name) +
               " · " +
-              p.payment_type +
+              (p.carried ? "Prior rent" : p.payment_type) +
               " · " +
               money(p.amount)
             }
@@ -237,6 +291,7 @@ export function Payments({
               <>
                 {host && prop(p).name + " · "}
                 {date(p.payment_date)}
+                {aging && " · " + daysLate(p, today) + " days past due"}
                 {!!p.assistance && (
                   <>
                     <br />
@@ -399,9 +454,15 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
       <h3>
         {byLease(p)?.tenant} · {p.payment_type} due {date(p.payment_date)}
       </h3>
+      {p.carried && (
+        <p>
+          Balance brought forward from the previous ledger. Amounts below show
+          the unpaid portion at import and subsequent activity in Glen.
+        </p>
+      )}
       <dl>
         {[
-          ["Total", p.amount],
+          [p.carried ? "Opening balance" : "Total", p.amount],
           ...(p.payment_type === "Deposit" ? [["Deposit held", held]] : []),
           [
             owner ? "Resident share" : "Your share",

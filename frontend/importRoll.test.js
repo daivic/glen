@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readRoll, reviewRoll } from "./importRoll.js";
+import { attachBalances, readRoll, reviewRoll } from "./importRoll.js";
 const header =
   "Rent roll as of May\nUnit,Tenant,Lease From,Lease To,Rent,Deposit,Subsidy,Authority\n";
 const one = '70A,Test Resident,4/1/2025,3/31/2027,"$2,250.00",1000,1500,Demo';
@@ -40,4 +40,32 @@ test("month-to-month is explicit and never inferred from missing dates", () => {
   assert.equal(monthly.row.monthly, true);
   assert.deepEqual(monthly.problems, []);
   assert.ok(review(one.replace("3/31/2027", ""))[0].problems.length);
+});
+
+const balancesCSV =
+  "Unit,Resident,Due date,Resident due,Agency due,Authority\n";
+const carried = '70A,Test Resident,3/1/2026,"$1,000.50",500.25,Demo';
+test("prior months retain separate exact balances", () => {
+  const units = review(one);
+  const rows = attachBalances(units, balancesCSV + carried, "2026-04-20");
+  assert.deepEqual(rows, units[0].row.arrears);
+  assert.equal(rows[0].residentDue, "1000.50");
+  assert.equal(rows[0].agencyDue, "500.25");
+  assert.equal(rows[0].due, "2026-03-01");
+});
+test("reject mismatched, overlapping, invalid and duplicate prior balances", () => {
+  for (const line of [
+    carried.replace("70A", "70X"),
+    carried.replace("Test", "Old"),
+    carried.replace("3/1/2026", "3/1/2025"),
+    carried.replace("3/1/2026", "5/1/2026"),
+    carried.replace("Demo", ""),
+    carried.replace("500.25", "-5"),
+    carried.replace("500.25", "1300"),
+    carried + "\n" + carried.replace("3/1", "3/20"),
+    carried.replace("500.25", "1.005"),
+  ])
+    assert.throws(() =>
+      attachBalances(review(one), balancesCSV + line, "2026-05-20"),
+    );
 });
