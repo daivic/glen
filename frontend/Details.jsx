@@ -1,3 +1,4 @@
+import { PurchaseFields, Investment } from "./Investment";
 import React, { useState } from "react";
 import {
   LogOut,
@@ -64,6 +65,7 @@ export default function Details({
   const p = prop(x),
     property = x.property_id,
     owner = p.host_id === user;
+  const record = data.investments.find((i) => i.property_id === property);
   const act = (path, more, msg) => run(path, { property, ...more }, msg);
   const submit = (label, fn) => (children) => (
     <form
@@ -355,6 +357,8 @@ export default function Details({
             {
               ...v,
               id: x.property_id,
+              financing: v.clearInvestment ? "clear" : v.financing,
+              valued: v.valuation ? today : undefined,
               available: !!v.available,
               photos: await Promise.all(files.map(readFile)),
               remove: f.getAll("remove"),
@@ -422,6 +426,7 @@ export default function Details({
               value={x.bathrooms ?? 1}
             />
           </div>
+          <PurchaseFields record={record} />
           <Field
             label="Description"
             name="description"
@@ -518,6 +523,13 @@ export default function Details({
           ))}
           {owner ? (
             <>
+              <Investment
+                record={record}
+                property={p}
+                open={open}
+                run={run}
+                busy={busy}
+              />
               {applications
                 .filter((a) => a.property_id === property)
                 .map((a) => (

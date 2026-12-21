@@ -98,6 +98,10 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Please sign in again", 401)
 		return
 	}
+	if path == "sales" {
+		s.sales(w, r)
+		return
+	}
 	if path == "events" {
 		s.stream(w, r, u)
 		return
@@ -195,8 +199,9 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 }
 
 var queries = map[string]string{
-	"files": "select id,property_id,name,category,created,octet_length(content) bytes,left(extracted,4000) preview from files where owner_id=$1 order by created desc",
-	"me":    "select user_id,name,email,phone_number,current_date as today from users join people using(user_id) where user_id=$1",
+	"investments": `select i.*,coalesce((select json_agg(v order by valued) from valuations v where v.property_id=i.property_id),'[]') as history from investments i join properties using(property_id) where host_id=$1`,
+	"files":       "select id,property_id,name,category,created,octet_length(content) bytes,left(extracted,4000) preview from files where owner_id=$1 order by created desc",
+	"me":          "select user_id,name,email,phone_number,current_date as today from users join people using(user_id) where user_id=$1",
 	"properties": `select * from rentals p where host_id=$1 or (is_available and not booked)
  or exists(select from applications a where a.property_id=p.property_id and guest_id=$1)
  or exists(select from leases l where l.property_id=p.property_id and guest_id=$1)

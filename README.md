@@ -23,6 +23,14 @@ If you have a database from an earlier version, apply the missing migrations fir
 5. **Payments** tracks full installments. Rent starts on the first lease day and repeats monthly through the inclusive end date. A positive deposit is due at move-in. The host can record cash, checks or transfers already received. Stripe Checkout is optional. The dashboard counts rent by receipt date, excludes deposits from revenue and shows unpaid rent by due month. Occupancy and repair counts reflect current status. Export filtered payments and expenses to CSV.
 6. Renters with active leases can report repairs. Hosts can update status, message the tenant and log expenses. Notices include lease expirations within 30 days. Open **Messages** for a property conversation with live delivery and read receipts. There is a 15-second refresh fallback while the app is visible.
 
+## Track an investment
+
+Open **Properties → Add property** or edit an existing property. Expand **Purchase & loan** to enter the purchase manually or select a sale by address. [Connecticut](https://data.ct.gov/d/5mzw-sjtu) uses exact town and street with the recording date. [New York City](https://data.cityofnewyork.us/d/usep-8jbt) uses ZIP and street from its rolling sales feed. Verify units, the transaction price and the closing date before saving. Coverage varies. Other US addresses require the optional RentCast integration in [DOCKER.md](DOCKER.md).
+
+Enter loan terms from your own mortgage statement. The estimate models one fixed-rate, fully amortizing monthly loan. Enter the first payment date and original term in months. Select no outstanding loan for a debt-free property. Unknown financing leaves equity blank. Estimates omit escrow, fees, extra payments, missed installments and other liens.
+
+Open a saved property to record dated value estimates. Select a date to correct it. Growth compares the latest valuation with the purchase price. Equity subtracts estimated principal outstanding, assuming payments through today. Each listing has its own basis, so allocate shared loans and values across units to avoid double counting. Use **Projections** for a value growth scenario or ask Glen “How much equity do I have?” Include the property name for a breakdown.
+
 ## Documents and planning
 
 **Documents** stores private files in the operator’s PostgreSQL database. Upload a text PDF, a photo of a page (JPG or PNG), UTF-8 TXT or CSV. Glen accepts up to 8 MiB per file, up to 20 megapixels per photo and up to 500,000 bytes of text. The server reads the first 50 PDF pages and uses English OCR on images. For scanned PDFs, upload a photo of the relevant page. Search covers names, categories, properties and the first 4,000 characters of text.

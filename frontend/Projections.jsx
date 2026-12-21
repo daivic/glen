@@ -1,3 +1,4 @@
+import { Growth } from "./Investment";
 import React, { useState } from "react";
 import { Download } from "lucide-react";
 import { money, month, download } from "./common";
@@ -207,6 +208,12 @@ export function Projections(ctx) {
           </tfoot>
         </table>
       </div>
+      <Growth
+        records={relevant(ctx.data.investments)}
+        prop={ctx.prop}
+        open={ctx.open}
+        horizon={scenario.horizon}
+      />
     </div>
   );
 }

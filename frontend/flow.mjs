@@ -70,11 +70,50 @@ try {
     zip: "78702",
     rent: "2000",
   });
+  await h.getByText("Purchase & loan").click();
+  await h.locator("[name=financing]").selectOption("fixed");
+  await fill(h, {
+    price: "250000",
+    purchased: "2021-01-01",
+    principal: "200000",
+    rate: "6",
+    months: "360",
+    firstDue: "2021-02-01",
+    valuation: "290000",
+  });
   await h.locator("[name=photos]").setInputFiles("public/1.jpg");
   await save(h, "Add property");
   const p = (await state(h)).properties.find((x) => x.name === name);
   assert.equal(p.name, name);
   assert(p.images[0].url);
+  const investment = (await state(h)).investments[0];
+  assert.equal(investment.history[0].amount, 290000);
+  assert.equal(investment.principal, 200000);
+  assert.equal((await state(z)).investments.length, 0);
+  assert.equal(
+    await api(z, "/api/valuation", {
+      property: p.property_id,
+      valuation: "1",
+      valued: "2022-02-02",
+    }),
+    false,
+  );
+  assert.equal(
+    await api(h, "/api/valuation", {
+      property: p.property_id,
+      valuation: "1",
+      valued: "2020-01-01",
+    }),
+    false,
+  );
+  assert(
+    await api(h, "/api/valuation", {
+      property: p.property_id,
+      valuation: "268000",
+      valued: "2022-02-02",
+    }),
+  );
+  assert.equal((await state(h)).investments[0].history.length, 2);
   assert(await api(h, "/v1/properties/" + p.property_id));
   console.log("Listing saved");
   await r.goto(base + "/?listing=" + p.property_id);
@@ -210,6 +249,8 @@ try {
     .locator(".reply")
     .getByText("View projections")
     .waitFor({ timeout: 30000 });
+  await h.getByText("How much equity do I have?").click();
+  await h.locator(".reply").filter({ hasText: "$40,000 change" }).waitFor();
   await click(h, "Close assistant");
   console.log(
     "PDF extraction, file isolation, scenario switch and local AI passed",

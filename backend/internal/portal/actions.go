@@ -15,6 +15,7 @@ type validation string
 func (v validation) Error() string { return string(v) }
 
 type action struct {
+	Price, Purchased, Financing, Principal, Rate, Months, FirstDue, Valuation, Valued                                                string
 	ID, Property, Title, Address, City, State, Zip, Kind, Description, Rent, Beds, Baths, Area                                       string
 	Available                                                                                                                        bool
 	Amenities, Photos, Remove                                                                                                        []string
@@ -66,6 +67,12 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 		return err
 	}
 	owner := host == u
+	if owner && path == "valuation" {
+		return a.value(tx, a.Property)
+	}
+	if owner && path == "remove-value" {
+		return change(tx, "delete from valuations where property_id=$1 and valued=$2", a.Property, a.Valued)
+	}
 	notify := func(to, page, body string) error {
 		return change(tx, "insert into notices(recipient,page,body)values($1,$2,$3)", to, page, name+" · "+body)
 	}
@@ -191,6 +198,9 @@ func (a action) saveProperty(tx *sql.Tx, u string) error {
 		q = `update properties set title=$2,address_line1=$3,city=$4,state=$5,zip_code=$6,property_type=$7,rent_amount=$8,bedrooms=$9,bathrooms=$10,description=$11,is_available=$12 and not exists(select from leases where property_id=$15 and end_date>=current_date),amenities=$13,square_footage=nullif($14,'')::int where host_id=$1 and property_id=$15 returning property_id`
 	}
 	if err := tx.QueryRow(q, args...).Scan(&a.ID); err != nil {
+		return err
+	}
+	if err := a.invest(tx); err != nil {
 		return err
 	}
 	for _, id := range a.Remove {

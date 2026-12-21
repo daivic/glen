@@ -1,3 +1,4 @@
+import { position } from "./investment";
 import React, { useState, useEffect, useRef } from "react";
 import { X, Feather, ArrowUp, ArrowRight } from "lucide-react";
 import { money, date, month, today, sum } from "./common";
@@ -22,6 +23,138 @@ async function answer(question, ctx) {
     expenses: select(ctx.expenses),
   };
   const { host, props, leases, payments, prop, byLease } = scoped;
+  if (
+    host &&
+    /\b(equity|mortgages?|loans?|principal|appreciation|appreciated|growth|valuation|worth|purchase[ds]?|bought|paydown|ltv|property values?|home values?|down payment|debt|market value|grown|gained|owe the bank|owe on|appreciate)\b/.test(
+      q,
+    )
+  ) {
+    const records = select(ctx.data.investments);
+    if (!records.length)
+      return {
+        body: "Add a purchase price and date in Edit property → Purchase & loan. Record a current value to measure appreciation.",
+        page: "Properties",
+      };
+    const rows = records.map((i) => ({ i, a: position(i, today) }));
+    const total = (f) =>
+      money(Math.round(rows.reduce((n, x) => n + f(x), 0) * 100) / 100);
+    const known = rows.every(({ a }) => a.balance !== null);
+    const lines = rows.map(({ i, a }) => {
+      const value = a.asOf
+        ? money(a.value) +
+          " on " +
+          date(a.asOf) +
+          " (" +
+          money(a.change) +
+          " change, " +
+          a.percent +
+          "%)"
+        : "Using purchase price. Add a valuation to measure growth.";
+      const financing =
+        i.financing === "fixed"
+          ? money(i.principal) +
+            " original loan at " +
+            i.rate +
+            "%, " +
+            i.months +
+            " months starting " +
+            date(i.first_due) +
+            ". " +
+            money(a.monthly) +
+            "/mo principal and interest. " +
+            money(a.paid) +
+            " principal repaid. " +
+            money(a.balance) +
+            " estimated debt."
+          : i.financing === "cash"
+            ? "No outstanding loan."
+            : "Add financing to estimate equity.";
+      return (
+        prop(i).name +
+        " · Bought " +
+        date(i.purchased) +
+        " for " +
+        money(i.price) +
+        ". " +
+        value +
+        " " +
+        financing +
+        (a.equity === null
+          ? ""
+          : " Estimated equity " +
+            money(a.equity) +
+            " (" +
+            ((100 * a.balance) / a.value).toFixed(1) +
+            "% loan to value).")
+      );
+    });
+    const answers = [];
+    if (!property)
+      answers.push(
+        "Purchase records cover " +
+          records.length +
+          " of " +
+          props.length +
+          " properties.",
+      );
+    if (records.length === 1) answers.push(lines[0]);
+    else {
+      const missing = rows.filter(({ a }) => !a.asOf).length;
+      answers.push(
+        "Recorded cost " +
+          total((x) => x.i.price) +
+          ". Latest value " +
+          total((x) => x.a.value) +
+          ".",
+      );
+      if (missing)
+        answers.push(
+          missing +
+            " still use their purchase price. Add a valuation to measure growth.",
+        );
+      if (missing < rows.length)
+        answers.push(
+          "Value change on revalued properties " +
+            total((x) => x.a.change ?? 0) +
+            ".",
+        );
+      if (known)
+        answers.push(
+          "Estimated equity " +
+            total((x) => x.a.equity) +
+            ", after " +
+            total((x) => x.a.balance) +
+            " in debt. Principal repaid " +
+            total((x) => x.a.paid) +
+            ". Monthly principal and interest " +
+            total((x) => x.a.monthly) +
+            ".",
+        );
+      else
+        answers.push(
+          "Add financing for " +
+            rows
+              .filter((x) => x.a.balance === null)
+              .map((x) => prop(x.i).name)
+              .join(", ") +
+            " to complete the equity estimate.",
+        );
+      const highest = rows
+        .filter((x) => x.a.balance > 0)
+        .sort((x, y) => y.i.rate - x.i.rate)[0];
+      if (highest)
+        answers.push(
+          prop(highest.i).name +
+            " has a top active rate of " +
+            highest.i.rate +
+            "%. Check prepayment terms before making extra payments.",
+        );
+    }
+    answers.push(
+      "Estimates assume scheduled payments through " + date(today) + ".",
+    );
+    return { body: answers.join("\n\n"), page: "Projections" };
+  }
   const target = q.includes("last month") ? monthAt(month, -1) : month;
   const detail = statement(scoped, target);
   const { classify } = await import("./semantic");
@@ -284,6 +417,7 @@ export function Assistant({ dialogue, setDialogue, dismiss, ...ctx }) {
             ctx.host
               ? "Forecast next month’s cash flow"
               : "Which leases are ending soon?",
+            ...(ctx.host ? ["How much equity do I have?"] : []),
             "Any urgent repairs?",
           ].map((q) => (
             <button key={q} disabled={busy} onClick={() => send(q)}>

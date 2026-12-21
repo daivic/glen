@@ -33,3 +33,19 @@ BEGIN
  END LOOP;
  INSERT INTO notices(recipient,page,body) values(h,'Maintenance','Willow House · Leaking kitchen faucet'),(h,'Applications','Cedar Heights · New application');
 END $$;
+
+-- Fictional financing, restricted to the original demo inventory.
+WITH seed AS (
+ SELECT p.property_id, round(p.rent_amount*115,-3) price,
+        date_trunc('month',current_date)-interval '3 years' bought
+ FROM properties p JOIN users u ON u.user_id=p.host_id JOIN property_images im USING(property_id)
+ WHERE u.email='demo@demo.glen.invalid' AND u.password_hash='!demo'
+ AND im.image_url ~ '^/([1-9]|1[0-2])[.]jpg$'
+), inserted AS (
+ INSERT INTO investments(property_id,price,purchased,financing,principal,rate,months,first_due)
+ SELECT property_id,price,bought,'fixed',price*.75,5.25,360,bought+interval '1 month' FROM seed
+ ON CONFLICT DO NOTHING RETURNING *
+)
+INSERT INTO valuations(property_id,valued,amount)
+SELECT property_id,purchased+yr*interval '1 year',round(price*(1+yr*0.04),-2)
+FROM inserted CROSS JOIN generate_series(1,3) yr;

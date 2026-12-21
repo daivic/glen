@@ -30,7 +30,7 @@ Select **Explore host demo** at sign-in. Open the account menu and choose **Open
 
 ## Migrations and backups
 
-New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 003_accounts.sql, run only the 004_workspace.sql migration between backup and restart. Check that you can restore backups in isolation.
+New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 004_workspace.sql, run only the 005_investments.sql migration between backup and restart. Check that you can restore backups in isolation.
 
 ```sh
 docker compose stop api
@@ -38,10 +38,15 @@ docker compose exec -T postgres pg_dump -U glen_user -Fc glen > glen-backup.dump
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/002_portal.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/003_accounts.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/004_workspace.sql
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/005_investments.sql
 docker compose up -d --build api
 ```
 
 Keep backups encrypted and outside the source tree. They contain personal information and lease documents. Use `docker compose stop` to stop services while preserving data.
+
+## Sale lookup
+
+The authenticated /api/sales endpoint queries Connecticut OPM or NYC Finance over HTTPS. Allow outbound connections to data.ct.gov and data.cityofnewyork.us. To enable additional US addresses, set RENTCAST_API_KEY on the server and allow api.rentcast.io. Requests may incur provider fees. Restrict access and rate-limit the route before enabling a paid key. The demo uses only the free public feeds. Glen sends the address only when the owner requests a lookup. Mortgage terms and valuation history stay in the private database.
 
 ## Stripe
 

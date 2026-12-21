@@ -1,0 +1,93 @@
+.purchase,
+.growth {
+  background: #faf7f1;
+  padding: 16px;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: 13px;
+}
+.purchase > button {
+  font-weight: 600;
+  color: var(--green);
+}
+.purchase > button span {
+  margin-left: auto;
+  font-size: 20px;
+}
+.purchase small,
+.growth small {
+  margin: 0;
+}
+.purchase-body:not([hidden]),
+.value-log {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.purchase p,
+.growth p {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.sale {
+  width: 100%;
+  border-top: 1px solid #e6dcd2;
+  padding: 12px 0 0;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.sale span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.sale b {
+  color: var(--green);
+}
+.positions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.positions strong {
+  display: block;
+  font: 540 19px/1.3 var(--serif);
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.growth {
+  margin-top: 28px;
+  gap: 20px;
+  padding: 24px;
+}
+.growth input {
+  accent-color: var(--green);
+  padding: 0;
+}
+@media (min-width: 900px) {
+  .growth .positions {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .growth .positions strong {
+    font-size: 24px;
+  }
+}
+@media (max-width: 500px) {
+  .purchase .pair {
+    grid-template-columns: 1fr;
+  }
+  .purchase {
+    padding: 12px;
+  }
+  .growth .between {
+    flex-wrap: wrap;
+  }
+  .positions strong {
+    font-size: 16px;
+  }
+  .sale b {
+    max-width: 42%;
+    overflow-wrap: anywhere;
+  }
+}
