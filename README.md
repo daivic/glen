@@ -39,6 +39,17 @@ If you have a database from an earlier version, apply the missing migrations fir
 
 The demo includes assisted units 201 and 301 at The Meridian. Use fictional data only. Confirm the opening balances and run a parallel monthly close before replacing an existing accounting workflow. The statement tool matches bank activity to book entries. It does not independently verify bank balances or perform three-way trust reconciliation.
 
+## Vendor bills
+
+Open **Books → Bills** to maintain vendor contacts and review outstanding amounts. The view covers every open invoice regardless of the cash book month. The aging summary uses the invoice due date. Search by vendor, invoice or unit, filter by status, or export the list. Ask Glen “Which bills are due soon?” to include overdue items and the next seven days.
+
+1. Create a bill in Books, from a maintenance request, or from a private file in Documents. Verify the extracted number, dates and amount. Assign the vendor, unit and expense category. A document linked to a bill is retained even when the bill is voided.
+2. Approve the invoice after checking the work. Only unpaid bills may be voided. Record a reason before re-entering a corrected invoice. Active invoice numbers must be unique per vendor.
+3. After paying the vendor outside Glen, record a partial or full payment with its bank reference. Each payment creates a single expense on the payment date. Match that expense in Reconcile. If no payment has been recorded, an exact bank withdrawal can instead record and match the approved balance in one transaction. Check the vendor and amount first.
+4. Unmatching a bank line leaves its book entry in place. Search existing entries before creating a new expense. Avoid recording the invoice a second time in Expenses.
+
+Open bills are tracked separately from the cash-basis statements. There is no direct vendor payout, separate approver role, paid-bill reversal, automated duplicate detection across unrelated standalone expenses, multi-unit invoice allocation or accrual posting for unpaid invoices.
+
 ## Cash-basis reporting
 
 **Books → Reports** provides an income statement, balance sheet, trial balance and general ledger with CSV export. Scope by building or unit. Income and journal periods cover a month, year to date or trailing twelve months. Balance sheet and trial balance amounts accumulate through the selected month. An account’s unposted market value or mortgage estimate does not appear on the balance sheet.

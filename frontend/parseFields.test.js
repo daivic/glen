@@ -23,3 +23,12 @@ test("handles lease values and rejects impossible dates", () => {
   assert.equal(fields.start, "2026-03-01");
   assert.equal(fields.end, undefined);
 });
+test("invoice reference and deadline are separate from issue date", () => {
+  const f = parseFields(
+    "Invoice # BAY-41\nInvoice date 1/3/2026\nDue date 2/03/2026\nBalance due $230.55",
+  );
+  assert.equal(f.invoice, "BAY-41");
+  assert.equal(f.due, "2026-02-03");
+  assert.equal(f.date, "2026-01-03");
+  assert.equal(f.amount, "230.55");
+});

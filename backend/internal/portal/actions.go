@@ -15,6 +15,7 @@ type validation string
 func (v validation) Error() string { return string(v) }
 
 type action struct {
+	VendorName, Vendor, Document, Repair, Bill, Email                                                                                string
 	Account, Debit, Credit, Request                                                                                                  string
 	Authority, Reference, Bank, Fingerprint                                                                                          string
 	Future                                                                                                                           bool
@@ -52,6 +53,8 @@ func change(tx *sql.Tx, q string, args ...any) error {
 }
 func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 	switch path {
+	case "bill", "vendor", "approve-bill", "void-bill", "pay-bill":
+		return a.payable(tx, u, path)
 	case "journal", "reverse-journal", "lock-books", "unlock-books", "refund-deposit":
 		return a.ledger(tx, u, path)
 	case "share":

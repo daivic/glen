@@ -73,11 +73,13 @@ func (s server) files(w http.ResponseWriter, r *http.Request, u string) {
 	switch r.Method {
 	case "DELETE":
 		res, e := s.db.Exec("delete from files where id=$1 and owner_id=$2", id, u)
-		if e == nil {
-			if n, _ := res.RowsAffected(); n == 1 {
-				reply(w, true)
-				return
-			}
+		if e != nil {
+			http.Error(w, "Unable to delete. Files attached to bills are retained for the payment record.", 409)
+			return
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			reply(w, true)
+			return
 		}
 		http.NotFound(w, r)
 	case "GET":

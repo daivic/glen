@@ -70,6 +70,10 @@ export function Documents({
     : data.properties.filter((p) =>
         leases.some((l) => l.property_id === p.property_id),
       );
+  const linked =
+    host &&
+    current &&
+    data.bills.find((b) => b.file_id === current.id && !b.voided);
   const parsed = parseFields(current?.text || "");
   const list = data.files.filter((f) =>
     [f.name, f.category, prop(f).name, f.preview]
@@ -243,6 +247,31 @@ export function Documents({
                 Permanently delete file
               </button>
             )}
+            {linked ? (
+              <button
+                className="link"
+                onClick={() => open("Bill details", linked)}
+              >
+                View bill {linked.invoice} <ArrowRight />
+              </button>
+            ) : (
+              host &&
+              props.length > 0 && (
+                <button
+                  className="link"
+                  onClick={() =>
+                    open("New bill", {
+                      document: current.id,
+                      name: current.name,
+                      property_id: current.property_id,
+                      parsed,
+                    })
+                  }
+                >
+                  Create vendor bill <ArrowRight />
+                </button>
+              )
+            )}
             {Object.values(parsed).some(Boolean) && (
               <>
                 <h3>Review extracted values</h3>
@@ -256,7 +285,7 @@ export function Documents({
                       </div>
                     ))}
                 </dl>
-                {host && parsed.amount && props.length > 0 && (
+                {host && !linked && parsed.amount && props.length > 0 && (
                   <button
                     className="link"
                     onClick={() => open("Add expense", { ...current, parsed })}

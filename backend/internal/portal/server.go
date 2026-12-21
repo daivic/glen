@@ -217,6 +217,8 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 }
 
 var queries = map[string]string{
+	"vendors":     "select * from vendors where host_id=$1 order by name",
+	"bills":       "select * from bill_balances where host_id=$1 order by due,created",
 	"chart":       "select code,name,class from gl_accounts where $1::uuid is not null order by code",
 	"journal":     "select * from gl_journal where host_id=$1 order by posted desc,created desc,id",
 	"locks":       "select through_date from gl_periods where host_id=$1",

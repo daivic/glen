@@ -666,6 +666,101 @@ try {
     .allTextContents();
   assert.equal(totals[1], totals[2]);
   console.log("Journal, lock, deposit liability, isolation and reports passed");
+  await click(h, "Bills");
+  await click(h, "New bill");
+  await h.locator("[role=dialog] [name=property]").selectOption(p.property_id);
+  await fill(h, {
+    vendorName: "Bay Plumbing",
+    reference: "IN-49",
+    title: "Sink repair",
+    amount: "230.55",
+    end: day,
+  });
+  await save(h, "Save bill");
+  const bill = (await state(h)).bills[0];
+  assert.equal(bill.status, "Pending");
+  assert.equal((await state(r)).bills.length, 0);
+  assert.equal((await state(r)).vendors.length, 0);
+  const request = {
+    property: p.property_id,
+    vendor: bill.vendor_id,
+    reference: "in-49",
+    title: "Duplicate",
+    date: day,
+    end: day,
+    account: "5000",
+    amount: "230.55",
+  };
+  assert.equal(await api(h, "/api/bill", request), false);
+  assert.equal(
+    await api(z, "/api/bill", { ...request, reference: "X50" }),
+    false,
+  );
+  assert.equal(await api(r, "/api/approve-bill", { id: bill.id }), false);
+  await row(h, "IN-49");
+  await save(h, "Approve bill");
+  const first = {
+    id: bill.id,
+    revision: 1,
+    date: day,
+    amount: "100",
+    reference: "ACH-15",
+  };
+  assert.equal(await api(r, "/api/pay-bill", first), false);
+  assert(await api(h, "/api/pay-bill", first));
+  assert.equal(await api(h, "/api/pay-bill", first), false);
+  assert.equal(
+    await api(h, "/api/void-bill", { id: bill.id, notes: "No", revision: 2 }),
+    false,
+  );
+  assert.equal(
+    await api(h, "/api/pay-bill", { ...first, revision: 2, amount: "131" }),
+    false,
+  );
+  assert.equal((await state(h)).bills[0].balance, 130.55);
+  assert(
+    await api(h, "/api/bank-import", {
+      ...stmt,
+      lines: [
+        { date: day, description: "Bay Plumbing debit", amount: "-130.55" },
+      ],
+    }),
+  );
+  await h.reload();
+  await nav(h, "Books");
+  await click(h, "Reconcile");
+  await row(h, "Bay Plumbing debit");
+  await click(h, "Record and match bill");
+  await h.getByText("1 unmatched ·", { exact: false }).first().waitFor();
+  const afterBills = await state(h);
+  assert.equal(afterBills.bills[0].status, "Paid");
+  assert.equal(
+    afterBills.expenses.filter((e) => e.bill_id === bill.id).length,
+    2,
+  );
+  assert.equal(
+    afterBills.journal.filter((e) => e.memo.includes("IN-49")).length,
+    2,
+  );
+  assert(
+    await api(h, "/api/bill", {
+      ...request,
+      reference: "R-72",
+      document: doc.id,
+      repair: afterBills.repairs[0].id,
+    }),
+  );
+  const duplicate = (await state(h)).bills.find((b) => b.invoice === "R-72");
+  assert(
+    await api(h, "/api/void-bill", {
+      id: duplicate.id,
+      notes: "Entered in error",
+      revision: 0,
+    }),
+  );
+  console.log(
+    "Vendor isolation, bill approval, partial payments, duplicate prevention, bank matching and void passed",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Access control, payment, PDF, repair, expense and persistence passed",

@@ -1,3 +1,4 @@
+import { BillForm } from "./Bills";
 import { ExpenseAccount } from "./Reports";
 import { PaymentDetails, paymentState } from "./Payments";
 import { ChannelForm } from "./Listings";
@@ -112,6 +113,15 @@ export default function Details({
     </button>
   );
   switch (title) {
+    case "New bill":
+    case "New vendor":
+    case "Edit vendor":
+    case "Bill details":
+      return host ? (
+        <BillForm
+          {...{ data, x, title, props, prop, open, run, submit, busy }}
+        />
+      ) : null;
     case "Invite tenant": {
       const options = props
         .filter((a) => !a.booked)
@@ -1022,6 +1032,32 @@ export default function Details({
                 value={x.status}
               />,
             )}
+          {owner && (
+            <>
+              <button
+                className="secondary"
+                onClick={() =>
+                  open("New bill", {
+                    repair: x.id,
+                    title: x.title,
+                    property_id: x.property_id,
+                  })
+                }
+              >
+                Add vendor bill
+              </button>
+              {data.bills
+                .filter((b) => b.repair_id === x.id)
+                .map((b) => (
+                  <Row
+                    key={b.id}
+                    title={b.vendor + " · " + b.invoice}
+                    sub={b.status}
+                    onClick={() => open("Bill details", b)}
+                  />
+                ))}
+            </>
+          )}
           {x.reporter !== p.host_id &&
             (owner ? message(x.reporter, x.name) : message(p.host_id, p.owner))}
         </>

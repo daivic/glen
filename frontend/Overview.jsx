@@ -48,7 +48,24 @@ export default function Overview(ctx) {
   const late = payments.filter(
     (x) => x.payer === "Resident" && x.payment_date < today && !x.paid_on,
   );
+  const bills = ctx.data.bills.filter(
+    (b) =>
+      b.balance > 0 && Date.parse(b.due) - Date.parse(today) <= 7 * 86400000,
+  );
   const todo = [
+    ...(bills.length
+      ? [
+          [
+            Files,
+            "Bills due within 7 days",
+            bills.length,
+            "Books",
+            "Bills",
+            money(sum(bills.map((b) => ({ amount: b.balance })))) +
+              " including overdue",
+          ],
+        ]
+      : []),
     [
       Clock3,
       "Overdue resident payments",

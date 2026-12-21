@@ -72,6 +72,50 @@ async function answer(question, ctx) {
     expenses: select(ctx.expenses),
   };
   const { host, props, leases, payments, prop, byLease } = scoped;
+  if (host && /\b(bills?|payables?|vendor invoices?)\b/.test(q)) {
+    const late = /overdue|past due|late/.test(q);
+    const soon = /coming|week|next 7 days|due soon/.test(q);
+    const list = select(ctx.data.bills).filter(
+      (b) =>
+        b.balance > 0 &&
+        (!late || b.due < today) &&
+        (!soon || Date.parse(b.due) - Date.parse(today) <= 7 * 86400000),
+    );
+    const description = late
+      ? "overdue"
+      : soon
+        ? "due through the next seven days, including overdue bills"
+        : "outstanding";
+    const total = (xs) => money(sum(xs.map((b) => ({ amount: b.balance }))));
+    return {
+      body: [
+        (property?.name || match || "All properties") +
+          " · " +
+          total(list) +
+          " " +
+          description +
+          ".",
+        total(list.filter((b) => !b.approved)) + " awaiting approval.",
+        ...list
+          .slice(0, 6)
+          .map(
+            (b) =>
+              b.vendor +
+              " · " +
+              b.invoice +
+              " · " +
+              prop(b).name +
+              " · " +
+              money(b.balance) +
+              " due " +
+              date(b.due),
+          ),
+        ...(list.length > 6 ? ["+" + (list.length - 6) + " more"] : []),
+      ].join("\n"),
+      page: "Books",
+      building: "Bills",
+    };
+  }
   if (
     host &&
     /\b(equity|mortgages?|loans?|principal|appreciation|appreciated|growth|valuation|worth|purchase[ds]?|bought|paydown|ltv|property values?|home values?|down payment|debt|market value|grown|gained|owe the bank|owe on|appreciate)\b/.test(
@@ -459,7 +503,11 @@ export function Assistant({ dialogue, setDialogue, dismiss, ...ctx }) {
                   className="link"
                   onClick={() => ctx.go(m.page, m.building)}
                 >
-                  View {m.page.toLowerCase()} <ArrowRight />
+                  View{" "}
+                  {m.page === "Books" && m.building === "Bills"
+                    ? "bills"
+                    : m.page.toLowerCase()}{" "}
+                  <ArrowRight />
                 </button>
               )}
             </div>
@@ -478,6 +526,9 @@ export function Assistant({ dialogue, setDialogue, dismiss, ...ctx }) {
             ...(ctx.host
               ? [
                   "How much equity do I have?",
+                  ...(ctx.data.bills.length
+                    ? ["Which bills are due soon?"]
+                    : []),
                   ...(ctx.data.groups.length
                     ? ["What is my complex worth?"]
                     : []),

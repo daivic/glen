@@ -131,3 +131,23 @@
 .books .bookItem small {
   line-height: 1.6;
 }
+.books .balances button {
+  display: block;
+  text-align: left;
+  min-width: 0;
+}
+.books .balances button b {
+  margin-top: 6px;
+}
+.books .balances button:hover {
+  color: var(--green);
+}
+.books .balances button small {
+  display: block;
+}
+.books .panel.flush .row .grow {
+  min-width: 0;
+}
+.books .panel.flush .row .grow > b {
+  white-space: normal;
+}

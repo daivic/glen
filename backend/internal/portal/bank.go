@@ -97,6 +97,22 @@ func (a action) bankAction(tx *sql.Tx, u, path string) error {
 		if err := tx.QueryRow("select exists(select from bank_matches where line_id=$1)", a.ID).Scan(&matched); err != nil || matched {
 			return validation("Already matched.")
 		}
+		if path == "match" && a.Bill != "" {
+			if a.Reference != "" || !strings.HasPrefix(amount, "-") {
+				return validation("Choose one bill and a bank debit.")
+			}
+			var posted string
+			if err := tx.QueryRow("select posted::text from bank_lines where id=$1", a.ID).Scan(&posted); err != nil {
+				return err
+			}
+			payment := action{ID: a.Bill, Revision: a.Revision, Amount: strings.TrimPrefix(amount, "-"), Date: posted, Reference: "Statement " + a.ID}
+			entry, err := payment.payBill(tx, u)
+			if err != nil {
+				return err
+			}
+			a.Entries = []string{entry}
+			detail += " · bill " + a.Bill
+		}
 		if path == "match" && a.Reference != "" {
 			// Both changes roll back if the check is no longer pending or totals differ.
 			var posted, id string

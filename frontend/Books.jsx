@@ -1,3 +1,4 @@
+import { Bills } from "./Bills";
 import Reports, { ExpenseAccount } from "./Reports";
 import React, { useState } from "react";
 import { date, month, money, Field, sum, Empty, Row, Tag } from "./common";
@@ -11,7 +12,7 @@ export default function Books(ctx) {
   const { data, prop, props } = ctx;
   const [period, set] = useState(month),
     [unit, scope] = useState(""),
-    [tab, show] = useState("Cash book");
+    [tab, show] = useState(ctx.filter === "Bills" ? "Bills" : "Cash book");
   const rows = data.book.filter(
     (e) => e.posted.startsWith(period) && (!unit || unit === e.property_id),
   );
@@ -26,7 +27,7 @@ export default function Books(ctx) {
   return (
     <div className="books">
       <div className="tools">
-        {["Cash book", "Reports", "Reconcile", "Activity"].map((t) => (
+        {["Cash book", "Bills", "Reports", "Reconcile", "Activity"].map((t) => (
           <button
             key={t}
             className={tab === t ? "primary" : "secondary"}
@@ -35,7 +36,7 @@ export default function Books(ctx) {
             {t}
           </button>
         ))}
-        {tab !== "Activity" && (
+        {tab !== "Activity" && tab !== "Bills" && (
           <input
             type="month"
             aria-label="Statement month"
@@ -127,6 +128,8 @@ export default function Books(ctx) {
             ))}
           </section>
         </>
+      ) : tab === "Bills" ? (
+        <Bills {...ctx} />
       ) : tab === "Reports" ? (
         <Reports {...ctx} period={period} />
       ) : tab === "Activity" ? (
@@ -455,6 +458,32 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
             {l.description} · Exact amounts appear first. Verify the payer
             before matching.
           </p>
+          {l.amount < 0 &&
+            data.bills
+              .filter(
+                (b) =>
+                  b.approved && b.balance === -l.amount && b.issued <= l.posted,
+              )
+              .map((b) => (
+                <div key={b.id} className="panel">
+                  <b>
+                    {b.vendor} · {b.invoice}
+                  </b>
+                  <p>
+                    {prop(b).name} · {b.title}. Confirm this withdrawal paid the
+                    invoice before posting.
+                  </p>
+                  <button
+                    className="primary"
+                    disabled={busy || !!chosen.length}
+                    onClick={() =>
+                      act("match", { bill: b.id, revision: b.revision })
+                    }
+                  >
+                    Record and match bill
+                  </button>
+                </div>
+              ))}
           {data.checks
             .filter(
               (c) =>
