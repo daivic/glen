@@ -64,6 +64,8 @@ try {
   await click(h, "Add property");
   await fill(h, {
     title: name,
+    building: "Example",
+    unit: "301",
     address: "14 Pine St",
     city: "Austin",
     state: "TX",
@@ -115,7 +117,52 @@ try {
   );
   assert.equal((await state(h)).investments[0].history.length, 2);
   assert(await api(h, "/v1/properties/" + p.property_id));
-  console.log("Listing saved");
+  await nav(h, "Valuation");
+  await fill(h, { cost: "8000", loss: "5" });
+  await click(h, "Add sale");
+  await fill(h, {
+    label: "Nearby sale",
+    sold: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+    units: "2",
+    miles: "1",
+    price: "400000",
+    cap: "5",
+  });
+  await click(h, "Include sale");
+  await h.locator(".estimate strong").filter({ hasText: "$296,000" }).waitFor();
+  await click(h, "Save assumptions & sales");
+  await h.getByText(/Saved ·/).waitFor();
+  assert.equal((await state(h)).models.length, 1);
+  assert.equal((await state(z)).models.length, 0);
+  await h.getByLabel("Ask Glen").click();
+  await h.getByText("What is my complex worth?").click();
+  await h
+    .locator(".reply")
+    .filter({ hasText: "$296,000 estimated value" })
+    .waitFor();
+  await click(h, "Close assistant");
+  await nav(h, "Listings");
+  await click(h, "Track ad");
+  await h.locator("[name=status]").selectOption("Live");
+  await save(h, "Save ad");
+  assert.equal((await state(h)).channels[0].channel, "Zillow");
+  assert.equal((await state(z)).channels.length, 0);
+  const token = (
+    await (
+      await h.request.post(base + "/api/distribution", {
+        headers: { "X-Glen": "1" },
+      })
+    ).json()
+  ).key;
+  const feed = () =>
+    h.request.get(base + "/api/inventory", {
+      headers: { Authorization: "Bearer " + token },
+    });
+  const entries = await (await feed()).json();
+  assert.equal(entries[0].action, "publish");
+  assert.equal(entries[0].listing.rent, 2000);
+  assert.equal(entries[0].listing.principal, undefined);
+  console.log("Listing, model and distribution feed saved");
   await r.goto(base + "/?listing=" + p.property_id);
   await click(r, "Apply now");
   const date = new Date(),
@@ -160,7 +207,16 @@ try {
   assert.equal(data.messages.length, 2);
   assert(data.payments.length >= 4);
   assert.equal(data.properties[0].occupied, true);
-  console.log("Messaging, application, lease and schedule saved");
+  assert.equal((await (await feed()).json())[0].action, "withdraw");
+  assert(
+    (
+      await h.request.delete(base + "/api/distribution", {
+        headers: { "X-Glen": "1" },
+      })
+    ).ok(),
+  );
+  assert.equal((await feed()).status(), 401);
+  console.log("Messaging, lease, withdrawal and key revocation passed");
   await nav(h, "Leases");
   await row(h, name);
   await h.locator("[name=document]").setInputFiles({

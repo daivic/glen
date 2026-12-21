@@ -30,7 +30,7 @@ Select **Explore host demo** at sign-in. Open the account menu and choose **Open
 
 ## Migrations and backups
 
-New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 004_workspace.sql, run only the 005_investments.sql migration between backup and restart. Check that you can restore backups in isolation.
+New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 005_investments.sql, run only the 006_multifamily.sql migration between backup and restart. Check that you can restore backups in isolation.
 
 ```sh
 docker compose stop api
@@ -39,6 +39,7 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < back
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/003_accounts.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/004_workspace.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/005_investments.sql
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/006_multifamily.sql
 docker compose up -d --build api
 ```
 
@@ -47,6 +48,14 @@ Keep backups encrypted and outside the source tree. They contain personal inform
 ## Sale lookup
 
 The authenticated /api/sales endpoint queries Connecticut OPM or NYC Finance over HTTPS. Allow outbound connections to data.ct.gov and data.cityofnewyork.us. To enable additional US addresses, set RENTCAST_API_KEY on the server and allow api.rentcast.io. Requests may incur provider fees. Restrict access and rate-limit the route before enabling a paid key. The demo uses only the free public feeds. Glen sends the address only when the owner requests a lookup. Mortgage terms and valuation history stay in the private database.
+
+## Partner inventory feed
+
+Under **Listings → Partner inventory feed**, create a read-only bearer key for a trusted integration. Store the key securely. It covers the signed-in owner’s entire tracked external inventory. Glen stores a digest and shows the plaintext once. Revoke access there when the integration ends. Never share a demo key with a production service.
+
+Poll `GET /api/inventory` on the HTTPS origin with `Authorization: Bearer <key>`. A successful response is a full JSON array keyed by unit ID and channel. Reconcile only successful snapshots. Draft ads are absent. A live record on an unbooked unit yields `publish` with source listing data. Resolve relative photo URLs against Glen’s origin. A signed active or future lease, paused ad or removed ad yields `withdraw` with null listing content. Reconcile previously managed entries missing from a subsequent successful snapshot as removals. Use a separate identifier namespace per owner. Internal Glen visibility is independent of the tracked external channels. Inventory excludes financial assumptions, tenants, messages and private documents.
+
+The feed is a Glen integration contract. Partner mapping and downstream approval are required. Delivery, acceptance and actual takedown must be verified externally. The app does not claim portal acknowledgment.
 
 ## Stripe
 

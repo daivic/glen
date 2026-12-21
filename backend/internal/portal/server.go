@@ -93,9 +93,17 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		s.recovery(w, r, "")
 		return
 	}
+	if path == "inventory" {
+		s.inventory(w, r)
+		return
+	}
 	u := s.identity(r)
 	if u == "" {
 		http.Error(w, "Please sign in again", 401)
+		return
+	}
+	if path == "distribution" {
+		s.distribution(w, r, u)
 		return
 	}
 	if path == "sales" {
@@ -199,9 +207,13 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 }
 
 var queries = map[string]string{
-	"investments": `select i.*,coalesce((select json_agg(v order by valued) from valuations v where v.property_id=i.property_id),'[]') as history from investments i join properties using(property_id) where host_id=$1`,
-	"files":       "select id,property_id,name,category,created,octet_length(content) bytes,left(extracted,4000) preview from files where owner_id=$1 order by created desc",
-	"me":          "select user_id,name,email,phone_number,current_date as today from users join people using(user_id) where user_id=$1",
+	"groups":       "select property_id,building,unit from unit_groups where host_id=$1 order by building,unit",
+	"models":       "select building,model,updated from building_models where host_id=$1",
+	"distribution": "select created from inventory_keys where host_id=$1",
+	"channels":     `select c.property_id,c.channel,c.status,c.url,c.checked,c.snapshot<>` + listingContent + ` as stale from listing_channels c join rentals r using(property_id) where r.host_id=$1 order by c.channel`,
+	"investments":  `select i.*,coalesce((select json_agg(v order by valued) from valuations v where v.property_id=i.property_id),'[]') as history from investments i join properties using(property_id) where host_id=$1`,
+	"files":        "select id,property_id,name,category,created,octet_length(content) bytes,left(extracted,4000) preview from files where owner_id=$1 order by created desc",
+	"me":           "select user_id,name,email,phone_number,current_date as today from users join people using(user_id) where user_id=$1",
 	"properties": `select * from rentals p where host_id=$1 or (is_available and not booked)
  or exists(select from applications a where a.property_id=p.property_id and guest_id=$1)
  or exists(select from leases l where l.property_id=p.property_id and guest_id=$1)

@@ -1,3 +1,4 @@
+import { ChannelForm } from "./Listings";
 import { PurchaseFields, Investment } from "./Investment";
 import React, { useState } from "react";
 import {
@@ -344,6 +345,18 @@ export default function Details({
         </>
       );
     }
+    case "Track ad":
+    case "Update ad":
+      return <ChannelForm item={x} run={run} busy={busy} />;
+    case "Listing text":
+      return (
+        <textarea
+          rows={12}
+          readOnly
+          defaultValue={x.text}
+          onFocus={(e) => e.target.select()}
+        />
+      );
     case "Add property":
     case "Edit property":
       return submit(
@@ -356,6 +369,11 @@ export default function Details({
             "property",
             {
               ...v,
+              title:
+                v.title.trim() ||
+                (v.building.trim() && v.unit.trim()
+                  ? v.building.trim() + " · " + v.unit.trim()
+                  : ""),
               id: x.property_id,
               financing: v.clearInvestment ? "clear" : v.financing,
               valued: v.valuation ? today : undefined,
@@ -380,8 +398,35 @@ export default function Details({
             <Field
               label="Type"
               name="kind"
-              value={x.property_type || "HOME"}
+              value={x.property_type || "APARTMENT"}
               options={["HOME", "APARTMENT", "ROOM"]}
+            />
+          </div>
+          <div className="pair">
+            <Field
+              label="Apartment complex"
+              name="building"
+              list="buildings"
+              optional
+              maxLength={90}
+              placeholder="Optional"
+              value={
+                x.building ||
+                data.groups.find((g) => g.property_id === property)?.building
+              }
+            />
+            <datalist id="buildings">
+              {[...new Set(data.groups.map((g) => g.building))].map((b) => (
+                <option key={b} value={b} />
+              ))}
+            </datalist>
+            <Field
+              label="Unit number"
+              name="unit"
+              optional
+              maxLength={32}
+              placeholder="e.g. 201"
+              value={data.groups.find((g) => g.property_id === property)?.unit}
             />
           </div>
           <Field
@@ -523,6 +568,20 @@ export default function Details({
           ))}
           {owner ? (
             <>
+              {data.groups.find((g) => g.property_id === property) && (
+                <button
+                  className="link"
+                  onClick={() =>
+                    go(
+                      "Valuation",
+                      data.groups.find((g) => g.property_id === property)
+                        .building,
+                    )
+                  }
+                >
+                  View complex valuation
+                </button>
+              )}
               <Investment
                 record={record}
                 property={p}

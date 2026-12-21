@@ -80,10 +80,11 @@ export default function Overview(ctx) {
       "Next 30 days",
     ],
   ];
+  const buildings = [...new Set(ctx.data.groups.map((g) => g.building))];
   const cards = [
     [
       Building2,
-      "Properties",
+      buildings.length ? "Rental units" : "Properties",
       props.length,
       "Properties",
       "All",
@@ -239,9 +240,48 @@ export default function Overview(ctx) {
           ))}
         </section>
       </div>
+      {buildings.length > 0 && (
+        <section className="homes">
+          <div className="between">
+            <h2>Apartment complexes</h2>
+            <button className="link" onClick={() => go("Listings")}>
+              Listings <ArrowRight />
+            </button>
+          </div>
+          {buildings.map((b) => {
+            const ids = new Set(
+              ctx.data.groups
+                .filter((g) => g.building === b)
+                .map((g) => g.property_id),
+            );
+            const inPlace = leases.filter(
+              (l) =>
+                ids.has(l.property_id) &&
+                l.start_date <= today &&
+                l.end_date >= today,
+            );
+            return (
+              <button
+                key={b}
+                className="rent-line"
+                onClick={() => go("Valuation", b)}
+              >
+                <b>{b}</b>
+                <span>
+                  {inPlace.length} of {ids.size} leased
+                </span>
+                <b>
+                  {money(inPlace.reduce((s, l) => s + l.rent_amount, 0))}/mo
+                </b>
+                <ArrowUpRight />
+              </button>
+            );
+          })}
+        </section>
+      )}
       <section className="homes">
         <div className="between">
-          <h2>Properties</h2>
+          <h2>{buildings.length ? "Units" : "Properties"}</h2>
           <button className="link" onClick={() => go("Properties")}>
             View all properties <ArrowRight />
           </button>

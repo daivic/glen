@@ -15,6 +15,8 @@ type validation string
 func (v validation) Error() string { return string(v) }
 
 type action struct {
+	Building, Unit, Channel, URL                                                                                                     string
+	Model                                                                                                                            *underwriting
 	Price, Purchased, Financing, Principal, Rate, Months, FirstDue, Valuation, Valued                                                string
 	ID, Property, Title, Address, City, State, Zip, Kind, Description, Rent, Beds, Baths, Area                                       string
 	Available                                                                                                                        bool
@@ -57,6 +59,9 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 		}
 		return change(tx, "update users set password_hash=$1,recovery_hash=null,credentials_changed=clock_timestamp() where user_id=$2", string(next), u)
 	}
+	if path == "model" {
+		return a.saveModel(tx, u)
+	}
 	if path == "property" {
 		return a.saveProperty(tx, u)
 	}
@@ -67,6 +72,9 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 		return err
 	}
 	owner := host == u
+	if owner && (path == "channel" || path == "market" || path == "untrack") {
+		return a.marketing(tx, path)
+	}
 	if owner && path == "valuation" {
 		return a.value(tx, a.Property)
 	}
@@ -198,6 +206,9 @@ func (a action) saveProperty(tx *sql.Tx, u string) error {
 		q = `update properties set title=$2,address_line1=$3,city=$4,state=$5,zip_code=$6,property_type=$7,rent_amount=$8,bedrooms=$9,bathrooms=$10,description=$11,is_available=$12 and not exists(select from leases where property_id=$15 and end_date>=current_date),amenities=$13,square_footage=nullif($14,'')::int where host_id=$1 and property_id=$15 returning property_id`
 	}
 	if err := tx.QueryRow(q, args...).Scan(&a.ID); err != nil {
+		return err
+	}
+	if err := a.group(tx, u); err != nil {
 		return err
 	}
 	if err := a.invest(tx); err != nil {

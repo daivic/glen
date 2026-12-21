@@ -49,3 +49,39 @@ WITH seed AS (
 INSERT INTO valuations(property_id,valued,amount)
 SELECT property_id,purchased+yr*interval '1 year',round(price*(1+yr*0.04),-2)
 FROM inserted CROSS JOIN generate_series(1,3) yr;
+
+-- Apartment demo inventory, only the 12 original fixtures.
+BEGIN;
+WITH demo AS (
+ SELECT p.property_id,host_id,substring(image_url from '[0-9]+')::int n
+ FROM properties p JOIN users u ON u.user_id=p.host_id JOIN property_images im USING(property_id)
+ WHERE u.email='demo@demo.glen.invalid' AND u.password_hash='!demo'
+ AND im.image_url ~ '^/([1-9]|1[0-2])[.]jpg$'
+ AND p.title IN ('Willow House','The Meridian','Cedar Heights','Parkside Loft','Oakwood Villa','Vista Tower','Juniper Place','The Belmont','Maple Cottage','Harbor View','Summit Flats','Rosewood House')
+)
+INSERT INTO unit_groups SELECT property_id,host_id,
+ CASE WHEN n<=6 THEN 'Cypress Court' ELSE 'The Meridian' END,
+ (array['101','102','201','202','301','302'])[1+((n-1)%6)] FROM demo;
+UPDATE properties p SET property_type='APARTMENT',title=g.building||' · '||g.unit,
+ address_line1=(case when g.building='Cypress Court' then '124 Willow Creek Dr' else '810 Congress Ave' end)||', Apt '||g.unit,
+ description='Light-filled apartment at '||g.building||' with generous closets, in-unit laundry and access to a shared courtyard.'
+ FROM unit_groups g JOIN users u ON u.user_id=g.host_id
+ WHERE g.property_id=p.property_id AND u.email='demo@demo.glen.invalid' AND u.password_hash='!demo';
+UPDATE property_images im SET image_url='/'||(case g.unit when '101' then 2 when '201' then 8 when '301' then 10 when '102' then 4 when '302' then 8 else 2 end)||'.jpg'
+ FROM unit_groups g JOIN users u ON u.user_id=g.host_id
+ WHERE im.property_id=g.property_id AND u.email='demo@demo.glen.invalid' AND u.password_hash='!demo' AND im.photo is null;
+UPDATE notices SET body='Cypress Court · 101 · Leaking kitchen faucet' WHERE body='Willow House · Leaking kitchen faucet' AND recipient=(select user_id from users where email='demo@demo.glen.invalid');
+UPDATE notices SET body='Cypress Court · 201 · New application' WHERE body='Cedar Heights · New application' AND recipient=(select user_id from users where email='demo@demo.glen.invalid');
+INSERT INTO building_models(host_id,building,model)
+ SELECT distinct g.host_id,g.building,jsonb_build_object('loss',case when g.building='Cypress Court' then 6 else 8 end,'other',3600,'cost',case when g.building='Cypress Court' then 71600 else 65300 end,'fallback',0,
+ 'sales',jsonb_build_array(
+ jsonb_build_object('label','Linden Flats · Demo','sold',current_date-62,'units',8,'miles',1.4,'price',2730000,'noi',148500,'cap',0),
+ jsonb_build_object('label','Oak Terrace · Demo','sold',current_date-128,'units',6,'miles',2.1,'price',2080000,'noi',0,'cap',5.65),
+ jsonb_build_object('label','Waller Place · Demo','sold',current_date-205,'units',10,'miles',3.5,'price',3220000,'noi',186000,'cap',0)))
+ FROM unit_groups g JOIN users u ON u.user_id=g.host_id WHERE u.email='demo@demo.glen.invalid' AND u.password_hash='!demo';
+INSERT INTO listing_channels(property_id,channel,status,url,snapshot)
+ SELECT r.property_id,channel,case when g.unit='302' then 'Draft' else 'Live' end,'',
+ jsonb_build_object('name',r.name,'address',r.address_line1,'city',r.city,'state',r.state,'zip',r.zip_code,'rent',r.rent_amount,'beds',r.bedrooms,'baths',r.bathrooms,'area',r.square_footage,'description',r.description,'images',r.images,'amenities',r.amenities)
+ FROM rentals r JOIN unit_groups g USING(property_id) JOIN users u ON u.user_id=g.host_id CROSS JOIN unnest(array['Zillow','Apartments.com']) channel
+ WHERE u.email='demo@demo.glen.invalid' AND u.password_hash='!demo' AND (not r.booked or (g.unit='101' and g.building='Cypress Court' and channel='Zillow'));
+COMMIT;

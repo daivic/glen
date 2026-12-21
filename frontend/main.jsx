@@ -1,6 +1,10 @@
+import { Appraisal } from "./Appraisal";
+import { Listings } from "./Listings";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Calculator,
+  Megaphone,
   FolderOpen,
   ChartSpline,
   Feather,
@@ -59,6 +63,8 @@ const invite = params.get("invite");
 const listing = params.get("listing");
 const icons = {
   Overview: LayoutDashboard,
+  Listings: Megaphone,
+  Valuation: Calculator,
   Documents: FolderOpen,
   Projections: ChartSpline,
   Properties: Building2,
@@ -75,6 +81,7 @@ const create = {
   Tenants: "Invite tenant",
   Overview: "Add property",
   Properties: "Add property",
+  Listings: "Add property",
   Maintenance: "New request",
   Expenses: "Add expense",
   Leases: "Create lease",
@@ -478,8 +485,15 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   );
   const nav = host
     ? [
-        ["Overview", "Properties", "Tenants", "Applications", "Leases"],
-        ["Payments", "Expenses", "Projections"],
+        [
+          "Overview",
+          "Properties",
+          "Listings",
+          "Tenants",
+          "Applications",
+          "Leases",
+        ],
+        ["Payments", "Expenses", "Projections", "Valuation"],
         ["Maintenance", "Messages", "Documents"],
       ]
     : [
@@ -491,6 +505,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   const matches = (...values) =>
     values.join(" ").toLowerCase().includes(search.toLowerCase());
   const context = {
+    filter,
     refresh,
     data,
     props,
@@ -559,6 +574,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         (!rentOnly || x.payment_type === "Rent") &&
         matches(
           p.name,
+          data.groups.find((g) => g.property_id === p.property_id)?.building,
+          data.groups.find((g) => g.property_id === p.property_id)?.unit,
           p.address_line1,
           p.city,
           x.name,
@@ -753,7 +770,11 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             </div>
           </div>
           {error && !modal && <p role="alert">{error}</p>}
-          {page === "Documents" ? (
+          {page === "Listings" ? (
+            <Listings {...context} />
+          ) : page === "Valuation" ? (
+            <Appraisal {...context} />
+          ) : page === "Documents" ? (
             <Documents {...context} />
           ) : page === "Projections" ? (
             <Projections {...context} />

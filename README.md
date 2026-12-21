@@ -23,6 +23,25 @@ If you have a database from an earlier version, apply the missing migrations fir
 5. **Payments** tracks full installments. Rent starts on the first lease day and repeats monthly through the inclusive end date. A positive deposit is due at move-in. The host can record cash, checks or transfers already received. Stripe Checkout is optional. The dashboard counts rent by receipt date, excludes deposits from revenue and shows unpaid rent by due month. Occupancy and repair counts reflect current status. Export filtered payments and expenses to CSV.
 6. Renters with active leases can report repairs. Hosts can update status, message the tenant and log expenses. Notices include lease expirations within 30 days. Open **Messages** for a property conversation with live delivery and read receipts. There is a 15-second refresh fallback while the app is visible.
 
+## Apartment complexes
+
+Enter an **Apartment complex** and unique **Unit number** on each rental property. Use one consistent building name per owner. The name identifies the shared assumptions. Reassigning a unit moves it to the other building’s rent roll. The overview links each complex to **Valuation**, where you can also add another unit. The demo has two six-unit Austin complexes. Sale, loan and channel records in the demo are fictional.
+
+### Estimate value
+
+1. Check the unit count and rent roll. Glen uses active lease rent and otherwise asking rent. The model values a stabilized building. The vacancy and credit loss percentage should reflect expected losses over a year, including downtime, concessions and collection issues. The initial percentage is the current share of units without an active lease.
+2. Enter other annual income and normalized annual operating costs. Include taxes, insurance, maintenance, management and other recurring expenses. Review any imported trailing expenses for missing or non-operating entries. Exclude debt service, depreciation and capital projects.
+3. Supply closed apartment sales for a similar local submarket. Use either a reported cap rate in percentage points or annual NOI at sale, along with price, units, distance in miles and date. A public sale price alone cannot identify the cap rate. Use **Import sales from CSV** for up to 100 records with the template header `label,sold,units,miles,price,noi,cap` and ISO dates. Leave the unused cap or NOI column empty. Review the inputs and choose **Save assumptions & sales**. Enter a fallback market cap rate for times when no sale is eligible.
+4. Annual NOI equals twelve months of potential rent reduced by expected losses, plus other income, less annual operating costs. Glen divides positive NOI by the cap rate as a fraction. Ask Glen “What is Cypress Court worth?” for a summary using saved inputs and the current rent roll.
+
+The estimator uses sales within 730 days and 15 miles with 0.25–4 times the unit count. Weight equals `2^(-ageDays/365) × min(units, compUnits) / max(units, compUnits) / (1 + miles/3)`. It interpolates the weighted median at the midpoints of each observation’s weight. The separate price-per-unit check applies the same method to sale price per unit. Sensitivity uses the weighted quartiles and at least half a percentage point on either side of the selected rate, widening to one point below three eligible sales, with a floor at half the base rate. This range shows sensitivity to rate assumptions. The method has no empirical accuracy guarantee. Check property condition, affordability restrictions, deferred maintenance and tax reassessments separately. Per-unit value is an average for the complex. The estimate leaves the manually recorded valuation history unchanged.
+
+### Listing operations
+
+**Listings** shows units, on-Glen availability and owner-recorded advertising status. Publish or unlist on Glen, edit the source listing, copy ad text, track external URLs, or export the filtered inventory. Add an external record per platform and unit. A live ad is flagged when terms change or a lease is signed. Confirm changes after updating the external site. Removing a tracking record does not remove an ad from a portal.
+
+Glen has no native Zillow or Apartments.com login or posting integration. For automatic processing a compatible distribution partner needs to consume the [private inventory feed](DOCKER.md) and have the necessary portal agreements. See [Apartments.com feed guidance](https://propertyhelp.apartments.com/article/439-what-is-a-feed).
+
 ## Track an investment
 
 Open **Properties → Add property** or edit an existing property. Expand **Purchase & loan** to enter the purchase manually or select a sale by address. [Connecticut](https://data.ct.gov/d/5mzw-sjtu) uses exact town and street with the recording date. [New York City](https://data.cityofnewyork.us/d/usep-8jbt) uses ZIP and street from its rolling sales feed. Verify units, the transaction price and the closing date before saving. Coverage varies. Other US addresses require the optional RentCast integration in [DOCKER.md](DOCKER.md).

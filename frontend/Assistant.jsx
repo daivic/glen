@@ -1,3 +1,4 @@
+import { appraise, rentRoll } from "./appraisal";
 import { position } from "./investment";
 import React, { useState, useEffect, useRef } from "react";
 import { X, Feather, ArrowUp, ArrowRight } from "lucide-react";
@@ -6,6 +7,50 @@ import { monthAt, forecast, statement, label } from "./finance";
 
 async function answer(question, ctx) {
   const q = question.toLowerCase();
+  const names = [...new Set(ctx.data.groups.map((g) => g.building))].sort(
+    (a, b) => b.length - a.length,
+  );
+  const match = ctx.host && names.find((n) => q.includes(n.toLowerCase()));
+  const groupIds = new Set(
+    ctx.data.groups
+      .filter((g) => g.building === match)
+      .map((g) => g.property_id),
+  );
+  if (
+    ctx.host &&
+    ((match && /worth|valu(e|ation)/.test(q)) ||
+      /cap rate|capitalization|complex value|building value|apartment value|\bnoi\b|operating income|appraisal|value of (my|the) (complex|building)|complex worth/.test(
+        q,
+      ))
+  ) {
+    const answers = (match ? [match] : names).map((b) => {
+      const m = ctx.data.models.find((x) => x.building === b)?.model;
+      if (!m)
+        return b + " · Add operating costs and comparable sales in Valuation.";
+      const a = appraise(rentRoll(ctx, b, today), m, today);
+      return (
+        b +
+        " · " +
+        (a.value
+          ? money(Math.round(a.value)) +
+            " estimated value from " +
+            money(Math.round(a.noi)) +
+            " annual NOI at " +
+            a.cap.toFixed(2) +
+            "% (" +
+            (a.count ? a.count + " eligible sales" : "manual rate") +
+            ")."
+          : "Check NOI and cap rate assumptions.")
+      );
+    });
+    return {
+      body: answers.length
+        ? answers.join("\n\n")
+        : "Assign a complex and unit number in Edit property to build a rent roll.",
+      page: "Valuation",
+      building: match || undefined,
+    };
+  }
   const property = ctx.data.properties
     .filter((p) => (ctx.host ? p.host_id === ctx.user : p.host_id !== ctx.user))
     .find(
@@ -14,7 +59,11 @@ async function answer(question, ctx) {
         q.includes(p.address_line1.toLowerCase()),
     );
   const select = (xs) =>
-    property ? xs.filter((x) => x.property_id === property.property_id) : xs;
+    property
+      ? xs.filter((x) => x.property_id === property.property_id)
+      : match
+        ? xs.filter((x) => groupIds.has(x.property_id))
+        : xs;
   const scoped = {
     ...ctx,
     props: select(ctx.props),
@@ -400,7 +449,10 @@ export function Assistant({ dialogue, setDialogue, dismiss, ...ctx }) {
             <div key={i} className={m.question ? "question" : "reply"}>
               {m.question || m.body}
               {m.page && (
-                <button className="link" onClick={() => ctx.go(m.page)}>
+                <button
+                  className="link"
+                  onClick={() => ctx.go(m.page, m.building)}
+                >
                   View {m.page.toLowerCase()} <ArrowRight />
                 </button>
               )}
@@ -417,7 +469,14 @@ export function Assistant({ dialogue, setDialogue, dismiss, ...ctx }) {
             ctx.host
               ? "Forecast next month’s cash flow"
               : "Which leases are ending soon?",
-            ...(ctx.host ? ["How much equity do I have?"] : []),
+            ...(ctx.host
+              ? [
+                  "How much equity do I have?",
+                  ...(ctx.data.groups.length
+                    ? ["What is my complex worth?"]
+                    : []),
+                ]
+              : []),
             "Any urgent repairs?",
           ].map((q) => (
             <button key={q} disabled={busy} onClick={() => send(q)}>
