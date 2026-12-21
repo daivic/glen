@@ -1,0 +1,662 @@
+import React, { useState } from "react";
+import {
+  date,
+  money,
+  month,
+  today,
+  Field,
+  Amount,
+  Row,
+  Tag,
+  Empty,
+  download,
+  sum,
+} from "./common";
+
+const round = (n) => Math.round(n * 100) / 100;
+const agency = (p) => round(p.assistance - p.agency_paid);
+export function events(charges, host) {
+  return charges.flatMap((p) => [
+    ...p.receipts
+      .filter((r) => host || r.kind !== "Assistance")
+      .map((r) => ({
+        ...p,
+        amount: r.amount,
+        paid_on: r.posted,
+        payer: r.kind === "Assistance" ? p.authority : "Resident",
+      })),
+    ...(p.resident_due
+      ? [{ ...p, amount: p.resident_due, paid_on: null, payer: "Resident" }]
+      : []),
+    ...(host && agency(p)
+      ? [{ ...p, amount: agency(p), paid_on: null, payer: p.authority }]
+      : []),
+  ]);
+}
+export function csv(name, rows) {
+  download(
+    new Blob(
+      [
+        rows
+          .map((row) =>
+            row
+              .map(
+                (x) =>
+                  '"' +
+                  (typeof x === "number"
+                    ? String(x)
+                    : String(x ?? "")
+                        .replace(/^\s*[=+@-]/, "'$&")
+                        .replaceAll('"', '""')) +
+                  '"',
+              )
+              .join(","),
+          )
+          .join("\r\n"),
+      ],
+      { type: "text/csv" },
+    ),
+    name + ".csv",
+  );
+}
+export function paymentState(p, host) {
+  if (!p.resident_due) return host && agency(p) ? "Agency pending" : "Paid";
+  return p.payment_date < today
+    ? "Overdue"
+    : p.payment_date > today
+      ? "Scheduled"
+      : "Due";
+}
+export function Payments({
+  charges,
+  host,
+  byLease,
+  prop,
+  open,
+  period,
+  setPeriod,
+  filter,
+  setFilter,
+  rentOnly,
+  setRentOnly,
+  search,
+  setSearch,
+}) {
+  const monthMatch = (d) => period === "All dates" || d.startsWith(period);
+  const selected = charges.filter(
+    (p) =>
+      (!rentOnly || p.payment_type === "Rent") &&
+      [prop(p).name, byLease(p)?.tenant, p.authority, p.payment_type]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+  );
+  const dueBalance = (p) => round(p.resident_due + (host ? agency(p) : 0));
+  const rows = selected
+    .filter((p) =>
+      filter === "Collected"
+        ? p.receipts.some(
+            (r) => (host || r.kind !== "Assistance") && monthMatch(r.posted),
+          )
+        : monthMatch(p.payment_date) &&
+          (filter === "All" ||
+            filter === paymentState(p, host) ||
+            (filter === "Assisted" && p.assistance) ||
+            (filter === "Agency due" && agency(p)) ||
+            (filter === "Unpaid" && (p.resident_due || (host && agency(p))))),
+    )
+    .sort(
+      (a, b) =>
+        Number(!dueBalance(a)) - Number(!dueBalance(b)) ||
+        a.payment_date.localeCompare(b.payment_date) ||
+        prop(a).name.localeCompare(prop(b).name),
+    );
+
+  const total = (fn) => sum(rows.map((p) => ({ amount: fn(p) })));
+  return (
+    <div className="collections">
+      <div className="tools">
+        <input
+          placeholder="Search payments"
+          aria-label="Filter results"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <select
+          aria-label="Status"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          {[
+            "All",
+            "Unpaid",
+            "Overdue",
+            "Paid",
+            "Scheduled",
+            "Collected",
+            ...(host ? ["Assisted", "Agency due"] : []),
+          ].map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        {rentOnly && (
+          <button onClick={() => setRentOnly(false)}>Rent only ×</button>
+        )}
+        <input
+          aria-label="Month"
+          type="month"
+          value={period === "All dates" ? "" : period}
+          onChange={(e) => setPeriod(e.target.value || "All dates")}
+        />
+        <button
+          onClick={() =>
+            setPeriod(period === "All dates" ? month : "All dates")
+          }
+        >
+          {period === "All dates" ? "This month" : "All dates"}
+        </button>
+        <button
+          className="secondary"
+          onClick={() =>
+            csv("payments", [
+              [
+                "Unit",
+                "Resident",
+                "Item",
+                "Due date",
+                "Contract",
+                "Resident paid",
+                "Resident due",
+                "Assistance",
+                "Agency cleared",
+                "Check pending",
+                "Agency due",
+              ],
+              ...rows.map((p) => [
+                prop(p).name,
+                byLease(p)?.tenant,
+                p.payment_type,
+                p.payment_date,
+                p.amount,
+                p.resident_paid,
+                p.resident_due,
+                p.assistance,
+                p.agency_paid,
+                p.pending_check,
+                agency(p),
+              ]),
+            ])
+          }
+        >
+          Export
+        </button>
+      </div>
+      <div className="panel balances">
+        {(filter === "Collected"
+          ? [
+              [
+                "Received in period",
+                sum(
+                  events(rows, host).filter(
+                    (e) => e.paid_on && monthMatch(e.paid_on),
+                  ),
+                ),
+              ],
+            ]
+          : host
+            ? [
+                ["Collected", total((p) => p.resident_paid + p.agency_paid)],
+                ["Resident due", total((p) => p.resident_due)],
+                ["Agency due", total(agency)],
+              ]
+            : [
+                ["Your share", total((p) => p.amount - p.assistance)],
+                ["You paid", total((p) => p.resident_paid)],
+                ["You owe", total((p) => p.resident_due)],
+              ]
+        ).map(([k, v]) => (
+          <div key={k}>
+            <small>{k}</small>
+            <b>{money(v)}</b>
+          </div>
+        ))}
+      </div>
+      <section className="panel flush">
+        {!rows.length && <Empty>No charges match this view.</Empty>}
+        {rows.map((p) => (
+          <Row
+            key={p.payment_id}
+            title={
+              (host ? byLease(p)?.tenant : prop(p).name) +
+              " · " +
+              p.payment_type +
+              " · " +
+              money(p.amount)
+            }
+            sub={
+              <>
+                {host && prop(p).name + " · "}
+                {date(p.payment_date)}
+                {!!p.assistance && (
+                  <>
+                    <br />
+                    {host ? "Resident" : "You"} owe{host ? "s" : ""}{" "}
+                    {money(p.resident_due)} · {p.authority}{" "}
+                    {agency(p) ? money(agency(p)) + " due" : "paid"}
+                    {p.pending_check
+                      ? " (" + money(p.pending_check) + " pending)"
+                      : ""}
+                  </>
+                )}
+              </>
+            }
+            right={
+              <>
+                <b>
+                  {money(
+                    filter === "Collected"
+                      ? sum(
+                          p.receipts.filter(
+                            (r) =>
+                              (host || r.kind !== "Assistance") &&
+                              monthMatch(r.posted),
+                          ),
+                        )
+                      : p.resident_due,
+                  )}
+                  {filter === "Collected"
+                    ? " received"
+                    : host && p.assistance
+                      ? " resident due"
+                      : " due"}
+                </b>
+                <Tag>{paymentState(p, host)}</Tag>
+              </>
+            }
+            onClick={() => open("Payment details", p)}
+          />
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function Scan({ available, demo }) {
+  const [scan, set] = useState({}),
+    [loading, wait] = useState(false);
+  async function read(file) {
+    set({});
+    if (!file) return;
+    wait(true);
+    try {
+      const r = await fetch("/api/check-scan", {
+        method: "POST",
+        headers: { "X-Glen": "1" },
+        body: file,
+      });
+      if (!r.ok) throw Error(await r.text());
+      set(await r.json());
+    } catch (e) {
+      set({ error: e.message });
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <>
+      <p>
+        {demo && "Fictional checks only. "}Optional scan for data entry. Glen
+        discards the image and keeps a duplicate detection code. Deposit
+        separately through your bank.
+      </p>
+      <Field
+        label="Check image or PDF · up to 8 MB"
+        type="file"
+        accept="image/jpeg,image/png,application/pdf"
+        disabled={loading}
+        optional
+        onChange={(e) => read(e.target.files[0])}
+      />
+      {loading ? (
+        <p>Reading check…</p>
+      ) : (
+        <div key={scan.fingerprint || "manual"} className="checkfields">
+          {scan.error && <p role="alert">{scan.error}</p>}
+          {scan.fingerprint && (
+            <p>
+              Verify both fields against the original.{" "}
+              {scan.amount ? "" : "Amount defaults to the unrecorded balance."}
+            </p>
+          )}
+          <input
+            type="hidden"
+            name="fingerprint"
+            value={scan.fingerprint || ""}
+          />
+          <Field
+            label="Check number"
+            name="reference"
+            value={scan.reference}
+            maxLength={64}
+          />
+          <Amount
+            label="Check amount"
+            name="amount"
+            max={available}
+            value={scan.amount || available}
+          />
+        </div>
+      )}
+      <input type="hidden" disabled={!loading} name="loading" value="1" />
+    </>
+  );
+}
+export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
+  const id = p.payment_id,
+    available = round(agency(p) - p.pending_check);
+  function form(label, path, children, extra = {}) {
+    return (
+      <form
+        className="collectionForm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = Object.fromEntries(new FormData(e.currentTarget));
+          if (!v.loading)
+            act(
+              path,
+              {
+                id,
+                ...v,
+                ...extra,
+                ...(path === "share" ? { future: v.future === "yes" } : {}),
+              },
+              path === "pay" ? "Payment recorded" : "Ledger updated",
+            );
+        }}
+      >
+        {children}
+        <button disabled={busy} className="primary">
+          {label}
+        </button>
+      </form>
+    );
+  }
+  const when = (label, min) => (
+    <Field
+      type="date"
+      label={label}
+      name="date"
+      min={min}
+      max={today}
+      value={today}
+    />
+  );
+  return (
+    <div className="paymentDetail">
+      <h3>
+        {byLease(p)?.tenant} · {p.payment_type} due {date(p.payment_date)}
+      </h3>
+      <dl>
+        {[
+          ["Total", p.amount],
+          [
+            owner ? "Resident share" : "Your share",
+            round(p.amount - p.assistance),
+          ],
+          [owner ? "Resident paid" : "You paid", p.resident_paid],
+          [owner ? "Resident due" : "You owe", p.resident_due],
+          ...(p.assistance
+            ? [
+                [p.authority, p.assistance],
+                ["Agency cleared", p.agency_paid],
+                ["Checks pending", p.pending_check],
+                ["Agency due incl. pending", agency(p)],
+              ]
+            : []),
+        ].map(([label, n], i) => (
+          <div key={i}>
+            <dt>{label}</dt>
+            <dd>{money(n)}</dd>
+          </div>
+        ))}
+      </dl>
+      {owner &&
+        p.payment_type === "Rent" &&
+        p.payment_status === "PENDING" &&
+        !p.resident_paid &&
+        !p.pending_check &&
+        !p.agency_paid && (
+          <details>
+            <summary>
+              Section 8 · {p.assistance ? "Edit" : "Set"} housing assistance
+            </summary>
+            {form(
+              "Save rent split",
+              "share",
+              <>
+                <Field
+                  name="authority"
+                  label="Housing authority"
+                  value={p.authority}
+                  maxLength={140}
+                  optional
+                />
+                <Amount
+                  label="Monthly assistance · enter 0 to remove"
+                  name="amount"
+                  min={0}
+                  max={p.amount}
+                  value={p.assistance}
+                />
+                <Field
+                  label="Apply to"
+                  name="future"
+                  options={[
+                    ["no", "This installment"],
+                    ["yes", "This and future rent on this lease"],
+                  ]}
+                />
+              </>,
+            )}
+          </details>
+        )}
+      {owner && available > 0 && (
+        <details>
+          <summary>
+            Record agency check · {money(available)} outstanding
+          </summary>
+          {form(
+            "Record check",
+            "check",
+            <>
+              <Scan available={available} demo={config.demo} />
+              {when("Received on")}
+            </>,
+          )}
+        </details>
+      )}
+      {!owner &&
+        data.checkStatus
+          .filter((c) => c.payment_id === id)
+          .map((c, i) => (
+            <p key={i}>
+              Housing assistance · {money(c.amount)} ·{" "}
+              {c.returned
+                ? "Returned " + date(c.returned)
+                : c.cleared
+                  ? "Cleared " + date(c.cleared)
+                  : c.deposited
+                    ? "Deposited " + date(c.deposited)
+                    : "Received " + date(c.received)}
+            </p>
+          ))}
+      {owner &&
+        data.checks
+          .filter((c) => c.payment_id === id)
+          .map((c) => (
+            <details key={c.id}>
+              <summary>
+                Check #{c.reference} · {money(c.amount)} ·{" "}
+                {c.returned
+                  ? "Returned"
+                  : c.cleared
+                    ? "Cleared"
+                    : c.deposited
+                      ? "Deposited"
+                      : "Received"}
+              </summary>
+              <p>
+                Received {date(c.received)}
+                {c.deposited &&
+                  " · " +
+                    c.bank +
+                    " #" +
+                    c.deposit_ref +
+                    " · " +
+                    date(c.deposited)}
+                {c.cleared && " · Cleared " + date(c.cleared)}
+              </p>
+              {c.returned ? (
+                <p>
+                  {date(c.returned)} · {c.reason}
+                </p>
+              ) : (
+                <>
+                  {!c.deposited ? (
+                    <>
+                      <p>
+                        Submit the original through your bank first.{" "}
+                        <a
+                          href="https://www.bankofamerica.com/smallbusiness/online-banking/cash-management/remote-deposit/"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Bank of America deposit instructions ↗
+                        </a>
+                      </p>
+                      {form(
+                        "Confirm external deposit",
+                        "deposit",
+                        <>
+                          <Field
+                            label="Bank"
+                            name="bank"
+                            value="Bank of America"
+                            maxLength={100}
+                          />
+                          <Field
+                            label="Deposit confirmation"
+                            name="reference"
+                            maxLength={100}
+                          />
+                          {when("Deposited on", c.received)}
+                        </>,
+                        { id: c.id },
+                      )}
+                    </>
+                  ) : (
+                    !c.cleared &&
+                    form(
+                      "Confirm cleared funds",
+                      "clear",
+                      when("Bank posting date", c.deposited),
+                      { id: c.id },
+                    )
+                  )}
+                  <details>
+                    <summary>Return or void check</summary>
+                    {form(
+                      "Confirm return",
+                      "return",
+                      <>
+                        {when(
+                          "Returned on",
+                          c.cleared || c.deposited || c.received,
+                        )}
+                        <Field label="Reason" name="notes" maxLength={240} />
+                      </>,
+                      { id: c.id },
+                    )}
+                  </details>
+                </>
+              )}
+            </details>
+          ))}
+      {p.resident_due > 0 &&
+        (p.payment_status === "CHECKOUT" ? (
+          <p>Awaiting Stripe confirmation or session expiry.</p>
+        ) : owner ? (
+          form(
+            "Record payment",
+            "pay",
+            <>
+              <Amount
+                name="amount"
+                label="Resident funds received today"
+                max={p.resident_due}
+                value={p.resident_due}
+              />
+              <Field
+                label="Payment received by"
+                name="method"
+                options={["Bank transfer", "Check", "Cash"]}
+              />
+            </>,
+            { revision: p.revision },
+          )
+        ) : config.stripe ? (
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => act("checkout", { id })}
+          >
+            Pay with Stripe
+          </button>
+        ) : config.demo ? (
+          <>
+            <p>Demo only. No money will move.</p>
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() =>
+                act("pay", { id, method: "Simulation", revision: p.revision })
+              }
+            >
+              Simulate payment
+            </button>
+          </>
+        ) : (
+          <p>Contact your host to arrange payment.</p>
+        ))}
+      {!!p.receipts.length && (
+        <>
+          <h3>Payment history</h3>
+          {p.receipts.map((r) => (
+            <div key={r.id}>
+              <b>{money(r.amount)}</b> · {r.kind} · {date(r.posted)} ·{" "}
+              {r.method}
+              {owner &&
+                r.amount > 0 &&
+                r.kind !== "Assistance" &&
+                !r.reversed &&
+                r.method !== "Stripe" && (
+                  <details>
+                    <summary>Reverse entry</summary>
+                    {form(
+                      "Confirm reversal",
+                      "reverse-receipt",
+                      <Field label="Reason" name="notes" maxLength={240} />,
+                      { id: r.id },
+                    )}
+                  </details>
+                )}
+            </div>
+          ))}
+          <button className="secondary" onClick={() => window.print()}>
+            Print receipt
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

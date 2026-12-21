@@ -1,3 +1,6 @@
+import { Payments, events } from "./Payments";
+import Books from "./Books";
+import { BookOpen } from "lucide-react";
 import { Appraisal } from "./Appraisal";
 import { Listings } from "./Listings";
 import React, { useEffect, useState } from "react";
@@ -73,6 +76,7 @@ const icons = {
   Applications: Files,
   Leases: FileText,
   Payments: Wallet,
+  Books: BookOpen,
   Expenses: ReceiptText,
   Maintenance: Wrench,
   Messages: MessageSquare,
@@ -334,7 +338,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   );
   const applications = data.applications.filter(mine),
     leases = data.leases.filter(mine),
-    payments = data.payments.filter(mine),
+    charges = data.payments.filter(mine),
+    payments = events(charges, host),
     repairs = data.repairs.filter((r) =>
       host ? r.host_id === user : r.reporter === user && r.host_id !== user,
     ),
@@ -382,10 +387,12 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     setPeriod(
       page === "Overview" && p === "Payments" && ["Paid", "Unpaid"].includes(f)
         ? selected
-        : "All dates",
+        : p === "Payments" && f === "All"
+          ? month
+          : "All dates",
     );
     setPage(p);
-    setFilter(f);
+    setFilter(f === "Paid" && page === "Overview" ? "Collected" : f);
     setMenu(false);
     setSearch("");
     close();
@@ -493,7 +500,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           "Applications",
           "Leases",
         ],
-        ["Payments", "Expenses", "Projections", "Valuation"],
+        ["Payments", "Books", "Expenses", "Projections", "Valuation"],
         ["Maintenance", "Messages", "Documents"],
       ]
     : [
@@ -512,6 +519,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     applications,
     leases,
     payments,
+    charges,
     expenses,
     repairs,
     go,
@@ -532,17 +540,11 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     setError,
     toast: setToast,
   };
-  const orderedPayments = [...payments].sort((a, b) => {
-    if (!!a.paid_on !== !!b.paid_on) return a.paid_on ? 1 : -1;
-    return a.paid_on
-      ? b.paid_on.localeCompare(a.paid_on)
-      : a.payment_date.localeCompare(b.payment_date);
-  });
   const periodKey = (x) => x.incurred || x.paid_on || x.payment_date;
   const rows = (
     {
       Applications: applications,
-      Payments: orderedPayments,
+
       Expenses: expenses,
       Leases: leases,
       Tenants: leases,
@@ -558,15 +560,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             : x.end_date < today
               ? "Expired"
               : "Active"
-          : x.payment_id
-            ? x.paid_on
-              ? "Paid"
-              : x.payment_date < today
-                ? "Overdue"
-                : x.payment_date > today
-                  ? "Scheduled"
-                  : "Due"
-            : x.status || status(p);
+          : x.status || status(p);
       return { x, p, state };
     })
     .filter(
@@ -597,7 +591,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     d.setMonth(d.getMonth() - i);
     return d.toLocaleDateString("sv-SE").slice(0, 7);
   });
-  const financial = ["Payments", "Expenses"].includes(page);
+  const financial = page === "Expenses";
   const exportCSV = () =>
     download(
       new Blob(
@@ -770,7 +764,22 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             </div>
           </div>
           {error && !modal && <p role="alert">{error}</p>}
-          {page === "Listings" ? (
+          {page === "Payments" ? (
+            <Payments
+              {...context}
+              {...{
+                period,
+                setPeriod,
+                search,
+                setSearch,
+                setFilter,
+                rentOnly,
+                setRentOnly,
+              }}
+            />
+          ) : page === "Books" && host ? (
+            <Books {...context} />
+          ) : page === "Listings" ? (
             <Listings {...context} />
           ) : page === "Valuation" ? (
             <Appraisal {...context} />
@@ -800,33 +809,6 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             />
           ) : (
             <>
-              {page === "Payments" && (
-                <div className="panel balances">
-                  {[
-                    [
-                      "Past due",
-                      payments.filter(
-                        (p) => !p.paid_on && p.payment_date < today,
-                      ),
-                    ],
-                    [
-                      "Due today",
-                      payments.filter(
-                        (p) => !p.paid_on && p.payment_date === today,
-                      ),
-                    ],
-                    [
-                      "Paid this month",
-                      payments.filter((p) => p.paid_on?.startsWith(month)),
-                    ],
-                  ].map(([label, list]) => (
-                    <div key={label}>
-                      <small>{label}</small>
-                      <b>{money(sum(list))}</b>
-                    </div>
-                  ))}
-                </div>
-              )}
               <div className="tools">
                 <input
                   placeholder={"Search " + page.toLowerCase()}
@@ -910,7 +892,6 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                   ) : (
                     rows.map(({ p, x, state }) => {
                       const app = page === "Applications",
-                        pay = page === "Payments",
                         exp = page === "Expenses";
                       return (
                         <Row
@@ -920,17 +901,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                             x.id ||
                             x.lease_id
                           }
-                          title={
-                            app
-                              ? x.name
-                              : pay
-                                ? x.payment_type +
-                                  " · " +
-                                  (byLease(x)?.tenant || "")
-                                : exp
-                                  ? x.title
-                                  : x.tenant
-                          }
+                          title={app ? x.name : exp ? x.title : x.tenant}
                           left={<Thumb p={p} />}
                           sub={
                             p.name +
@@ -938,8 +909,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                             (app
                               ? date(x.submitted_at)
                               : financial
-                                ? (pay && !x.paid_on ? "Due " : "") +
-                                  date(periodKey(x))
+                                ? date(periodKey(x))
                                 : date(x.start_date) + " – " + date(x.end_date))
                           }
                           right={
@@ -954,9 +924,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                                 ? "Application"
                                 : exp
                                   ? "Expense"
-                                  : pay
-                                    ? "Payment details"
-                                    : "Lease details",
+                                  : "Lease details",
                               x,
                             )
                           }

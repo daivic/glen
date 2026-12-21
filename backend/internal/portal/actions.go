@@ -15,6 +15,12 @@ type validation string
 func (v validation) Error() string { return string(v) }
 
 type action struct {
+	Authority, Reference, Bank, Fingerprint                                                                                          string
+	Future                                                                                                                           bool
+	Revision                                                                                                                         *int
+	Lines                                                                                                                            []bankLine
+	Entries                                                                                                                          []string
+	Opening, Ending                                                                                                                  string
 	Building, Unit, Channel, URL                                                                                                     string
 	Model                                                                                                                            *underwriting
 	Price, Purchased, Financing, Principal, Rate, Months, FirstDue, Valuation, Valued                                                string
@@ -44,6 +50,16 @@ func change(tx *sql.Tx, q string, args ...any) error {
 	return e
 }
 func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
+	switch path {
+	case "share":
+		return a.share(tx, u)
+	case "check", "deposit", "clear", "return":
+		return a.check(tx, u, path)
+	case "reverse-receipt":
+		return a.reverseReceipt(tx, u)
+	case "bank-import", "match", "unmatch", "close-month", "reopen-month", "bank-entry", "remove-line":
+		return a.bankAction(tx, u, path)
+	}
 	if path == "seen" {
 		_, e := tx.Exec("update notices set seen=true where recipient=$1", u)
 		return e
@@ -182,9 +198,17 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 	case "pay":
 		if owner && (a.Method == "Cash" || a.Method == "Check" || a.Method == "Bank transfer") || simulate && !owner && a.Method == "Simulation" {
 			var guest string
-			err = tx.QueryRow(`update payments p set paid_on=current_date,payment_status='PAID',payment_method=$1 from leases l where l.lease_id=p.lease_id and l.property_id=$2 and p.payment_id=$3 and p.payment_status='PENDING' and $4 in(p.host_id,p.guest_id) returning p.guest_id`, a.Method, a.Property, a.ID, u).Scan(&guest)
+			if a.Amount != "" && (!cashAmount.MatchString(a.Amount) || a.Revision == nil) {
+				return validation("Refresh and check the payment amount.")
+			}
+			err = tx.QueryRow(`update payments p set resident_paid=resident_paid+coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid),
+ paid_on=case when coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid)=amount-assistance-resident_paid then current_date end,
+ payment_status=case when coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid)=amount-assistance-resident_paid then 'PAID' else 'PENDING' end,payment_method=$1
+ from leases l where l.lease_id=p.lease_id and l.property_id=$2 and p.payment_id=$3 and p.payment_status='PENDING' and $4 in(p.host_id,p.guest_id)
+ and ($6::int is null or p.revision=$6) and coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid)>0
+ and coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid)<=amount-assistance-resident_paid returning p.guest_id`, a.Method, a.Property, a.ID, u, a.Amount, a.Revision).Scan(&guest)
 			if err != nil {
-				return err
+				return validation("Payment changed or amount exceeds the resident balance. Refresh and try again.")
 			}
 			if !owner {
 				guest = host

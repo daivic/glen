@@ -1,0 +1,116 @@
+.books,
+.paymentDetail,
+.checkfields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.books > * {
+  min-width: 0;
+  margin: 0;
+}
+.books summary,
+.paymentDetail summary {
+  font-weight: 600;
+  color: var(--green);
+  cursor: pointer;
+  padding: 10px 0;
+}
+.books p,
+.paymentDetail p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.bookItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 15px 20px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.bookItem small {
+  display: block;
+  margin-top: 5px;
+}
+.bookItem b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.bookItem input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--terracotta);
+}
+.entries {
+  max-height: 310px;
+  overflow: auto;
+  margin: 14px 0;
+}
+.match {
+  padding: 20px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.books .panel button.secondary {
+  margin-top: 10px;
+}
+.books .row small,
+.books .row .grow > b,
+.panel .row small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.books select {
+  max-width: 100%;
+}
+.paymentDetail details {
+  border-top: 1px solid var(--line);
+}
+.paymentDetail dl {
+  margin: 0;
+}
+.collectionForm,
+.books form {
+  display: grid;
+  gap: 12px;
+  padding: 10px 0;
+}
+@media print {
+  .paymentDetail details,
+  .collectionForm {
+    display: none;
+  }
+}
+.collections .row .grow > b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.collections .row > .grow {
+  min-width: 0;
+}
+.paymentDetail a {
+  color: var(--green);
+}
+@media (max-width: 560px) {
+  .collections .row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 7px;
+  }
+  .collections .row .grow {
+    grid-column: 1/-1;
+  }
+  .collections .row > b {
+    text-align: left;
+  }
+  .collections .row > .lucide {
+    display: none;
+  }
+  .collections .row small {
+    line-height: 1.55;
+  }
+}

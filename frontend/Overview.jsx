@@ -44,11 +44,13 @@ export default function Overview(ctx) {
       l.end_date >= today &&
       Date.parse(l.end_date) - Date.parse(today) <= 30 * 86400000,
   );
-  const late = payments.filter((x) => x.payment_date < today && !x.paid_on);
+  const late = payments.filter(
+    (x) => x.payer === "Resident" && x.payment_date < today && !x.paid_on,
+  );
   const todo = [
     [
       Clock3,
-      "Overdue payments",
+      "Overdue resident payments",
       late.length,
       "Payments",
       "Overdue",
@@ -113,7 +115,7 @@ export default function Overview(ctx) {
       money(sum(rent)),
       "Payments",
       "Unpaid",
-      rent.length + " unpaid installments",
+      new Set(rent.map((p) => p.payment_id)).size + " unpaid installments",
     ],
   ];
   return (

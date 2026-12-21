@@ -223,7 +223,10 @@ async function answer(question, ctx) {
       case "overdue": {
         const late = payments.filter(
           (p) =>
-            !p.paid_on && p.payment_date < today && p.payment_type === "Rent",
+            p.payer === "Resident" &&
+            !p.paid_on &&
+            p.payment_date < today &&
+            p.payment_type === "Rent",
         );
         return result(
           late.length
@@ -248,7 +251,10 @@ async function answer(question, ctx) {
       }
       case "next": {
         const p = payments
-          .filter((x) => !x.paid_on && x.payment_date >= today)
+          .filter(
+            (x) =>
+              x.payer === "Resident" && !x.paid_on && x.payment_date >= today,
+          )
           .sort((a, b) => a.payment_date.localeCompare(b.payment_date))[0];
         return result(
           p

@@ -1,3 +1,4 @@
+import { PaymentDetails, paymentState } from "./Payments";
 import { ChannelForm } from "./Listings";
 import { PurchaseFields, Investment } from "./Investment";
 import React, { useState } from "react";
@@ -41,7 +42,7 @@ export default function Details({
   props,
   applications,
   leases,
-  payments,
+  charges,
   go,
   open,
   prop,
@@ -903,7 +904,7 @@ export default function Details({
           </button>
           {owner ? message(x.guest_id, x.tenant) : message(p.host_id, p.owner)}
           <b>Payment schedule</b>
-          {payments
+          {charges
             .filter((a) => a.lease_id === x.lease_id)
             .reverse()
             .map((a) => (
@@ -911,7 +912,7 @@ export default function Details({
                 key={a.payment_id}
                 title={a.payment_type + " · " + money(a.amount)}
                 sub={date(a.payment_date)}
-                right={<Tag>{a.paid_on ? "Paid" : "Due"}</Tag>}
+                right={<Tag>{paymentState(a, host)}</Tag>}
                 onClick={() => open("Payment details", a)}
               />
             ))}
@@ -921,64 +922,10 @@ export default function Details({
       return (
         <>
           {preview}
-          <Info
-            values={{
-              Tenant: byLease(x)?.tenant,
-              Type: x.payment_type,
-              Amount: money(x.amount),
-              Due: date(x.payment_date),
-              Paid: date(x.paid_on),
-              Method: x.payment_method,
-            }}
+          <PaymentDetails
+            p={charges.find((c) => c.payment_id === x.payment_id) || x}
+            {...{ owner, act, byLease, config, busy, data }}
           />
-          {x.paid_on ? (
-            <button className="secondary" onClick={() => window.print()}>
-              Print receipt
-            </button>
-          ) : owner ? (
-            x.payment_status === "CHECKOUT" ? (
-              <p>Awaiting Stripe confirmation or session expiry.</p>
-            ) : (
-              submit("Record payment", (v) =>
-                act("pay", { id: x.payment_id, ...v }, "Payment recorded"),
-              )(
-                <>
-                  <Field
-                    label="Payment received by"
-                    name="method"
-                    options={["Bank transfer", "Check", "Cash"]}
-                  />
-                  <p>
-                    Only record funds already received. This marks the full
-                    amount paid today.
-                  </p>
-                </>,
-              )
-            )
-          ) : config.stripe ? (
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => act("checkout", { id: x.payment_id })}
-            >
-              Pay with Stripe
-            </button>
-          ) : config.demo ? (
-            <>
-              <p>Demo only. No money will move.</p>
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() =>
-                  act("pay", { id: x.payment_id, method: "Simulation" })
-                }
-              >
-                Simulate payment
-              </button>
-            </>
-          ) : (
-            <p>Contact your host to arrange payment.</p>
-          )}
           {!owner && message(p.host_id, p.owner)}
         </>
       );

@@ -106,6 +106,10 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		s.distribution(w, r, u)
 		return
 	}
+	if path == "check-scan" {
+		scanCheck(w, r)
+		return
+	}
 	if path == "sales" {
 		s.sales(w, r)
 		return
@@ -207,6 +211,13 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 }
 
 var queries = map[string]string{
+	"checkStatus": "select c.payment_id,c.amount,c.received,c.deposited,c.cleared,c.returned from assistance_checks c join payments p using(payment_id) where p.guest_id=$1 order by received desc",
+	"checks":      "select id,payment_id,authority,reference,amount,received,deposited,cleared,returned,reason,bank,deposit_ref,fingerprint is not null as scanned from assistance_checks where host_id=$1 order by received desc,id",
+	"book":        "select b.*,m.line_id from cash_book b left join bank_matches m on m.entry_id=b.id where host_id=$1 order by posted desc,created desc",
+	"bank":        "select l.*,exists(select from bank_matches m where m.line_id=l.id) as matched from bank_lines l where host_id=$1 order by posted desc",
+	"closes":      "select * from bank_closes where host_id=$1 order by period desc",
+	"audit":       "select * from book_audit where host_id=$1 order by created desc limit 100",
+
 	"groups":       "select property_id,building,unit from unit_groups where host_id=$1 order by building,unit",
 	"models":       "select building,model,updated from building_models where host_id=$1",
 	"distribution": "select created from inventory_keys where host_id=$1",
@@ -221,7 +232,7 @@ var queries = map[string]string{
  order by created_at desc`,
 	"applications": `select a.*,p.host_id,u.name,u2.email from applications a join properties p using(property_id) join people u on u.user_id=guest_id join users u2 on u2.user_id=guest_id where $1 in(guest_id,host_id) order by submitted_at desc`,
 	"leases":       "select * from agreements where $1 in(guest_id,host_id) order by end_date",
-	"payments":     "select p.*,l.property_id from payments p join leases l using(lease_id) where $1 in(p.guest_id,p.host_id) order by payment_date desc",
+	"payments":     "select * from payment_balances where $1 in(guest_id,host_id) order by payment_date desc",
 	"expenses":     "select e.* from expenses e join properties using(property_id) where host_id=$1 order by incurred desc",
 	"repairs":      "select r.*,host_id,name from repairs r join properties p using(property_id) join people on user_id=reporter where $1 in(host_id,reporter) order by created desc",
 	"messages":     "select m.*,s.name as sender,t.name as receiver from messages m join people s on sender_id=s.user_id join people t on receiver_id=t.user_id where $1 in(sender_id,receiver_id) order by sent_at",

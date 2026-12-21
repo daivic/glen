@@ -85,3 +85,16 @@ INSERT INTO listing_channels(property_id,channel,status,url,snapshot)
  FROM rentals r JOIN unit_groups g USING(property_id) JOIN users u ON u.user_id=g.host_id CROSS JOIN unnest(array['Zillow','Apartments.com']) channel
  WHERE u.email='demo@demo.glen.invalid' AND u.password_hash='!demo' AND (not r.booked or (g.unit='101' and g.building='Cypress Court' and channel='Zillow'));
 COMMIT;
+
+-- Demo housing assistance
+BEGIN;
+UPDATE payments p SET assistance=case when g.unit='201' then 1800 else 1600 end,authority='Austin Housing · Demo'
+FROM leases l JOIN unit_groups g USING(property_id) JOIN users u ON u.user_id=g.host_id
+WHERE p.lease_id=l.lease_id AND u.email='demo@demo.glen.invalid' AND u.password_hash='!demo'
+ AND p.payment_type='Rent' AND p.paid_on IS NULL AND p.payment_date>=date_trunc('month',current_date)
+ AND ((g.building='The Meridian' AND g.unit IN ('201','301')) OR (g.building='Cypress Court' AND g.unit='101'));
+INSERT INTO assistance_checks(host_id,payment_id,authority,reference,amount,received)
+ SELECT host_id,payment_id,authority,'10845',assistance,payment_date FROM payments
+ WHERE assistance=1800 AND authority='Austin Housing · Demo' AND payment_date=date_trunc('month',current_date)
+ AND host_id=(select user_id from users where email='demo@demo.glen.invalid' and password_hash='!demo');
+COMMIT;

@@ -377,6 +377,188 @@ try {
     2,
   );
   console.log("Private invitation and password recovery passed");
+  const rentCharge = (await state(h)).payments.find(
+    (x) => x.payment_type === "Rent" && !x.paid_on,
+  );
+  const chargeId = rentCharge.payment_id,
+    day = new Date().toLocaleDateString("sv-SE");
+  const current = async (page) =>
+    (await state(page)).payments.find((x) => x.payment_id === chargeId);
+  const share = {
+    id: chargeId,
+    amount: "1300",
+    authority: "Metro Housing",
+    future: true,
+  };
+  assert.equal(await api(r, "/api/share", share), false);
+  assert(await api(h, "/api/share", share));
+  assert.equal((await current(r)).resident_due, 700);
+  const payment = {
+    id: chargeId,
+    property: p.property_id,
+    amount: "200",
+    method: "Cash",
+    revision: (await current(h)).revision,
+  };
+  assert(await api(h, "/api/pay", payment));
+  assert.equal(await api(h, "/api/pay", payment), false);
+  assert.equal((await current(r)).resident_due, 500);
+  assert.equal(await api(h, "/api/share", share), false);
+  const scanPage = await browser.newPage();
+  await scanPage.setContent("<p>Check #52713</p><p>$1,300.00</p>");
+  const checkFile = await scanPage.pdf();
+  await scanPage.close();
+  await h.reload();
+  await nav(h, "Payments");
+  await h
+    .getByLabel("Month", { exact: true })
+    .fill(rentCharge.payment_date.slice(0, 7));
+  await row(h, "Metro Housing");
+  await h.getByText(/Record agency check/).click();
+  await h.locator(".paymentDetail input[type=file]").setInputFiles({
+    name: "demo.pdf",
+    mimeType: "application/pdf",
+    buffer: checkFile,
+  });
+  await h.getByText(/Verify both fields/).waitFor();
+  assert.equal(
+    await h.locator(".checkfields input[name=reference]").inputValue(),
+    "52713",
+  );
+  await save(h, "Record check");
+  const check = (await state(h)).checks[0];
+  assert(check.scanned);
+  assert.equal((await current(r)).pending_check, 1300);
+  assert.equal((await state(r)).checks.length, 0);
+  assert.equal((await state(r)).checkStatus[0].reference, undefined);
+  assert.equal(
+    await api(h, "/api/check", {
+      id: chargeId,
+      date: day,
+      reference: "123",
+      amount: "1",
+    }),
+    false,
+  );
+  const stage = {
+    id: check.id,
+    date: day,
+    bank: "Bank of America",
+    reference: "ABCD",
+  };
+  assert.equal(await api(h, "/api/clear", stage), false);
+  assert.equal(await api(r, "/api/deposit", stage), false);
+  assert(await api(h, "/api/deposit", stage));
+  assert(await api(h, "/api/clear", stage));
+  assert.equal(await api(h, "/api/clear", stage), false);
+  assert.equal((await current(r)).agency_paid, 1300);
+  assert.equal((await current(r)).resident_due, 500);
+  await nav(h, "Books");
+  await click(h, "Reconcile");
+  await h.getByLabel("Statement CSV").setInputFiles({
+    name: "fiction.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Description,,Summary Amt.\nDate,Description,Amount,Running Bal.\n" +
+        day +
+        ',Mobile deposit,"1,500.00",1500\n' +
+        day +
+        ",Fee,-3.00,1497",
+    ),
+  });
+  await h.getByRole("button", { name: /Import 2 lines/ }).click();
+  await row(h, "Mobile deposit");
+  await h
+    .locator(".match label")
+    .filter({ hasText: "Assistance" })
+    .locator("input")
+    .check();
+  await h
+    .locator(".match label")
+    .filter({ hasText: "Cash" })
+    .locator("input")
+    .check();
+  await click(h, "Match selected entries");
+  await h.getByText("1 unmatched ·", { exact: false }).first().waitFor();
+  const imported = await state(h);
+  assert.equal(imported.bank.length, 2);
+  assert(
+    await api(h, "/api/bank-import", {
+      bank: stage.bank,
+      date: day.slice(0, 7) + "-01",
+      lines: [{ date: day, description: "Fee", amount: "-3" }],
+    }),
+  );
+  assert.equal((await state(h)).bank.length, 2);
+  assert.equal((await state(r)).bank.length, 0);
+  const fee = imported.bank.find((x) => x.amount === -3);
+  assert.equal(
+    await api(r, "/api/bank-entry", { id: fee.id, property: p.property_id }),
+    false,
+  );
+  const stmt = {
+    bank: stage.bank,
+    date: day.slice(0, 7) + "-01",
+    opening: "0",
+    ending: "1497",
+  };
+  assert.equal(await api(h, "/api/close-month", stmt), false);
+  assert(
+    await api(h, "/api/bank-entry", { id: fee.id, property: p.property_id }),
+  );
+  assert.equal(
+    await api(h, "/api/close-month", { ...stmt, ending: "1498" }),
+    false,
+  );
+  assert(await api(h, "/api/close-month", stmt));
+  assert.equal(await api(h, "/api/unmatch", { id: fee.id }), false);
+  assert(await api(h, "/api/reopen-month", { ...stmt, notes: "Correction" }));
+  assert(await api(h, "/api/unmatch", { id: fee.id }));
+  assert(await api(h, "/api/return", { ...stage, notes: "Bank return" }));
+  assert.equal((await current(r)).agency_paid, 0);
+  assert.equal((await current(r)).resident_due, 500);
+  assert.equal((await state(r)).book.length, 0);
+  assert(
+    await api(h, "/api/reverse-receipt", {
+      id: (await current(h)).receipts.find((r) => r.kind === "Rent").id,
+      notes: "Correction",
+    }),
+  );
+  assert.equal((await current(r)).resident_due, 700);
+  assert(
+    await api(h, "/api/check", {
+      id: chargeId,
+      date: day,
+      reference: "789",
+      amount: "1300",
+    }),
+  );
+  const replacement = (await state(h)).checks.find(
+    (c) => c.reference === "789",
+  );
+  assert(await api(h, "/api/deposit", { ...stage, id: replacement.id }));
+  assert(
+    await api(h, "/api/bank-import", {
+      ...stmt,
+      lines: [{ date: day, description: "Replacement check", amount: "1300" }],
+    }),
+  );
+  assert.equal(
+    await api(h, "/api/match", { id: fee.id, reference: replacement.id }),
+    false,
+  );
+  assert.equal((await current(r)).agency_paid, 0);
+  await h.reload();
+  await nav(h, "Books");
+  await click(h, "Reconcile");
+  await row(h, "Replacement check");
+  await click(h, "Clear and match check");
+  await h.getByText("1 unmatched ·", { exact: false }).first().waitFor();
+  assert.equal((await current(r)).agency_paid, 1300);
+  assert.equal((await current(r)).resident_due, 700);
+  console.log(
+    "Split rent, check scan, posting, bank reconciliation, statement lock and reversals passed",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Access control, payment, PDF, repair, expense and persistence passed",
