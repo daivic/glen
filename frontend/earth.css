@@ -952,3 +952,54 @@ th:first-child {
     gap: 13px;
   }
 }
+
+.scenario {
+  margin: -10px 0 20px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.scenario summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 550;
+}
+.scenario p {
+  white-space: pre-line;
+  max-width: 85ch;
+}
+.rentroll {
+  margin: 28px 0;
+  min-width: 0;
+}
+.rentroll p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rentroll tbody tr {
+  cursor: pointer;
+}
+.rentroll tbody tr:hover {
+  background: var(--paper);
+}
+.rentroll :is(td, th):nth-child(-n + 2) {
+  text-align: left;
+}
+.rentroll small {
+  display: block;
+  color: var(--green);
+}
+.rentroll tfoot {
+  font-weight: 650;
+}
+@media (max-width: 650px) {
+  .rentroll :is(td, th) {
+    padding: 10px;
+  }
+  .rentroll h2 {
+    font-size: 19px;
+  }
+  .scenario {
+    margin-top: 0;
+  }
+}

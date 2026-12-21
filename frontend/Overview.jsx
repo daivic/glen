@@ -1,3 +1,4 @@
+import RentRoll from "./RentRoll";
 import React, { useState } from "react";
 import {
   BarChart,
@@ -223,7 +224,7 @@ export default function Overview(ctx) {
             </ResponsiveContainer>
           </div>
           <div className="between net">
-            <span>Net cash flow · {label(selected, true)}</span>
+            <span>Net rent before debt · {label(selected, true)}</span>
             <b>{money(current.net)}</b>
           </div>
         </section>
@@ -242,6 +243,7 @@ export default function Overview(ctx) {
           ))}
         </section>
       </div>
+      {buildings.length > 0 && <RentRoll {...ctx} />}
       {buildings.length > 0 && (
         <section className="homes">
           <div className="between">
@@ -306,7 +308,7 @@ export default function Overview(ctx) {
                 </tr>
               </thead>
               <tbody>
-                {props.slice(0, 5).map((p) => {
+                {props.slice(0, 12).map((p) => {
                   const lease = leases.find(
                     (l) =>
                       l.property_id === p.property_id &&

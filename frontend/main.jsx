@@ -315,6 +315,16 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   const me = data.me[0],
     user = me.user_id,
     host = role === "Host";
+  const scenario =
+    config.demo &&
+    host &&
+    data.files.find((f) => f.name === "Demo assumptions.txt" && !f.property_id);
+  const complexName =
+    new Set(data.groups.map((g) => g.building)).size === 1 &&
+    data.groups.length ===
+      data.properties.filter((p) => p.host_id === user).length
+      ? data.groups[0]?.building
+      : null;
   const home = host ? "Overview" : "Find a home";
   const [assistant, showAssistant] = useState(false);
   const [dialogue, setDialogue] = useState([]);
@@ -727,7 +737,9 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         </header>
         <article>
           <div className="heading">
-            <h1>{page === "Overview" ? "Portfolio overview" : page}</h1>
+            <h1>
+              {page === "Overview" ? complexName || "Portfolio overview" : page}
+            </h1>
             <div className="flex">
               {page === "Overview" && (
                 <div className="picker calendar">
@@ -763,6 +775,19 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
               )}
             </div>
           </div>
+          {config.demo && (
+            <details className="scenario" key={page}>
+              <summary>
+                {scenario ? scenario.preview.split("\n")[0] : "Demo workspace"}{" "}
+                · {scenario ? "View assumptions" : "Use fictional details only"}
+              </summary>
+              <p>
+                {scenario
+                  ? scenario.preview.split("\n").slice(1).join("\n\n")
+                  : "Payments and records are simulated. Never enter real tenant or banking information."}
+              </p>
+            </details>
+          )}
           {error && !modal && <p role="alert">{error}</p>}
           {page === "Payments" ? (
             <Payments
