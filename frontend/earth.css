@@ -1,4 +1,6 @@
 :root {
+  --terracotta: #b6552d;
+  --ivory: #fff8ee;
   --paper: #f6f2eb;
   --ink: #322921;
   --green: #ab4826;
@@ -12,9 +14,14 @@
 body {
   background: var(--paper);
 }
+.app,
 aside,
 header {
-  background: var(--paper);
+  background: var(--terracotta);
+}
+aside,
+header {
+  color: var(--ivory);
   border: 0;
 }
 .logo {
@@ -22,20 +29,21 @@ header {
   padding: 0 15px;
 }
 .logo img {
-  width: 91px;
+  width: 108px;
   display: block;
 }
 header {
   height: 82px;
   padding-left: var(--pad);
   padding-right: var(--pad);
+  white-space: nowrap;
 }
 aside {
   padding: 0 17px;
 }
 nav button,
 .bottom button {
-  color: #594e43;
+  color: var(--ivory);
   height: 39px;
   font-size: 13.5px;
   margin-bottom: 3px;
@@ -49,7 +57,7 @@ nav button .lucide,
   width: 18px;
 }
 .caption {
-  color: #897d70;
+  color: var(--ivory);
   font-size: 10px;
   letter-spacing: 1.4px;
   margin: 26px 15px 10px;
@@ -59,18 +67,18 @@ nav button .lucide,
 }
 nav button:hover,
 .bottom button:hover {
-  background: #eee6db;
-  color: #773920;
+  background: #0002;
+  color: white;
 }
 nav .active,
 nav .active:hover {
   color: #993e1e;
-  background: #efdfd2;
+  background: var(--ivory);
   font-weight: 610;
 }
-em {
-  color: #8c3a20;
-  background: #e9d8ca;
+nav em {
+  color: white;
+  background: #86391d;
   border-radius: 50%;
 }
 .bottom {
@@ -78,11 +86,11 @@ em {
   padding: 0;
 }
 .bottom button:last-child {
-  border-top: 1px solid #e7ddd3;
+  border-top: 1px solid #fff3;
   height: 60px;
   margin: 4px 0 0;
   padding: 0 15px;
-  color: #5c5045;
+  color: var(--ivory);
   gap: 14px;
 }
 .landscape {
@@ -98,16 +106,25 @@ em {
   height: 100%;
   max-height: 195px;
   background: url(/hills.svg) center bottom/100% auto no-repeat;
-  opacity: 0.82;
-  mask-image: linear-gradient(transparent, #000 29%);
+  opacity: 0.9;
+  mask-image: linear-gradient(transparent, #000 32%);
+}
+header button:hover {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+header button:focus-visible,
+aside button:focus-visible {
+  outline-color: var(--ivory);
 }
 .search {
-  color: #7d746a;
+  color: var(--ivory);
 }
 .search kbd {
-  border-color: #dfd6ca;
+  border-color: #fff6;
   background: transparent;
-  color: #706559;
+  color: inherit;
 }
 .head-tools {
   gap: 22px;
@@ -115,22 +132,23 @@ em {
 .ask {
   font-weight: 570;
   font-size: 13px;
-  color: #8c3d23;
+  color: var(--ivory);
   gap: 7px;
 }
-.ask:hover {
-  color: #c96034;
-}
 .account {
-  border-color: #dfd6ca;
+  border-color: #fff6;
   gap: 11px;
   margin: 0;
 }
 .accountname {
+  max-width: 15vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   font-weight: 570;
 }
 .accountname small {
+  color: inherit;
   font-size: 11px;
   margin-top: 1px;
 }
@@ -143,9 +161,13 @@ em {
   font-size: 16px;
   font-weight: 550;
 }
+.account .avatar {
+  color: #773419;
+  background: #f9ddc5;
+}
 .bell i {
-  border-color: var(--paper);
-  background: var(--green);
+  border-color: var(--terracotta);
+  background: #ffdf96;
 }
 .brand-mobile {
   display: none;
@@ -497,8 +519,19 @@ th:first-child {
 .auth .tabs .on {
   background: white;
 }
-.auth .logo {
-  margin: 0 0 18px;
+.auth .logo,
+.empty .logo {
+  width: fit-content;
+  height: auto;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.empty .logo {
+  margin: auto;
+}
+.auth .logo img,
+.empty .logo img {
+  width: 112px;
 }
 .auth .link {
   font-size: 13px;
@@ -686,6 +719,12 @@ th:first-child {
   }
 }
 @media (max-width: 1020px) {
+  .head-tools {
+    gap: 16px;
+  }
+  .account {
+    padding-left: 15px;
+  }
   .brand-mobile {
     display: block;
   }
@@ -694,9 +733,10 @@ th:first-child {
     padding: 0;
   }
   .brand-mobile img {
-    width: 66px;
+    width: clamp(74px, 22vw, 88px);
   }
   article {
+    min-height: calc(100dvh - 68px);
     border-radius: 18px 18px 0 0;
   }
   header {
@@ -704,6 +744,11 @@ th:first-child {
   }
   .auth .art {
     width: 44%;
+  }
+}
+@media (max-width: 900px) {
+  .search kbd {
+    display: none;
   }
 }
 @media (max-width: 780px) {
@@ -746,7 +791,6 @@ th:first-child {
     font-size: 21px;
   }
   .search span,
-  .search kbd,
   .accountname,
   .ask span,
   .auth .art {
