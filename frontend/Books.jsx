@@ -120,7 +120,11 @@ export default function Books(ctx) {
                   {prop(e).name} · {e.kind}
                   <small>
                     {date(e.posted)} · {e.memo} ·{" "}
-                    {e.line_id ? "Matched" : "Unmatched"}
+                    {e.opening
+                      ? "Carried forward"
+                      : e.line_id
+                        ? "Matched"
+                        : "Unmatched"}
                   </small>
                 </span>
                 <b>{money(e.amount)}</b>
@@ -193,7 +197,7 @@ function Statement({ data, bank, period, run, busy, prop, props, config }) {
   const remaining = lines.filter((l) => !l.matched);
   const diff = (cents(ending) - cents(opening) - cents(sum(lines))) / 100;
   const book = data.book.filter(
-    (e) => !e.line_id && e.posted.slice(0, 7) <= period,
+    (e) => !e.opening && !e.line_id && e.posted.slice(0, 7) <= period,
   );
   const call = (path, more) =>
     run(path, { bank, date: period + "-01", ...more }, "Statement updated");

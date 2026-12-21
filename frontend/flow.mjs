@@ -761,6 +761,100 @@ try {
   console.log(
     "Vendor isolation, bill approval, partial payments, duplicate prevention, bank matching and void passed",
   );
+  const email = "other" + id + "@example.org";
+  const nextYear = +day.slice(0, 4) + 1 + day.slice(4, 7) + "-28";
+  await nav(h, "Tenants");
+  await click(h, "Import rent roll");
+  await h.getByLabel("Building", { exact: true }).fill("Park House");
+  await h
+    .getByLabel("Rent roll CSV")
+    .setInputFiles({
+      name: "roll.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "Unit,Tenant,Email,Lease From,Lease To,Rent,Deposit,Assistance,Authority,First Due\nA,Test Resident," +
+          email +
+          ",2025-01-01," +
+          nextYear +
+          ",2100,1000,800,City," +
+          day +
+          "\nB,Vacant,,,,2200,,,,",
+      ),
+    });
+  await fill(h, {
+    address: "22 Demo Street",
+    city: "San Jose",
+    state: "CA",
+    zip: "95112",
+  });
+  await h.locator(".importConfirm input").check();
+  await save(h, "Import 2 units");
+  const importedState = await state(h);
+  const offline = importedState.leases.find((l) => l.offline);
+  assert.equal(offline.email, email);
+  assert.equal(importedState.book.filter((e) => e.opening).length, 1);
+  assert.equal(importedState.book.find((e) => e.opening).amount, 1000);
+  const charges = importedState.payments.filter(
+    (x) => x.lease_id === offline.lease_id && x.payment_type === "Rent",
+  );
+  assert(
+    charges.every((x) => x.payment_date >= day && x.resident_due === 1300),
+  );
+  assert.equal(
+    (await state(z)).payments.filter((x) => x.lease_id === offline.lease_id)
+      .length,
+    0,
+  );
+  const duplicateRoll = {
+    request: uuid(),
+    building: "Park House",
+    address: "22 Demo Street",
+    city: "San Jose",
+    state: "CA",
+    zip: "95112",
+    roll: [
+      { unit: "C", rent: "2100", vacant: true },
+      { unit: "A", rent: "2100", vacant: true },
+    ],
+  };
+  assert.equal(await api(h, "/api/import-roll", duplicateRoll), false);
+  assert.equal(
+    (await state(h)).groups.filter((g) => g.building === "Park House").length,
+    2,
+  );
+  await nav(h, "Tenants");
+  await row(h, "Test Resident");
+  await click(h, "Invite resident");
+  await click(h, "Create invitation");
+  const tenantLink = await h.getByLabel("Invitation link").inputValue();
+  await z.goto(tenantLink);
+  await fill(z, { phone: "5555555555" });
+  await save(z, "Accept invitation");
+  const approvedAccount = (await state(h)).applications.find(
+    (a) => a.property_id === offline.property_id,
+  );
+  const connect = {
+    id: offline.lease_id,
+    property: offline.property_id,
+    to: approvedAccount.application_id,
+    email,
+  };
+  assert.equal(await api(r, "/api/connect-resident", connect), false);
+  assert.equal(
+    await api(h, "/api/connect-resident", {
+      ...connect,
+      email: "wrong@example.org",
+    }),
+    false,
+  );
+  assert.equal((await state(z)).leases.length, 0);
+  assert(await api(h, "/api/connect-resident", connect));
+  assert.equal(await api(h, "/api/connect-resident", connect), false);
+  assert.equal((await state(z)).leases[0].lease_id, offline.lease_id);
+  assert.equal((await state(z)).payments.length, charges.length + 1);
+  console.log(
+    "Import, opening deposit, duplicate rollback and verified lease linking passed",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Access control, payment, PDF, repair, expense and persistence passed",

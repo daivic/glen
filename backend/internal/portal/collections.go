@@ -150,7 +150,7 @@ func (a action) reverseReceipt(tx *sql.Tx, u string) error {
 	}
 	return change(tx, `with r as (
  update payments p set resident_paid=resident_paid-b.amount,paid_on=null,payment_status='PENDING',payment_method=null
- from cash_book b where b.id=$1 and b.host_id=$2 and b.payment_id=p.payment_id and b.kind in ('Rent','Deposit') and b.memo<>'Stripe' and b.amount>0 and p.payment_status<>'CHECKOUT'
+ from cash_book b where b.id=$1 and b.host_id=$2 and b.payment_id=p.payment_id and b.kind in ('Rent','Deposit') and b.memo<>'Stripe' and not b.opening and b.amount>0 and p.payment_status<>'CHECKOUT'
  and not exists(select from cash_book where payment_id=p.payment_id and kind='Deposit refund')
  and not exists(select from cash_book where reversal_of=b.id)
  returning b.*)

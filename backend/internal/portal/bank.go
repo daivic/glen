@@ -149,7 +149,7 @@ func (a action) bankAction(tx *sql.Tx, u, path string) error {
 			return validation("Select book entries.")
 		}
 		for _, id := range a.Entries {
-			if err := change(tx, "insert into bank_matches select $1,id,now() from cash_book where id=$2 and host_id=$3", a.ID, id, u); err != nil {
+			if err := change(tx, "insert into bank_matches select $1,id,now() from cash_book where id=$2 and host_id=$3 and not opening", a.ID, id, u); err != nil {
 				return validation("Entry unavailable or already matched.")
 			}
 		}

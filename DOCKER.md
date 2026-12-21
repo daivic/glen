@@ -30,7 +30,7 @@ Select **Explore host demo** at sign-in. Open the account menu and choose **Open
 
 ## Migrations and backups
 
-New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 008_ledger.sql, run only the 009_bills.sql migration between backup and restart. Check that you can restore backups in isolation.
+New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 009_bills.sql, run only the 010_rent_roll.sql migration between backup and restart. Check that you can restore backups in isolation.
 
 ```sh
 docker compose stop api
@@ -43,6 +43,7 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < back
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/007_collections.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/008_ledger.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/009_bills.sql
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/010_rent_roll.sql
 docker compose up -d --build api
 ```
 

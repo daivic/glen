@@ -761,6 +761,14 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                   <ChevronDown />
                 </div>
               )}
+              {host && ["Properties", "Tenants"].includes(page) && (
+                <button
+                  className="secondary"
+                  onClick={() => open("Import rent roll")}
+                >
+                  Import rent roll
+                </button>
+              )}
               {financial && (
                 <button className="secondary" onClick={exportCSV}>
                   <Download />

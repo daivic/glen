@@ -15,6 +15,7 @@ type validation string
 func (v validation) Error() string { return string(v) }
 
 type action struct {
+	Roll                                                                                                                             []importRow
 	VendorName, Vendor, Document, Repair, Bill, Email                                                                                string
 	Account, Debit, Credit, Request                                                                                                  string
 	Authority, Reference, Bank, Fingerprint                                                                                          string
@@ -53,6 +54,8 @@ func change(tx *sql.Tx, q string, args ...any) error {
 }
 func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 	switch path {
+	case "import-roll":
+		return a.importRoll(tx, u)
 	case "bill", "vendor", "approve-bill", "void-bill", "pay-bill":
 		return a.payable(tx, u, path)
 	case "journal", "reverse-journal", "lock-books", "unlock-books", "refund-deposit":
@@ -107,6 +110,10 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 		return change(tx, "insert into notices(recipient,page,body)values($1,$2,$3)", to, page, name+" · "+body)
 	}
 	switch path {
+	case "connect-resident":
+		if owner {
+			return a.connectResident(tx, u)
+		}
 	case "join":
 		if !owner {
 			if err = change(tx, "delete from invitations where property_id=$1 and token=$2 and expires>now()", a.Property, a.ID); err != nil {
@@ -116,7 +123,7 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
  on conflict(property_id,guest_id) do update set status='APPROVED'`, a.Property, u, a.Phone); err != nil {
 				return err
 			}
-			return notify(host, "Applications", "Tenant joined. Set lease terms in Applications.")
+			return notify(host, "Applications", "Tenant joined. Verify identity before linking or creating a lease.")
 		}
 	case "delete":
 		if owner {
@@ -168,6 +175,12 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 		_, err = tx.Exec("update messages set is_read=true where receiver_id=$1 and sender_id=$2 and property_id=$3 and not is_read", u, a.To, a.Property)
 		return err
 	case "message":
+		if owner {
+			var offline bool
+			if err = tx.QueryRow("select exists(select from imported_units where property_id=$1 and offline_id=$2 and connected is null)", a.Property, a.To).Scan(&offline); err != nil || offline {
+				return validation("Connect the resident account before messaging.")
+			}
+		}
 		if len(a.Notes) > 8000 {
 			return validation("Messages can contain up to 8,000 bytes.")
 		}

@@ -1,3 +1,4 @@
+import ImportRoll from "./ImportRoll";
 import { BillForm } from "./Bills";
 import { ExpenseAccount } from "./Reports";
 import { PaymentDetails, paymentState } from "./Payments";
@@ -112,7 +113,44 @@ export default function Details({
       Set lease terms
     </button>
   );
+  const offline = mine.find((l) => l.offline);
   switch (title) {
+    case "Import rent roll":
+      return host ? <ImportRoll {...{ data, run, busy, go, config }} /> : null;
+    case "Connect resident":
+      return owner
+        ? submit("Connect verified account", (v) =>
+            act(
+              "connect-resident",
+              { ...v, id: x.lease_id },
+              "Resident connected",
+            ),
+          )(
+            <>
+              {preview}
+              <p>
+                Confirm the account belongs to {x.tenant} using a trusted
+                contact method. This grants access to the existing lease,
+                attached PDF, payment history and future charges.
+              </p>
+              <Field
+                name="to"
+                label="Approved account"
+                options={[
+                  ["", "Choose account"],
+                  ...approved
+                    .filter((a) => a.property_id === property)
+                    .map((a) => [a.application_id, a.name + " · " + a.email]),
+                ]}
+              />
+              <Field
+                name="email"
+                type="email"
+                label="Re-enter verified email"
+              />
+            </>,
+          )
+        : null;
     case "New bill":
     case "New vendor":
     case "Edit vendor":
@@ -124,7 +162,11 @@ export default function Details({
       ) : null;
     case "Invite tenant": {
       const options = props
-        .filter((a) => !a.booked)
+        .filter(
+          (a) =>
+            !a.booked ||
+            leases.some((l) => l.offline && l.property_id === a.property_id),
+        )
         .map((a) => [a.property_id, a.name]);
       if (!options.length)
         return (
@@ -138,8 +180,8 @@ export default function Details({
           <>
             <p>
               Share this private link with the intended tenant only. It works
-              once and expires in seven days. When they join, open Applications
-              to set lease terms.
+              once and expires in seven days. After they join, verify their
+              identity in Applications. For imports, connect the existing lease.
             </p>
             <input
               aria-label="Invitation link"
@@ -172,7 +214,12 @@ export default function Details({
             replaces any previous invitation for this property. Verify the
             tenant before creating a lease.
           </p>
-          <Field label="Property" options={options} name="property" />
+          <Field
+            label="Property"
+            options={options}
+            name="property"
+            value={property}
+          />
         </>,
       );
     }
@@ -754,7 +801,18 @@ export default function Details({
               )}
             </div>
           )}
-          {owner && x.status === "APPROVED" && leaseForm(x)}
+          {owner &&
+            x.status === "APPROVED" &&
+            (offline ? (
+              <button
+                className="primary"
+                onClick={() => open("Connect resident", offline)}
+              >
+                Connect existing lease
+              </button>
+            ) : (
+              leaseForm(x)
+            ))}
           {owner ? message(x.guest_id, x.name) : message(p.host_id, p.owner)}
         </>
       );
@@ -913,7 +971,32 @@ export default function Details({
           >
             Generate agreement draft
           </button>
-          {owner ? message(x.guest_id, x.tenant) : message(p.host_id, p.owner)}
+          {owner && x.offline ? (
+            <>
+              <p>
+                Offline resident · No account has access yet. First imported
+                rent due {date(x.first_due)}.
+              </p>
+              <button
+                className="secondary"
+                onClick={() => open("Invite tenant", x)}
+              >
+                Invite resident
+              </button>
+              {approved.some((a) => a.property_id === property) && (
+                <button
+                  className="primary"
+                  onClick={() => open("Connect resident", x)}
+                >
+                  Connect existing lease
+                </button>
+              )}
+            </>
+          ) : owner ? (
+            message(x.guest_id, x.tenant)
+          ) : (
+            message(p.host_id, p.owner)
+          )}
           <b>Payment schedule</b>
           {charges
             .filter((a) => a.lease_id === x.lease_id)
@@ -1065,7 +1148,7 @@ export default function Details({
     case "New message": {
       const choices = new Map();
       for (let a of host
-        ? [...applications, ...leases]
+        ? [...applications, ...leases.filter((l) => !l.offline)]
         : [...props, ...applications, ...leases]) {
         const place = prop(a),
           to = host ? a.guest_id : place.host_id,

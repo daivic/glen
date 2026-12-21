@@ -672,7 +672,8 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
                 r.kind !== "Assistance" &&
                 !refunded &&
                 !r.reversed &&
-                r.method !== "Stripe" && (
+                r.method !== "Stripe" &&
+                r.method !== "Opening balance" && (
                   <details>
                     <summary>Reverse entry</summary>
                     {form(
