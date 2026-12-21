@@ -1,6 +1,12 @@
 # Glen
 
-Glen is a mobile-friendly web app for a small rental portfolio. It uses React, Go and PostgreSQL. Each listing represents one independently rentable home, apartment or room. Amounts are in USD.
+Glen helps independent owners and residents manage the rental lifecycle, from application and lease through rent, maintenance and renewal. The current mobile-friendly web app uses React, Go and PostgreSQL. Each listing represents one independently rentable home, apartment or room. Apartments can be grouped into complexes. Amounts are in USD.
+
+## Product direction
+
+[Vision and strategy](docs/vision/README.md) · [Product requirements](docs/GLEN%20PRD.md) · [Roadmap](docs/Glen%20Roadmap.md) · [Pilot criteria](docs/MVP%20Spec.md)
+
+The next milestone is running an occupied apartment complex for a full rent cycle while keeping setup simple for a single room. Long term, Glen aims to handle routine property management under owner-defined authority, help owners make real estate investment decisions and support trusted relationships between renters and landlords. Autonomous vendor calls, collective complaints and delegated subletting are future capabilities. The rest of this guide describes the current application.
 
 ## Start locally
 
@@ -92,6 +98,6 @@ The starting revision `eb8d038` had account endpoints, read-only property method
 
 This is a responsive web MVP. Native store packages, bank reconciliation, deposit refunds, partial payments, prorating, lease cancellation, multi-owner payouts, email verification and fine-grained staff permissions are outside this build. Check [deployment notes](DOCKER.md) before handling real records.
 
-[Original product requirements](docs/GLEN%20PRD.md) · [MVP plan](docs/MVP%20Spec.md) · [Roadmap](docs/Glen%20Roadmap.md)
+[Original planning documents](docs/archive/README.md)
 
 Proprietary software. All rights reserved.

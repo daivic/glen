@@ -1,52 +1,38 @@
-**Glen Roadmap based on Priorities**
+# Glen roadmap
 
-**Phase 1: Core Functionality & Host Onboarding (MVP)**
+[Product direction](vision/README.md) · [Requirements](GLEN%20PRD.md) · [Pilot](MVP%20Spec.md) · [Original roadmap](archive/Glen%20Roadmap.md)
 
-* **Host Dashboard \- Property Listing & Management:**  
-  * Implement "Room," "Home," and "Apartment" property types with distinct host views.  
-    1. Room p0  
-  * Enable detailed property listing capabilities (descriptions, photos, amenities).  
-  * Develop a foundational "landlord portfolio" dashboard for basic property overview.  
-  * Integrate initial metrics for hosts (e.g., occupancy status, basic financial summaries).  
-* **Guest Portal \- Application & Basic Communication:**  
-  * Create a user-friendly application process for guests via shared links.  
-  * Implement basic messaging functionality between hosts and guests.  
-  * Develop a secure and simple payment processing system for initial lease payments.  
-* **Lease Facilitation \- Manual & Basic Automation:**  
-  * Enable hosts to manually upload and manage lease agreements.  
-  * Develop a system for tracking lease start and end dates.  
-* **Security & Compliance (Foundational):**  
-  * Implement secure user authentication for both hosts and guests.  
-  * Establish basic data privacy and security protocols.  
-* **Mobile Applications:**  
-  * Develop dedicated mobile applications for both hosts and guests for on-the-go management.
+**First priority**
 
-**Phase 2: Enhanced Features & Automation**
+Run an occupied apartment building through a full rent cycle without relying on AppFolio for routine management. Preserve the simple onboarding path for a first-time host. The stages below are ordered by dependency. They carry no promised delivery dates.
 
-* **Host Dashboard \- Advanced Analytics & Portfolio Management:**  
-  * Expand host metrics to include revenue tracking, expense management, and detailed occupancy rates.  
-  * Develop a comprehensive "landlord portfolio" view with advanced filtering and reporting.  
-  * Integrate work order management for hosts to create and track maintenance requests.  
-* **Guest Portal \- Comprehensive Management:**  
-  * Expand guest portal to include a calendar for lease durations and key dates.  
-  * Implement full work order submission and tracking for guests.  
-  * Enhance payment portal for recurring rent payments and historical payment viewing.  
-* **Lease Automation & Security:**  
-  * Develop and integrate the AI/auto-generated rental agreement feature based on listing details.  
-  * Implement guest background check functionality.  
-  * Automate lease signing and digital document storage.  
-* **Communication & Notifications:**  
-  * Implement robust in-app messaging with notifications for new messages, payment reminders, and work order updates.  
-  * Integrate email notifications for critical events.
+## Now — replace essential day-to-day work
 
-**Phase 3: Scalability & Ecosystem Expansion**
+| Sequence | Deliverable | Evidence to advance |
+| --- | --- | --- |
+| 1. Bring a building over | Stable building and household identities, rent roll import, opening balances, scoped staff roles and an activity history | A repeated import reproduces the source totals once. Staff can operate without sharing an owner login. |
+| 2. Account for every dollar | Resident ledger, deposit liabilities, recurring payments, fees, refunds, adjustments and transaction matching | Partial rent, a failed debit, a duplicate callback and a refund all reconcile. |
+| 3. Complete a repair | Human dispatch, vendor assignment, scheduling, access consent, resident updates, verification, cost and reopening | One outage produces one repair and separate resident receipts. The operator can resolve exceptions without a side spreadsheet. |
+| 4. Complete a tenancy change | Renewal, e-signing, notice, inspection, deposit settlement, turn tasks and external listing follow-up | A vacated unit becomes rent-ready and the new resident gets the right agreement and balance. |
+| 5. Close the month | Bank reconciliation, expenses, operating statement and a bookkeeper handoff | The owner can explain the change in NOI. No unexplained balance difference remains. |
 
-* **Integrations:**  
-  * Explore integrations with third-party accounting software for enhanced financial management for hosts.  
-  * Consider integrations with property discovery platforms (though not a core focus, could enhance user experience for application links).  
-* **Advanced Analytics & Reporting:**  
-  * Develop predictive analytics for hosts (e.g., vacancy projections, optimal pricing suggestions).  
-  * Offer customizable reporting tools for hosts to generate detailed property performance summaries.  
-* **Community & Support:**  
-  * Build out a knowledge base or FAQ section for common host and guest queries.  
-  * Implement in-app support or ticketing system.
+Start accounting rules in step 2. Steps 3 and 4 can progress independently once identity and access are in place. Use the [acceptance plan](MVP%20Spec.md) before claiming replacement readiness. If the pilot replaces the accounting system itself, include a balanced general ledger, close controls and accountant validation in the release scope.
+
+## Next — reduce the work left behind
+
+- Rank the largest measured time sinks. Test invoice coding, suggested payment matches, draft messages and repair grouping. Record corrections, time saved and resident outcomes.
+- Add provider-backed screening, showing coordination, direct listing distribution and maintenance integrations in order of verified demand and partner availability.
+- Compare actual building performance with forecasts. Model building debt and capital needs. Use reconciled records to explain variances.
+- Pilot opt-in shared incidents with verified residents. Test private reporting and escalation before extending participation.
+
+## Later — expand responsibility
+
+| Direction | First controlled deployment | Expansion condition |
+| --- | --- | --- |
+| [Autonomous manager](vision/autonomous-operations.md) | A supervised vendor call for an approved routine trade | Prove authorization, escalation, recovery and verified resolution before unattended dispatch |
+| [Real estate advisor](vision/real-estate-advisor.md) | A repair-versus-replace decision with documented costs | Validate assumptions, coverage and downside scenarios before portfolio recommendations |
+| [Rental network](vision/rental-network.md) | A collective report and an approved time-limited sublet | Demonstrate consent, moderation, expiry and portability before wider discovery |
+
+## Scope discipline
+
+For each proposal, identify the person, last real occurrence, frequency, time spent, consequence of error and existing workaround. Prefer improvements that remove a handoff or recurring spreadsheet. Preserve low-frequency protections for safety, housing, privacy and money. Defer enterprise workflow designers, unrelated market verticals, native clients and speculative marketplaces until the pilot provides evidence. Review the [scorecard](vision/business-strategy.md) after each cycle.
