@@ -43,6 +43,8 @@ services:
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       RENTCAST_API_KEY: ${RENTCAST_API_KEY:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      GLEN_PRIVATE: ${GLEN_PRIVATE:-0}
+      GLEN_MFA_KEY: ${GLEN_MFA_KEY:-}
       GLEN_DEMO: ${GLEN_DEMO:-0}
     depends_on:
       postgres:

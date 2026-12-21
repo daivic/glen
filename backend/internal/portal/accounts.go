@@ -30,6 +30,9 @@ func (s server) recovery(w http.ResponseWriter, r *http.Request, u string) {
 				return
 			}
 		}
+	} else if Private() && len(a.Password) < 12 {
+		http.Error(w, "Use a 12–72 byte password.", 422)
+		return
 	} else if len(a.Password) >= 8 && len(a.Password) <= 72 {
 		h := sha256.Sum256([]byte(a.Current))
 		pass, e := bcrypt.GenerateFromPassword([]byte(a.Password), bcrypt.DefaultCost)

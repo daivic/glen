@@ -1,3 +1,4 @@
+import Enrollment, { AuthenticatorField } from "./Enrollment";
 import { Payments, events } from "./Payments";
 import Books from "./Books";
 import { BookOpen } from "lucide-react";
@@ -101,14 +102,16 @@ const filters = {
 };
 
 function App() {
+  const [enroll, setEnroll] = useState(false);
   const [reset, setReset] = useState(false);
   const [config, setConfig] = useState(),
     [data, setData] = useState(),
     [error, setError] = useState(""),
-    [register, setRegister] = useState(!!listing || !!invite),
+    [signup, setRegister] = useState(!!listing || !!invite),
     [role, setRole] = useState(
       invite || listing ? "Renter" : localStorage.role || "Host",
     );
+  const register = signup && !config?.private;
   async function refresh() {
     const token = localStorage.session;
     const next = await api("state");
@@ -174,6 +177,17 @@ function App() {
         }}
       />
     );
+  if (config?.private && enroll)
+    return (
+      <Enrollment
+        {...{ login, Logo, error }}
+        clear={setError}
+        back={() => {
+          setEnroll(false);
+          setError("");
+        }}
+      />
+    );
   if (reset)
     return (
       <div className="auth">
@@ -198,7 +212,7 @@ function App() {
             name="password"
             type="password"
             label="New password"
-            minLength={8}
+            minLength={config?.private ? 12 : 8}
           />
           {error && <p role="alert">{error}</p>}
           <button className="primary">Reset password</button>
@@ -237,10 +251,12 @@ function App() {
       >
         <Logo />
         <h1>{register ? "Create your account" : "Welcome back"}</h1>
-        {invite && (
+        {invite && !config?.private && (
           <p>Sign in or register as a renter to accept the invitation.</p>
         )}
-        {listing && <p>Sign in or register to view the shared listing.</p>}
+        {listing && !config?.private && (
+          <p>Sign in or register to view the shared listing.</p>
+        )}
         <div className="tabs">
           {["Host", "Renter"].map((r) => (
             <button
@@ -267,6 +283,7 @@ function App() {
           minLength={register ? 8 : 1}
           autoComplete={register ? "new-password" : "current-password"}
         />
+        {config?.private && <AuthenticatorField />}
         {error && <p role="alert">{error}</p>}
         <button className="primary">
           {register ? "Create account" : "Sign in"}
@@ -275,11 +292,16 @@ function App() {
           type="button"
           className="link"
           onClick={() => {
-            setRegister(!register);
+            if (config?.private) setEnroll(true);
+            else setRegister(!register);
             setError("");
           }}
         >
-          {register ? "Already registered? Sign in" : "Create an account"}
+          {config?.private
+            ? "Set up private access"
+            : register
+              ? "Already registered? Sign in"
+              : "Create an account"}
         </button>
         {!register && (
           <button

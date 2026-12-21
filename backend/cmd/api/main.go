@@ -43,6 +43,15 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	defer db.Close()
+	if err := portal.CheckAccess(db.DB); err != nil {
+		log.Fatal(err)
+	}
+	if len(os.Args) > 1 {
+		if err := portal.ManageAccess(db.DB, os.Args[1:], os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 
 	log.Printf("Database connected to %s:%s", dbConfig.Host, dbConfig.Port)
 
@@ -64,15 +73,16 @@ func main() {
 	wg.Add(1)
 	go func() { defer wg.Done(); portal.MaintainRent(ctx, db.DB) }()
 
-	// Start gRPC server
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		if err := startGRPCServer(ctx, db); err != nil {
-			log.Printf("gRPC server error: %v", err)
-		}
-	}()
-
+	// The legacy services issue password-only tokens.
+	if !portal.Private() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := startGRPCServer(ctx, db); err != nil {
+				log.Printf("gRPC server error: %v", err)
+			}
+		}()
+	}
 	// Start HTTP gateway server
 	wg.Add(1)
 	go func() {

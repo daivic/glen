@@ -10,7 +10,7 @@ docker compose logs --tail=100 api
 
 The web app listens on port 3000 by default. Compose reads the root .env file. Set WEB_PORT or PG_LOCAL_PORT to override the published ports. Change DB_PASSWORD before creating a database. Changing the variable later does not change the database user's password.
 
-Browser sign-in issues a random seven-day HttpOnly, SameSite=Lax cookie. PostgreSQL stores the session digest. Signing out revokes the session, and password changes invalidate older sessions and recovery codes. Browser writes to /api use the X-Glen header. Serve the app and API from the same origin. Set PUBLIC_URL to the HTTPS origin in production and ensure the trusted proxy overwrites X-Forwarded-Proto. Verify the Secure cookie flag after deployment.
+In standard mode, browser sign-in issues a random seven-day HttpOnly, SameSite=Lax cookie. PostgreSQL stores the session digest. Signing out revokes the session, and password changes invalidate older sessions and recovery codes. Browser writes to /api use the X-Glen header. Serve the app and API from the same origin. Set PUBLIC_URL to the HTTPS origin in production and ensure the trusted proxy overwrites X-Forwarded-Proto. Verify the Secure cookie flag after deployment.
 
 Set JWT_SECRET to a long, securely generated random value for the original /v1 API. Its bearer tokens expire in 24 hours, or on API restart if no secret was configured.
 
@@ -28,9 +28,30 @@ GLEN_DEMO=1 docker compose up -d --build api
 
 Select **Explore host demo** at sign-in. Open the account menu and choose **Open renter demo** to see the other side. All edits persist. Use a separate database for real use.
 
+## Private access
+
+Use a dedicated database with migrations through 013. Stop all older instances before enabling private mode. Back up first and verify recovery in isolation. This build pins the private setting and the key digest at first private startup. Reverting the settings or supplying a different key prevents startup. Never run a legacy binary against a private database.
+
+Set GLEN_PRIVATE=1, GLEN_DEMO=0 and PUBLIC_URL to the external HTTPS origin. Supply GLEN_MFA_KEY from a secret store. Generate it once with `openssl rand -base64 32` and back it up securely apart from the database. Do not put it in source control, tickets or chat. Do not regenerate on restart. Authenticator seeds are encrypted using this key. There is no automatic key rotation. HTTP origins are accepted only for localhost and 127.0.0.1 testing. Restrict direct access to the application port and use a trusted TLS proxy with rate limits.
+
+Use an authorized operator terminal on the application host. These commands show separate administrative actions. Replace the example email with the verified address, preserving case.
+
+| Action | Command |
+| --- | --- |
+| New account | `docker compose exec api ./glen-api invite person@example.org` |
+| Existing account, expired invitation or replaced authenticator | `docker compose exec api ./glen-api reenroll person@example.org` |
+| Disable access and revoke inventory key | `docker compose exec api ./glen-api suspend person@example.org` |
+
+1. Verify identity independently. Deliver the generated setup code privately. Anyone holding it and the email can see the enrollment key until setup completes or the code expires in 24 hours. Reissue immediately after suspected exposure. Glen sends no email.
+2. Choose **Set up private access** on the login page, provide email and setup code, scan the QR code or enter its key in a TOTP app, and confirm the six-digit code. New accounts set a 12–72 byte password. Existing accounts require their current password. Rental invitations remain separate.
+3. Generate a recovery code in Settings and store it offline. A password reset still requires the authenticator for sign-in. Reenrollment revokes sessions and replaces the device key. It does not recover a forgotten password. Verify the recovery procedure before moving any live records.
+4. Confirm both manager and renter sign-ins, suspension and restore on a staging copy. Private browser sessions expire after 12 hours. Eight failed verifications in a ten-minute window temporarily block verification. The access_log table records operator actions, enrollments, sign-ins and failed account verifications.
+
+Private mode disables open signup, demo sessions, the legacy gRPC server, /v1 and user bearer authentication. Images require sign-in. Listing feed keys remain separate, so test integrations before relying on image sharing. These controls do not provide delegated staff roles or a security certification.
+
 ## Migrations and backups
 
-New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 011_monthly.sql, run only the 012_prepaid.sql migration between backup and restart. Check that you can restore backups in isolation.
+New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 012_prepaid.sql, run only the 013_access.sql migration between backup and restart. Check that you can restore backups in isolation.
 
 ```sh
 docker compose stop api
@@ -46,6 +67,7 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < back
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/010_rent_roll.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/011_monthly.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/012_prepaid.sql
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/013_access.sql
 docker compose up -d --build api
 ```
 

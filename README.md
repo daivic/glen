@@ -16,6 +16,8 @@ Install Docker with Compose v2 and run the following from the repository root.
 docker compose up --build -d
 ```
 
+For a restricted pilot, follow [private access setup](DOCKER.md#private-access) before starting the service. The default development configuration allows open registration.
+
 Open [Glen](http://localhost:3000). A new database starts empty. Register as a host and add a property. Generate a single-use password recovery code under Settings and store it privately. You can switch between host and renter views in the account menu. Use two separate browser profiles for two different people.
 
 If you have a database from an earlier version, apply the missing migrations first. See [installation, configuration and backup](DOCKER.md).

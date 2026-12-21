@@ -74,6 +74,9 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 		return e
 	}
 	if path == "password" {
+		if Private() && len(a.Password) < 12 {
+			return validation("Use a 12–72 byte password.")
+		}
 		var hash string
 		if tx.QueryRow("select password_hash from users where user_id=$1 for update", u).Scan(&hash) != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(a.Current)) != nil || len(a.Password) < 8 || len(a.Password) > 72 {
 			return validation("Check your current password and use 8–72 bytes for the new one.")

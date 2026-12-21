@@ -271,6 +271,9 @@ export default function Details({
               Name: me.name,
               Email: me.email,
               Workspace: host ? "Host" : "Renter",
+              ...(config.private
+                ? { "Two-step verification": "Authenticator enabled" }
+                : {}),
             }}
           />
           <button className="secondary" onClick={switchRole}>
@@ -334,7 +337,7 @@ export default function Details({
             label="New password"
             name="password"
             type="password"
-            minLength={8}
+            minLength={config.private ? 12 : 8}
           />
         </>,
       );

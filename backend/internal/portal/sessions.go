@@ -45,6 +45,9 @@ func (s server) login(w http.ResponseWriter, r *http.Request, path string) {
 	}
 	s.session(w, r, id)
 }
+func sessionCookie(r *http.Request) *http.Cookie {
+	return &http.Cookie{Name: "glen_session", Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" || strings.HasPrefix(os.Getenv("PUBLIC_URL"), "https://") || strings.HasSuffix(r.Host, ".preview.chatgpt.site"), MaxAge: -1}
+}
 func cookieHash(r *http.Request) []byte {
 	c, err := r.Cookie("glen_session")
 	if err != nil {
@@ -58,7 +61,7 @@ func (s server) session(w http.ResponseWriter, r *http.Request, user string) {
 		http.Error(w, "Session unavailable", 503)
 		return
 	}
-	cookie := &http.Cookie{Name: "glen_session", Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" || strings.HasPrefix(os.Getenv("PUBLIC_URL"), "https://") || strings.HasSuffix(r.Host, ".preview.chatgpt.site"), MaxAge: -1}
+	cookie := sessionCookie(r)
 	if user != "" {
 		cookie.Value = rand.Text() + rand.Text()
 		h := sha256.Sum256([]byte(cookie.Value))
@@ -72,6 +75,12 @@ func (s server) session(w http.ResponseWriter, r *http.Request, user string) {
 	reply(w, map[string]bool{"authenticated": user != ""})
 }
 func (s server) identity(r *http.Request) string {
+	if Private() {
+		var id string
+		s.db.QueryRowContext(r.Context(), `select user_id from browser_sessions join users using(user_id) join private_access using(user_id)
+ where verified and enabled and digest=$1 and browser_sessions.expires>now() and (credentials_changed is null or issued>credentials_changed)`, cookieHash(r)).Scan(&id)
+		return id
+	}
 	if auth := r.Header.Get("Authorization"); strings.HasPrefix(auth, "Bearer ") {
 		if c, err := s.tokens.ValidateToken(strings.TrimPrefix(auth, "Bearer ")); err == nil {
 			return c.UserID

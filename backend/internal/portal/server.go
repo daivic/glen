@@ -23,7 +23,11 @@ type server struct {
 func Handler(db *sql.DB, gateway http.Handler) http.Handler {
 	s := server{db, auth.NewTokenManager(db), &feeds{channels: make(map[chan bool]string)}}
 	mux := http.NewServeMux()
-	mux.Handle("/v1/", gateway)
+	if !Private() {
+		mux.Handle("/v1/", gateway)
+	} else {
+		mux.HandleFunc("/v1/", http.NotFound)
+	}
 	mux.HandleFunc("/api/", s.api)
 	mux.Handle("/", http.FileServer(http.Dir(env("WEB_DIR", "../frontend/dist"))))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -32,6 +36,9 @@ func Handler(db *sql.DB, gateway http.Handler) http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'")
 		if strings.HasPrefix(r.URL.Path, "/v1/") {
 			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		}
+		if Private() {
+			w.Header().Set("X-Frame-Options", "DENY")
 		}
 		mux.ServeHTTP(w, r)
 	})
@@ -55,7 +62,15 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if path == "login" || path == "register" {
-		s.login(w, r, path)
+		if Private() {
+			s.privateLogin(w, r, path)
+		} else {
+			s.login(w, r, path)
+		}
+		return
+	}
+	if Private() && path == "setup" {
+		s.privateLogin(w, r, path)
 		return
 	}
 	if path == "logout" && r.Method == "POST" {
@@ -63,7 +78,7 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if path == "config" {
-		reply(w, map[string]bool{"authenticated": s.identity(r) != "", "demo": demo, "stripe": stripeEnabled()})
+		reply(w, map[string]bool{"authenticated": s.identity(r) != "", "demo": demo, "private": Private(), "stripe": stripeEnabled()})
 		return
 	}
 	if demo && (path == "demo" || path == "renter") && r.Method == "POST" {
@@ -77,6 +92,10 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(path, "image/") {
+		if Private() && s.identity(r) == "" {
+			http.NotFound(w, r)
+			return
+		}
 		var b []byte
 		if s.db.QueryRow("SELECT photo FROM property_images WHERE image_id=$1 AND photo IS NOT NULL", strings.TrimPrefix(path, "image/")).Scan(&b) != nil {
 			http.NotFound(w, r)
