@@ -770,13 +770,13 @@ try {
     name: "roll.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(
-      "Unit,Tenant,Email,Lease From,Lease To,Rent,Deposit,Assistance,Authority,First Due\nA,Test Resident," +
+      "Unit,Tenant,Email,Lease From,Lease To,Rent,Deposit,Assistance,Authority,First Due,Prepaid Rent\nA,Test Resident," +
         email +
         ",2025-01-01," +
         nextYear +
         ",2100,1000,800,City," +
         day +
-        "\nB,Vacant,,,,2200,,,,",
+        ",1500.50\nB,Vacant,,,,2200,,,,,",
     ),
   });
   await fill(h, {
@@ -794,6 +794,7 @@ try {
     ),
   });
   await h.getByText("2 prior rent balances").waitFor();
+  await h.getByText(/prepaid across 2 installments/).waitFor();
   await h.locator(".importConfirm input").check();
   await save(h, "Import 2 units");
   const importedState = await state(h);
@@ -807,13 +808,56 @@ try {
   assert(
     charges
       .filter((x) => !x.carried)
-      .every((x) => x.payment_date >= day && x.resident_due === 1300),
+      .every(
+        (x) => x.payment_date >= day && x.resident_due + x.prepaid === 1300,
+      ),
   );
   assert.equal(
     (await state(z)).payments.filter((x) => x.lease_id === offline.lease_id)
       .length,
     0,
   );
+  const prepaid = charges.filter((x) => x.prepaid);
+  assert.equal(prepaid.length, 2);
+  assert.equal(prepaid[1].resident_due, 0);
+  assert.equal(prepaid[0].resident_due, 1099.5);
+  assert.equal(prepaid[0].assistance, 800);
+  assert(
+    !importedState.book.some((b) =>
+      prepaid.some((x) => x.payment_id === b.payment_id),
+    ),
+  );
+  const settle = (x) => ({
+    property: offline.property_id,
+    id: x.payment_id,
+    method: "Cash",
+  });
+  assert.equal(await api(h, "/api/pay", settle(prepaid[1])), false);
+  assert.equal(
+    await api(h, "/api/share", {
+      ...share,
+      id: prepaid[0].payment_id,
+      future: false,
+    }),
+    false,
+  );
+  assert.equal(
+    await api(h, "/api/pay", {
+      ...settle(prepaid[0]),
+      amount: "1100",
+      revision: prepaid[0].revision,
+    }),
+    false,
+  );
+  assert(await api(h, "/api/pay", settle(prepaid[0])));
+  const settled = await state(h);
+  assert.deepEqual(
+    settled.book
+      .filter((b) => b.payment_id === prepaid[0].payment_id)
+      .map((b) => b.amount),
+    [1099.5],
+  );
+  console.log("Prepaid rent applied without double counting or overcharging");
   const balances = charges.filter((x) => x.carried);
   assert.equal(balances.length, 2);
   const priorRent = balances.find((x) => x.assistance === 350);

@@ -69,3 +69,39 @@ test("reject mismatched, overlapping, invalid and duplicate prior balances", () 
       attachBalances(review(one), balancesCSV + line, "2026-05-20"),
     );
 });
+test("prepaid rent applies to resident shares across month ends", () => {
+  const row = (amount, end = "3/31/2026") =>
+    reviewRoll(
+      readRoll(
+        "Unit,Resident,Rent,Assistance,Authority,Lease Start,Lease End,First Due,Prepaid Rent\nA,Test,1500,1000,City,1/1/2026," +
+          end +
+          ",1/31/2026," +
+          amount,
+      ),
+      "",
+      "2026-01-15",
+    )[0];
+  assert.deepEqual(row("500.01").allocation, {
+    count: 2,
+    last: "2026-02-28",
+    due: 499.99,
+  });
+  assert.deepEqual(row("1500").allocation, {
+    count: 3,
+    last: "2026-03-31",
+    due: 0,
+  });
+  assert.ok(row("1500.01").problems.length);
+  assert.ok(row("-20").problems.length);
+  assert.ok(row("500.01", "2/27/2026").problems.length);
+  assert.ok(row("12500.01", "MTM").problems.length);
+  assert.equal(row("12500", "MTM").allocation.count, 25);
+});
+test("a generic balance column is never treated as prepaid rent", () => {
+  const csv =
+    "Unit,Resident,Rent,Lease Start,Lease End,Balance\nA,Test,1500,1/1/2026,MTM,100";
+  assert.equal(
+    reviewRoll(readRoll(csv), "2026-05-01", "2026-04-30")[0].row.prepaid,
+    "0",
+  );
+});

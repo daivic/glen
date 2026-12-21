@@ -137,8 +137,24 @@ export default function ImportRoll({ data, run, busy, go, config }) {
               "Demo Authority",
               2,
               1,
+              125,
             ],
-            ["102", "", "", "Vacant", 2100, "", "", "", "", "", "", "1", "1"],
+            [
+              "102",
+              "",
+              "",
+              "Vacant",
+              2100,
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              "1",
+              "1",
+              "",
+            ],
           ])
         }
       >
@@ -340,59 +356,81 @@ export default function ImportRoll({ data, run, busy, go, config }) {
             </button>
           )}
           <div className="reviewRows">
-            {result.map(({ row: r, problems, index, g, lease, due, delta }) => (
-              <div key={index}>
-                <b>
-                  {r.unit || "Row " + index} ·{" "}
-                  {r.vacant ? "Vacant" : r.resident} ·{" "}
-                  {Number.isFinite(+r.rent) ? money(+r.rent) : "Check rent"}
-                </b>
-                {g ? (
-                  <small>
-                    Existing · skipped ·{" "}
-                    {Number.isFinite(delta)
-                      ? money(Math.round(delta * 100) / 100) +
-                        " rent difference"
-                      : "Check rent"}
-                    {r.vacant === !!lease ? " · occupancy differs" : ""}
-                    {lease &&
-                    r.end &&
-                    (r.monthly ? "9999-12-31" : r.end) !== lease.end_date
-                      ? " · Glen lease ends " + date(lease.end_date)
-                      : ""}
-                    {due && +r.assistance !== due.assistance
-                      ? " · Glen assistance " + money(due.assistance)
-                      : ""}
-                  </small>
-                ) : (
-                  !r.vacant && (
+            {result.map(
+              ({
+                row: r,
+                allocation,
+                problems,
+                index,
+                g,
+                lease,
+                due,
+                delta,
+              }) => (
+                <div key={index}>
+                  <b>
+                    {r.unit || "Row " + index} ·{" "}
+                    {r.vacant ? "Vacant" : r.resident} ·{" "}
+                    {Number.isFinite(+r.rent) ? money(+r.rent) : "Check rent"}
+                  </b>
+                  {g ? (
                     <small>
-                      {date(r.start)} –{" "}
-                      {r.monthly ? "Month-to-month" : date(r.end)} · first full
-                      rent due {date(r.firstDue)}
-                      <br />
-                      Held {money(+r.held)} · Assistance {money(+r.assistance)}{" "}
-                      {r.authority}
-                      {r.arrears?.map((b) => (
-                        <span key={b.due}>
-                          <br />
-                          {date(b.due)} · Resident owes {money(+b.residentDue)}
-                          {+b.agencyDue > 0
-                            ? " · " +
-                              b.authority +
-                              " owes " +
-                              money(+b.agencyDue)
-                            : ""}
-                        </span>
-                      ))}
+                      Existing · skipped ·{" "}
+                      {Number.isFinite(delta)
+                        ? money(Math.round(delta * 100) / 100) +
+                          " rent difference"
+                        : "Check rent"}
+                      {r.vacant === !!lease ? " · occupancy differs" : ""}
+                      {lease &&
+                      r.end &&
+                      (r.monthly ? "9999-12-31" : r.end) !== lease.end_date
+                        ? " · Glen lease ends " + date(lease.end_date)
+                        : ""}
+                      {due && +r.assistance !== due.assistance
+                        ? " · Glen assistance " + money(due.assistance)
+                        : ""}
                     </small>
-                  )
-                )}
-                {problems.length > 0 && (
-                  <small role="alert">{problems.join(" · ")}</small>
-                )}
-              </div>
-            ))}
+                  ) : (
+                    !r.vacant && (
+                      <small>
+                        {date(r.start)} –{" "}
+                        {r.monthly ? "Month-to-month" : date(r.end)} · first
+                        full rent due {date(r.firstDue)}
+                        <br />
+                        Held {money(+r.held)} · Assistance{" "}
+                        {money(+r.assistance)} {r.authority}
+                        {allocation && (
+                          <span>
+                            <br />
+                            {money(+r.prepaid)} prepaid across{" "}
+                            {allocation.count} installment
+                            {allocation.count === 1 ? "" : "s"}. Resident owes{" "}
+                            {money(allocation.due)} on {date(allocation.last)}{" "}
+                            after credit.
+                          </span>
+                        )}
+                        {r.arrears?.map((b) => (
+                          <span key={b.due}>
+                            <br />
+                            {date(b.due)} · Resident owes{" "}
+                            {money(+b.residentDue)}
+                            {+b.agencyDue > 0
+                              ? " · " +
+                                b.authority +
+                                " owes " +
+                                money(+b.agencyDue)
+                              : ""}
+                          </span>
+                        ))}
+                      </small>
+                    )
+                  )}
+                  {problems.length > 0 && (
+                    <small role="alert">{problems.join(" · ")}</small>
+                  )}
+                </div>
+              ),
+            )}
           </div>
           {!!fresh.length && (
             <>
@@ -418,6 +456,15 @@ export default function ImportRoll({ data, run, busy, go, config }) {
                     {money(total("held"))} deposits already held. Exclude these
                     deposits from any additional opening cash entry.
                   </p>
+                  {total("prepaid") > 0 && (
+                    <p>
+                      <strong>{money(total("prepaid"))} prepaid rent</strong>{" "}
+                      applies to resident shares from the first full rent date,
+                      oldest first. Earlier balances and agency amounts stay
+                      due. Use only funds already recorded in your prior books.
+                      Glen creates no cash receipt.
+                    </p>
+                  )}
                   <label className="importConfirm">
                     <input
                       type="checkbox"
@@ -431,7 +478,7 @@ export default function ImportRoll({ data, run, busy, go, config }) {
                     records immediately.
                   </label>
                   <button className="primary" disabled={busy || !confirmation}>
-                    Import {fresh.length} units
+                    Import {fresh.length} {fresh.length === 1 ? "unit" : "units"}
                   </button>
                 </>
               )}

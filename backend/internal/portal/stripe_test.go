@@ -35,13 +35,13 @@ func TestCheckout(t *testing.T) {
 	defer db.Close()
 	db.SetMaxOpenConns(1)
 	// Temporary tables keep the integration test independent of live account data.
-	_, e = db.Exec(`create temporary table payments (payment_id uuid,guest_id uuid,host_id uuid,amount numeric,payment_type text,payment_status text,transaction_id text,paid_on date,payment_method text,assistance numeric default 0,resident_paid numeric default 0);
+	_, e = db.Exec(`create temporary table payments (payment_id uuid,guest_id uuid,host_id uuid,amount numeric,payment_type text,payment_status text,transaction_id text,paid_on date,payment_method text,assistance numeric default 0,resident_paid numeric default 0,prepaid numeric default 0);
  create temporary table notices (recipient uuid,page text,body text)`)
 	if e != nil {
 		t.Fatal(e)
 	}
 	id, guest := uuid.NewString(), uuid.NewString()
-	if _, e = db.Exec("insert into payments values($1,$2,gen_random_uuid(),2250.50,'Rent','PENDING',null,null,null,800,200)", id, guest); e != nil {
+	if _, e = db.Exec("insert into payments values($1,$2,gen_random_uuid(),2250.50,'Rent','PENDING',null,null,null,800,150,50)", id, guest); e != nil {
 		t.Fatal(e)
 	}
 	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_fixture")

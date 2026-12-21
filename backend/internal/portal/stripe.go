@@ -20,7 +20,7 @@ func stripeEnabled() bool {
 func checkout(tx *sql.Tx, user, id string) (string, error) {
 	var cents int64
 	var kind, sessionID string
-	err := tx.QueryRow("select ((amount-assistance-resident_paid)*100)::bigint,payment_type,coalesce(transaction_id,'') from payments where payment_id=$1 and guest_id=$2 and amount>assistance+resident_paid and payment_status in ('PENDING','CHECKOUT') for update", id, user).Scan(&cents, &kind, &sessionID)
+	err := tx.QueryRow("select ((amount-assistance-resident_paid-prepaid)*100)::bigint,payment_type,coalesce(transaction_id,'') from payments where payment_id=$1 and guest_id=$2 and amount>assistance+resident_paid+prepaid and payment_status in ('PENDING','CHECKOUT') for update", id, user).Scan(&cents, &kind, &sessionID)
 	if err != nil {
 		return "", err
 	}
@@ -68,7 +68,7 @@ func (s server) webhook(w http.ResponseWriter, r *http.Request) {
 		_, e = s.db.Exec("update payments set payment_status='PENDING' where transaction_id=$1 and payment_status='CHECKOUT'", result.ID)
 	} else if event.Type == "checkout.session.completed" && result.PaymentStatus == "paid" && result.Currency == "usd" {
 		_, e = s.db.Exec(`with paid as (update payments set payment_status='PAID',paid_on=current_date,payment_method='Stripe'
- where payment_id=$1 and transaction_id=$2 and (amount-assistance-resident_paid)*100=$3 and payment_status='CHECKOUT' returning host_id)
+ where payment_id=$1 and transaction_id=$2 and (amount-assistance-resident_paid-prepaid)*100=$3 and payment_status='CHECKOUT' returning host_id)
  insert into notices(recipient,page,body) select host_id,'Payments','Stripe payment received' from paid`, result.ClientReferenceID, result.ID, result.AmountTotal)
 	}
 	if e != nil {

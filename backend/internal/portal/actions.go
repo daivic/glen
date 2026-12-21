@@ -224,12 +224,12 @@ func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 			if a.Amount != "" && (!cashAmount.MatchString(a.Amount) || a.Revision == nil) {
 				return validation("Refresh and check the payment amount.")
 			}
-			err = tx.QueryRow(`update payments p set resident_paid=resident_paid+coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid),
- paid_on=case when coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid)=amount-assistance-resident_paid then current_date end,
- payment_status=case when coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid)=amount-assistance-resident_paid then 'PAID' else 'PENDING' end,payment_method=$1
+			err = tx.QueryRow(`update payments p set resident_paid=resident_paid+coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid-prepaid),
+ paid_on=case when coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid-prepaid)=amount-assistance-resident_paid-prepaid then current_date end,
+ payment_status=case when coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid-prepaid)=amount-assistance-resident_paid-prepaid then 'PAID' else 'PENDING' end,payment_method=$1
  from leases l where l.lease_id=p.lease_id and l.property_id=$2 and p.payment_id=$3 and p.payment_status='PENDING' and $4 in(p.host_id,p.guest_id)
- and ($6::int is null or p.revision=$6) and coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid)>0
- and coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid)<=amount-assistance-resident_paid returning p.guest_id`, a.Method, a.Property, a.ID, u, a.Amount, a.Revision).Scan(&guest)
+ and ($6::int is null or p.revision=$6) and coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid-prepaid)>0
+ and coalesce(nullif($5,'')::numeric,amount-assistance-resident_paid-prepaid)<=amount-assistance-resident_paid-prepaid returning p.guest_id`, a.Method, a.Property, a.ID, u, a.Amount, a.Revision).Scan(&guest)
 			if err != nil {
 				return validation("Payment changed or amount exceeds the resident balance. Refresh and try again.")
 			}

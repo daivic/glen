@@ -182,6 +182,7 @@ export function Payments({
                 "Due date",
                 ...(aging ? ["Days past due"] : []),
                 "Charge",
+                "Prepaid rent",
                 "Resident paid",
                 "Resident due",
                 "Assistance",
@@ -196,6 +197,7 @@ export function Payments({
                 p.payment_date,
                 ...(aging ? [daysLate(p, today)] : []),
                 p.amount,
+                p.prepaid,
                 p.resident_paid,
                 p.resident_due,
                 p.assistance,
@@ -292,6 +294,7 @@ export function Payments({
                 {host && prop(p).name + " · "}
                 {date(p.payment_date)}
                 {aging && " · " + daysLate(p, today) + " days past due"}
+                {!!p.prepaid && <> · {money(p.prepaid)} prepaid</>}
                 {!!p.assistance && (
                   <>
                     <br />
@@ -468,6 +471,7 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
             owner ? "Resident share" : "Your share",
             round(p.amount - p.assistance),
           ],
+          ...(p.prepaid ? [["Prepaid before import", p.prepaid]] : []),
           [owner ? "Resident paid" : "You paid", p.resident_paid],
           [owner ? "Resident due" : "You owe", p.resident_due],
           ...(p.assistance
@@ -489,6 +493,7 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
         p.payment_type === "Rent" &&
         p.payment_status === "PENDING" &&
         !p.resident_paid &&
+        !p.prepaid &&
         !p.pending_check &&
         !p.agency_paid && (
           <details>

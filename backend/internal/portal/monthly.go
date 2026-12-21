@@ -101,7 +101,7 @@ func (a action) termChange(tx *sql.Tx, u, path string) error {
 		}
 		var blocked bool
 		if err = tx.QueryRow(`select exists(select from payments p where lease_id=$1 and payment_date>$2 and
- (payment_status<>'PENDING' or resident_paid<>0 or transaction_id is not null or exists(select from cash_book where payment_id=p.payment_id)
+ (payment_status<>'PENDING' or resident_paid<>0 or prepaid<>0 or transaction_id is not null or exists(select from cash_book where payment_id=p.payment_id)
  or exists(select from assistance_checks where payment_id=p.payment_id)))`, a.ID, a.End).Scan(&blocked); err != nil || blocked {
 			return validation("A later installment has payment or check activity. Review it before ending the lease.")
 		}

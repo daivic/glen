@@ -29,6 +29,7 @@ export const rollFields = {
   authority: ["Authority", "Housing Authority"],
   beds: ["Beds", "Bedrooms"],
   baths: ["Baths", "Bathrooms"],
+  prepaid: ["Prepaid Rent", "Resident Rent Prepayment"],
 };
 export function readRoll(text) {
   const { data, errors } = Papa.parse(text, {
@@ -105,6 +106,7 @@ export function reviewRoll({ labels, rows, map }, first, today) {
       email: get("email"),
       vacant,
       rent: usd(get("rent")),
+      prepaid: usd(get("prepaid") || "0"),
       held: usd(get("held") || "0"),
       assistance: usd(get("assistance") || "0"),
       authority: get("authority"),
@@ -116,12 +118,12 @@ export function reviewRoll({ labels, rows, map }, first, today) {
       baths: get("baths"),
     };
     if (
-      [row.rent, row.held, row.assistance].some(
+      [row.rent, row.held, row.assistance, row.prepaid].some(
         (v) => !/^\d{1,8}(?:\.\d{1,2})?$/.test(v),
       ) ||
       +row.rent <= 0
     )
-      problems.push("Check rent, deposit and assistance");
+      problems.push("Check rent, prepayment, deposit and assistance");
     if (+row.assistance > +row.rent || (+row.assistance && !row.authority))
       problems.push("Check authority and share");
     if (vacant) {
@@ -132,6 +134,7 @@ export function reviewRoll({ labels, rows, map }, first, today) {
         row.end ||
         row.firstDue ||
         +row.held ||
+        +row.prepaid ||
         +row.assistance ||
         row.authority
       )
@@ -152,7 +155,13 @@ export function reviewRoll({ labels, rows, map }, first, today) {
       )
         problems.push("Check first full rent date");
     }
-    return { row, problems, index: i + 1 };
+    let allocation;
+    if (+row.prepaid && !problems.length) {
+      allocation = prepaidPlan(row, today);
+      if (!allocation)
+        problems.push("Prepaid rent exceeds scheduled resident shares");
+    }
+    return { row, problems, index: i + 1, allocation };
   });
 }
 
@@ -232,4 +241,25 @@ export function attachBalances(fresh, text, today) {
   for (const row of units.values())
     row.arrears = entries.filter((e) => norm(e.unit) === norm(row.unit));
   return entries;
+}
+
+// Calendar months are anchored to the original day, just like rent_dates.
+function prepaidPlan(row, today) {
+  const share = Math.round(+row.rent * 100) - Math.round(+row.assistance * 100);
+  if (share <= 0) return null;
+  const cents = Math.round(+row.prepaid * 100);
+  const count = Math.ceil(cents / share);
+  if (count > 145) return null;
+  const [year, month, day] = row.firstDue.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, month + count - 1, 0));
+  lastDay.setUTCDate(Math.min(day, lastDay.getUTCDate()));
+  const last = lastDay.toISOString().slice(0, 10);
+  const base = (row.firstDue > today ? row.firstDue : today)
+    .split("-")
+    .map(Number);
+  const end = row.monthly
+    ? new Date(Date.UTC(base[0], base[1] + 24, 0)).toISOString().slice(0, 10)
+    : row.end;
+  if (last > end) return null;
+  return { last, count, due: (share * count - cents) / 100 };
 }

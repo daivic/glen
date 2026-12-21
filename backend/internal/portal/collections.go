@@ -78,7 +78,7 @@ func (a action) share(tx *sql.Tx, u string) error {
 	}
 	for _, id := range ids {
 		err := change(tx, `with changed as (update payments set assistance=$1::numeric,authority=case when $1::numeric=0 then '' else $2 end
- where payment_id=$3 and payment_status='PENDING' and resident_paid=0 and $1::numeric<=amount and ($1::numeric=0 or $2<>'')
+ where payment_id=$3 and payment_status='PENDING' and resident_paid=0 and prepaid=0 and $1::numeric<=amount and ($1::numeric=0 or $2<>'')
  and not exists(select from assistance_checks where payment_id=$3 and returned is null)
  returning payment_id,host_id,authority,assistance)
  insert into share_history(payment_id,actor,authority,assistance) select * from changed`, a.Amount, authority, id)

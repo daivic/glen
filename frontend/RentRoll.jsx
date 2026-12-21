@@ -25,6 +25,7 @@ export default function RentRoll({
         name: unit?.unit || prop(c).name,
         tenant: byLease(c)?.tenant || "—",
         amount: c.amount,
+        prepaid: c.prepaid || 0,
         paid: c.resident_paid + c.agency_paid,
         resident: c.resident_due,
         agency: c.assistance - c.agency_paid,
@@ -41,6 +42,7 @@ export default function RentRoll({
   const columns = [
     ["Rent", "amount"],
     ["Received", "paid"],
+    ...(lines.some((l) => l.prepaid) ? [["Prepaid", "prepaid"]] : []),
     ["Resident due", "resident"],
     ["Agency due", "agency"],
   ];

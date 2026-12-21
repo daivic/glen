@@ -17,6 +17,7 @@ type arrear struct {
 type importRow struct {
 	Arrears                                                                                     []arrear
 	Monthly                                                                                     bool
+	Prepaid                                                                                     string
 	Unit, Resident, Email, Rent, Start, End, FirstDue, Held, Assistance, Authority, Beds, Baths string
 	Vacant                                                                                      bool
 }
@@ -57,6 +58,12 @@ func (a action) importUnit(tx *sql.Tx, u, batch, building string, r importRow) e
 	if unit == "" || len(unit) > 32 || !cashAmount.MatchString(r.Rent) || strings.Trim(r.Rent, "0.") == "" {
 		return validation("Enter a unit and positive monthly rent.")
 	}
+	if r.Prepaid == "" {
+		r.Prepaid = "0"
+	}
+	if !cashAmount.MatchString(r.Prepaid) {
+		return validation("Enter a nonnegative prepaid rent amount.")
+	}
 	if r.Held == "" {
 		r.Held = "0"
 	}
@@ -73,7 +80,7 @@ func (a action) importUnit(tx *sql.Tx, u, batch, building string, r importRow) e
 		r.End = openEnd
 	}
 	if r.Vacant {
-		if len(r.Arrears) > 0 || r.Resident+r.Email+r.Start+r.End+r.FirstDue+r.Authority != "" || strings.Trim(r.Held+r.Assistance, "0.") != "" {
+		if len(r.Arrears) > 0 || r.Resident+r.Email+r.Start+r.End+r.FirstDue+r.Authority != "" || strings.Trim(r.Held+r.Assistance+r.Prepaid, "0.") != "" {
 			return validation("Vacant units cannot carry tenant data.")
 		}
 	} else {
@@ -130,6 +137,25 @@ func (a action) importUnit(tx *sql.Tx, u, batch, building string, r importRow) e
  select lease_id,guest_id,host_id,rent_amount,d,'Rent',$2::numeric,$3 from leases cross join lateral rent_dates($4::date,end_date) d
  where lease_id=$1 and rent_amount>=$2::numeric`, lease, r.Assistance, r.Authority, r.FirstDue); err != nil {
 		return validation("Check the schedule and assistance share.")
+	}
+	// Apply only to full scheduled rent, before importing earlier arrears.
+	if strings.Trim(r.Prepaid, "0.") != "" {
+		var complete bool
+		err = tx.QueryRow(`with due as (
+ select payment_id, amount-assistance as share,
+ coalesce(sum(amount-assistance) over(order by payment_date rows between unbounded preceding and 1 preceding),0) as prior
+ from payments where lease_id=$1 and payment_type='Rent'
+ ), applied as (
+ update payments p set prepaid=least(share,$2::numeric-prior)
+ from due d where d.payment_id=p.payment_id and prior<$2::numeric and share>0
+ returning p.prepaid)
+ select coalesce(sum(prepaid),0)=$2::numeric from applied`, lease, r.Prepaid).Scan(&complete)
+		if err != nil {
+			return err
+		}
+		if !complete {
+			return validation("Prepaid rent exceeds scheduled resident shares. Check the first full rent date and lease term.")
+		}
 	}
 	if err = importArrears(tx, lease, r); err != nil {
 		return err

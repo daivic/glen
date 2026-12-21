@@ -11,6 +11,7 @@ export default function TermActions({ lease, charges, submit, act }) {
   const removed = final ? rent.filter((p) => p.payment_date > final) : [];
   const conflict = removed.some(
     (p) =>
+      p.prepaid ||
       p.resident_paid ||
       p.receipts.length ||
       p.pending_check ||
