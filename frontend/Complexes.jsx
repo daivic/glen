@@ -1066,21 +1066,6 @@ function Landing(ctx) {
             selected,
             today,
           })}
-          action={
-            tab === "Maintenance"
-              ? {
-                  label: "New request",
-                  onClick: () =>
-                    open("New request", { property_id: props[0]?.property_id }),
-                }
-              : tab === "Expenses"
-                ? {
-                    label: "Add expense",
-                    onClick: () =>
-                      open("Add expense", { property_id: props[0]?.property_id }),
-                  }
-                : null
-          }
         />
       )}
       <React.Activity mode={showCalendar ? "hidden" : "visible"}>

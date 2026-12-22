@@ -2,6 +2,14 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Desktop Overview, calendar scope, Valuation dropdown, and loan projections
+
+- Rebuilt Overview (`frontend/Overview.jsx`, `frontend/Owner.jsx`, `frontend/CashflowStackChart.jsx`, `frontend/cashflowStack.js`, `frontend/cashflowStack.test.js`) around a single `Cash flow` KPI card net of operating expenses and posted mortgage principal (`2300`) + interest (`6000`) alongside equal `Occupancy` and selected-month `Rent collected` cards, pairing the `Cash flow` / `Expenses` / conditional `Debt service` stacked chart with the `Needs attention` action-items queue.
+- Limited `Calendar` view toggles (`frontend/CalendarView.jsx`, `frontend/calendarData.js`, `frontend/calendarData.test.js`, `frontend/calendarView.css`, `frontend/Complexes.jsx`, `frontend/main.jsx`) to host and renter `Leases` and `Payments` plus complex `Rent roll` and `Leasing` tabs.
+- Replaced the `Choice` complex picker on `Valuation` (`frontend/Appraisal.jsx`) with a dedicated keyboard-accessible `PropertyDropdown` (`frontend/PropertyDropdown.jsx`, `frontend/propertyDropdown.js`, `frontend/propertyDropdown.css`, `frontend/propertyDropdown.test.js`).
+- Added conditional scheduled fixed-rate debt to `Projections` (`frontend/Projections.jsx`, `frontend/projectionDebt.js`, `frontend/projectionDebt.test.js`, `frontend/projections.css`, `frontend/Analytics.jsx`, `frontend/Assistant.jsx`), surfacing `Scheduled debt` and `Net cash` only when eligible loans exist while excluding grouped legacy unit loans (`data.groups`); hid the zero-debt series on `Growth` (`frontend/OutlookCharts.jsx`, `frontend/outlook.js`, `frontend/outlook.test.js`).
+- Updated `backend/scripts/demo.sql` to replace legacy per-unit apartment loan seeds with two standalone rental home fixtures (`Barton Creek House`, `South Congress Bungalow`) carrying fixed-rate loans, opening balance-sheet entries, rent schedules, operating expenses, and trailing 12-month posted mortgage principal and interest GL postings.
+
 ## Rent deposit setup (sandbox)
 
 Migration 018 adds owner-scoped Stripe test destinations per complex. Units and Rent roll open hosted setup and show masked status. Go tests, disposable PostgreSQL with mocked Stripe and frontend build passed. Browser layout and real provider onboarding unverified. No live routing.

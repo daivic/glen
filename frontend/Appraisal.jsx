@@ -1,16 +1,19 @@
 import { validatedSales, parseSales, template } from "./comparable";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Plus, ArrowRight, Trash2 } from "lucide-react";
 import { Disclosure, date, money, today, download, Field, Amount, Empty } from "./common";
 import { rentRoll, appraise } from "./appraisal";
 import { monthAt } from "./finance";
 import { ValuationRangeChart } from "./OutlookCharts.jsx";
-import { Choice } from "./Choice.jsx";
+import { PropertyDropdown } from "./PropertyDropdown.jsx";
 import "./multifamily.css";
 const usd = (n) => money(Math.round(n));
 export function Appraisal(ctx) {
   const names = [...new Set(ctx.data.groups.map((g) => g.building))];
   const [selected, set] = useState(ctx.filter);
+  useEffect(() => {
+    if (ctx.filter) set(ctx.filter);
+  }, [ctx.filter]);
   const building = names.includes(selected) ? selected : names[0];
   if (!building)
     return (
@@ -27,11 +30,11 @@ export function Appraisal(ctx) {
   return (
     <>
       <div className="between model-select">
-        <Choice
-          label="Complex"
+        <PropertyDropdown
+          label="Property"
           value={building}
           onChange={set}
-          options={names.map((n) => [n, n])}
+          options={names}
         />
       </div>
       <Analysis key={building} {...ctx} building={building} />

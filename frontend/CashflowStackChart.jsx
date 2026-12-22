@@ -25,6 +25,7 @@ import { money } from "./common";
 import { label } from "./finance";
 import {
   CASHFLOW_COLOR,
+  DEBT_COLOR,
   EXPENSES_COLOR,
   REVENUE_COLOR,
   computeStackAxis,
@@ -45,11 +46,12 @@ function getSegmentOpacity({
   if (activeIndex !== null) {
     base = activeIndex === index ? 1 : inPeriod ? 0.48 : 0.2;
   }
-  if (highlightedSeries === "cashflow") {
-    return seriesKey === "cashflow" ? base : base * 0.24;
-  }
-  if (highlightedSeries === "expenses") {
-    return seriesKey === "expenses" ? base : base * 0.24;
+  if (
+    highlightedSeries === "cashflow" ||
+    highlightedSeries === "expenses" ||
+    highlightedSeries === "debt"
+  ) {
+    return seriesKey === highlightedSeries ? base : base * 0.24;
   }
   return base;
 }
@@ -145,7 +147,9 @@ function RevenueMarkerDot({
   if (!showForRevenueHover && !showForMixed) return null;
 
   const opacity =
-    highlightedSeries === "cashflow" || highlightedSeries === "expenses"
+    highlightedSeries === "cashflow" ||
+    highlightedSeries === "expenses" ||
+    highlightedSeries === "debt"
       ? 0.35
       : payload?.inPeriod
         ? 0.96
@@ -184,7 +188,7 @@ function RevenueMarkerDot({
   );
 }
 
-function CashflowTooltip({ active, payload, hidden }) {
+function CashflowTooltip({ active, payload, hidden, hasDebt }) {
   if (hidden || !active || !payload?.length) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
@@ -203,12 +207,23 @@ function CashflowTooltip({ active, payload, hidden }) {
     },
   ];
 
+  if (
+    hasDebt &&
+    (row.debtCents !== 0 || row.principalCents !== 0 || row.interestCents !== 0)
+  ) {
+    rows.push({
+      key: "debt",
+      label: "Debt service",
+      value: money(row.debt),
+      color: DEBT_COLOR,
+    });
+  }
+
   const summaryRows = [
     {
       key: "cashflow",
       label: "Cash flow",
       value: money(row.cashflow),
-      color: CASHFLOW_COLOR,
     },
   ];
 
@@ -225,6 +240,7 @@ function CashflowTooltip({ active, payload, hidden }) {
 
 export default function CashflowStackChart({
   rows,
+  hasDebt = false,
   ariaLabel,
   highlightedSeries = null,
   onHoverBar,
@@ -323,6 +339,20 @@ export default function CashflowStackChart({
       <CustomStackSegment
         {...props}
         seriesKey="expenses"
+        activeIndex={activeIndex}
+        highlightedSeries={highlightedSeries}
+        onSelectRow={togglePin}
+        onHoverSegment={handleHoverSegment}
+      />
+    ),
+    [activeIndex, highlightedSeries, togglePin, handleHoverSegment],
+  );
+
+  const renderDebtSegment = useCallback(
+    (props) => (
+      <CustomStackSegment
+        {...props}
+        seriesKey="debt"
         activeIndex={activeIndex}
         highlightedSeries={highlightedSeries}
         onSelectRow={togglePin}
@@ -467,7 +497,9 @@ export default function CashflowStackChart({
                     strokeWidth: 1,
                   },
                 })}
-                content={<CashflowTooltip hidden={Boolean(pinnedRow)} />}
+                content={
+                  <CashflowTooltip hidden={Boolean(pinnedRow)} hasDebt={hasDebt} />
+                }
               />
               <ReferenceLine
                 y={0}
@@ -503,9 +535,21 @@ export default function CashflowStackChart({
                 {...chartAnimationProps(reducedMotion)}
                 shape={renderExpensesSegment}
               />
+              {hasDebt && (
+                <Bar
+                  key="debt"
+                  dataKey="debt"
+                  name="Debt service"
+                  stackId="cashflow"
+                  fill={DEBT_COLOR}
+                  maxBarSize={maxBarSize}
+                  {...chartAnimationProps(reducedMotion)}
+                  shape={renderDebtSegment}
+                />
+              )}
               <Line
                 type="monotone"
-                dataKey="revenueEdge"
+                dataKey="mixedRevenueMarker"
                 stroke="none"
                 isAnimationActive={false}
                 connectNulls={false}
@@ -519,7 +563,7 @@ export default function CashflowStackChart({
 
         <span className="cfSrOnly" aria-live="polite">
           {pinnedRow
-            ? `${label(pinnedRow.key, true)}: Revenue ${money(pinnedRow.income)}, Expenses ${money(pinnedRow.expenses)}, Cash flow ${money(pinnedRow.cashflow)}${pinnedRow.debtCents !== 0 ? `, After debt ${money(pinnedRow.afterDebt)}` : ""}.`
+            ? `${label(pinnedRow.key, true)}: Revenue ${money(pinnedRow.income)}, Expenses ${money(pinnedRow.expenses)}${pinnedRow.debtCents !== 0 ? `, Debt service ${money(pinnedRow.debt)}` : ""}, Cash flow ${money(pinnedRow.cashflow)}.`
             : ""}
         </span>
       </div>
@@ -527,17 +571,19 @@ export default function CashflowStackChart({
       {pinnedRow &&
         (() => {
           const isSingleMonth = rows.length === 1;
-          const showMath = !isSingleMonth;
+          const rowHasDebt =
+            pinnedRow.debtCents !== 0 ||
+            pinnedRow.principalCents !== 0 ||
+            pinnedRow.interestCents !== 0;
           const hasOpsSplit =
             pinnedRow.maintenanceCents !== 0 && pinnedRow.otherOpsCents !== 0;
-          const showBreakdown =
-            hasOpsSplit ||
-            (isSingleMonth &&
-              (pinnedRow.maintenanceCents !== 0 ||
-                pinnedRow.otherOpsCents !== 0));
-          const hasDebt = pinnedRow.debtCents !== 0;
           const hasDebtSplit =
             pinnedRow.principalCents !== 0 && pinnedRow.interestCents !== 0;
+          const debtTermLabel = hasDebtSplit
+            ? "Debt service"
+            : pinnedRow.principalCents !== 0
+              ? "Debt principal"
+              : "Debt interest";
 
           return (
             <div
@@ -559,61 +605,64 @@ export default function CashflowStackChart({
                 </button>
               </div>
 
-              {showMath && (
-                <div className="cfDetailMath">
-                  <span className="cfDetailItem">
-                    Revenue <b>{money(pinnedRow.income)}</b>
+              <div className="cfDetailMath">
+                <span className="cfDetailItem">
+                  Revenue <b>{money(pinnedRow.income)}</b>
+                </span>
+                <span className="cfDetailTerm">
+                  <span className="cfDetailOp" aria-hidden="true">
+                    {pinnedRow.expensesCents < 0 ? "+" : "−"}
                   </span>
+                  <span className="cfDetailItem">
+                    <span
+                      className="cfSwatch"
+                      style={{ background: EXPENSES_COLOR }}
+                      aria-hidden="true"
+                    />
+                    Expenses{" "}
+                    <b>{money(Math.abs(pinnedRow.expensesCents) / 100)}</b>
+                  </span>
+                </span>
+                {rowHasDebt && (
                   <span className="cfDetailTerm">
                     <span className="cfDetailOp" aria-hidden="true">
-                      {pinnedRow.expensesCents < 0 ? "+" : "−"}
+                      {pinnedRow.debtCents < 0 ? "+" : "−"}
                     </span>
                     <span className="cfDetailItem">
                       <span
                         className="cfSwatch"
-                        style={{ background: EXPENSES_COLOR }}
+                        style={{ background: DEBT_COLOR }}
                         aria-hidden="true"
                       />
-                      Expenses{" "}
-                      <b>{money(Math.abs(pinnedRow.expensesCents) / 100)}</b>
+                      {debtTermLabel}{" "}
+                      <b>{money(Math.abs(pinnedRow.debtCents) / 100)}</b>
                     </span>
                   </span>
+                )}
+                {!isSingleMonth && (
                   <span className="cfDetailTerm">
                     <span className="cfDetailOp" aria-hidden="true">
                       =
                     </span>
                     <span className="cfDetailItem isResult">
-                      <span
-                        className="cfSwatch"
-                        style={{ background: CASHFLOW_COLOR }}
-                        aria-hidden="true"
-                      />
                       Cash flow <b>{money(pinnedRow.cashflow)}</b>
                     </span>
                   </span>
-                </div>
-              )}
+                )}
+              </div>
 
-              {showBreakdown && (
+              {(hasOpsSplit || hasDebtSplit) && (
                 <div className="cfDetailSub">
-                  {pinnedRow.otherOpsCents !== 0 && (
+                  {hasOpsSplit && (
                     <span>
                       Operation <b>{money(pinnedRow.otherOps)}</b>
                     </span>
                   )}
-                  {pinnedRow.maintenanceCents !== 0 && (
+                  {hasOpsSplit && (
                     <span>
                       Maintenance <b>{money(pinnedRow.maintenance)}</b>
                     </span>
                   )}
-                </div>
-              )}
-
-              {hasDebt && (
-                <div className="cfDetailSub">
-                  <span>
-                    Debt service <b>{money(pinnedRow.debt)}</b>
-                  </span>
                   {hasDebtSplit && (
                     <span>
                       Principal <b>{money(pinnedRow.principal)}</b>
@@ -624,9 +673,6 @@ export default function CashflowStackChart({
                       Interest <b>{money(pinnedRow.interest)}</b>
                     </span>
                   )}
-                  <span>
-                    After debt <b>{money(pinnedRow.afterDebt)}</b>
-                  </span>
                 </div>
               )}
 

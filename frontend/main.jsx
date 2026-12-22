@@ -82,7 +82,6 @@ import MonthPicker from "./MonthPicker.jsx";
 import { STATUSES } from "./portfolioModel.js";
 import CalendarView, {
   CalendarViewToggle,
-  COMPLEX_CALENDAR_TABS,
   isCalendarSupported,
   resolveInitialCalendarMonth,
 } from "./CalendarView.jsx";
@@ -866,9 +865,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     : create[page];
   function handleComplexTabChange(nextTab) {
     setComplexTab(nextTab);
-    if (!COMPLEX_CALENDAR_TABS.has(nextTab)) {
-      setCalendarMode(false);
-    }
+    setCalendarMode(false);
   }
   const calendarSupported = isCalendarSupported({
     host,
@@ -878,6 +875,11 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   });
   const showCalendar = calendarSupported && calendarMode;
   const showTopLevelCalendar = showCalendar && !activeComplex;
+  useEffect(() => {
+    if (!calendarSupported && calendarMode) {
+      setCalendarMode(false);
+    }
+  }, [calendarSupported, calendarMode]);
   const matches = (...values) =>
     values.join(" ").toLowerCase().includes(search.toLowerCase());
   const context = {
@@ -1172,7 +1174,6 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                 activeComplex: null,
                 selected,
                 period,
-                filter,
                 today,
               })}
             />

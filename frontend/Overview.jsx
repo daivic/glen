@@ -1,7 +1,7 @@
 import PropertyStart from "./PropertyStart";
-import Owner from "./Owner.jsx";
+import Owner, { formatPeriodRange } from "./Owner.jsx";
 import { Directory } from "./Complexes";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ArrowRight,
   ChevronDown,
@@ -14,12 +14,44 @@ import {
 } from "lucide-react";
 import { money, sum, today } from "./common";
 import { label } from "./finance";
-const DEFAULT_VISIBLE_EXCEPTIONS = 3;
+import { cashHistory } from "./owner";
+import { Choice } from "./Choice.jsx";
+import {
+  buildCashflowRows,
+  prepareChartRows,
+  sliceCashflowPeriod,
+  summarizeCashflowPeriod,
+} from "./cashflowStack";
+const DEFAULT_VISIBLE_EXCEPTIONS = 4;
 
 export default function Overview(ctx) {
   const { props, leases, repairs, payments, applications, selected, go, open } =
     ctx;
   const [showAll, setShowAll] = useState(false);
+  const [period, setPeriod] = useState("Year to date");
+  const [highlightedSeries, setHighlightedSeries] = useState(null);
+
+  const history = useMemo(
+    () => buildCashflowRows(cashHistory(ctx.data.journal, selected)),
+    [ctx.data.journal, selected],
+  );
+  const periodRows = useMemo(
+    () => sliceCashflowPeriod(history, period, selected),
+    [history, period, selected],
+  );
+  const summary = useMemo(
+    () => summarizeCashflowPeriod(periodRows),
+    [periodRows],
+  );
+  const chartRows = useMemo(
+    () => prepareChartRows(periodRows),
+    [periodRows],
+  );
+  const range = formatPeriodRange(periodRows, selected);
+  const cashflowText = summary.hasActivity
+    ? money(summary.totals.cashflow)
+    : "—";
+  const showEmptyCash = !summary.hasActivity;
 
   const monthRent = payments.filter(
     (x) =>
@@ -174,86 +206,143 @@ export default function Overview(ctx) {
   return (
     <>
       <div className="overview ownerLayout">
-        <Owner ctx={ctx} />
-        <div
-          className="cmdPanel"
-          role="region"
-          aria-label="Portfolio command center"
-        >
-          <div className="cmdPulse">
+        <div className="dashKpiRow" role="region" aria-label="Portfolio summary">
+          <div
+            className={`dashKpiCard dashKpiCardSplit${highlightedSeries === "cashflow" ? " isHighlighted" : ""}`}
+            data-kpi="cashflow"
+            onMouseEnter={() => setHighlightedSeries("cashflow")}
+            onMouseLeave={() =>
+              setHighlightedSeries((prev) => (prev === "cashflow" ? null : prev))
+            }
+          >
             <button
               type="button"
-              className="cmdTile"
-              aria-label={`Occupancy: ${occPct}%, ${occupied} of ${props.length} units occupied`}
-              onClick={() => go("Properties", "Occupied")}
+              className="dashKpiLink"
+              aria-label={`Cash flow: ${cashflowText} for ${range}${summary.hasDebt ? ", net after recorded debt" : ""}. Open Books`}
+              onClick={() => go("Books")}
+              onFocus={() => setHighlightedSeries("cashflow")}
+              onBlur={() =>
+                setHighlightedSeries((prev) =>
+                  prev === "cashflow" ? null : prev,
+                )
+              }
             >
-              <span className="cmdTileTop">
-                <span className="cmdTileLabel">Occupancy</span>
-                <ChevronRight className="cmdChevron" />
+              <span className="dashKpiTop">
+                <span className="dashKpiLabel">Cash flow</span>
+                <ChevronRight className="dashKpiChevron" aria-hidden="true" />
               </span>
-              <strong className="cmdTileVal">{occPct}%</strong>
+              <strong
+                className={`dashKpiVal${summary.hasActivity && summary.totalsCents.cashflow < 0 ? " isNegative" : ""}`}
+              >
+                {cashflowText}
+              </strong>
+            </button>
+            <div className="dashKpiFooter dashKpiCashFooter">
+              <Choice
+                className="dashPeriodChoice"
+                label="Cash flow period"
+                value={period}
+                onChange={setPeriod}
+                options={[
+                  ["Month", "Month"],
+                  ["Year to date", "YTD"],
+                  ["Last 12 months", "12M"],
+                ]}
+              />
+              {showEmptyCash && (
+                <span className="dashKpiSub">No cash activity</span>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="dashKpiCard"
+            data-kpi="occupancy"
+            aria-label={`Occupancy: ${occPct}%, ${occupied} of ${props.length} units occupied`}
+            onClick={() => go("Properties", "Occupied")}
+          >
+            <span className="dashKpiTop">
+              <span className="dashKpiLabel">Occupancy</span>
+              <ChevronRight className="dashKpiChevron" aria-hidden="true" />
+            </span>
+            <strong className="dashKpiVal">{occPct}%</strong>
+            <span className="dashKpiFooter">
               <span className="cmdBar" aria-hidden="true">
                 <span
                   className="cmdBarFill"
                   style={{ width: `${occPct}%` }}
                 />
               </span>
-              <span className="cmdTileSub">
+              <span className="dashKpiSub">
                 <b>
                   {occupied} of {props.length}
                 </b>{" "}
                 units
               </span>
-            </button>
+            </span>
+          </button>
 
-            <button
-              type="button"
-              className="cmdTile"
-              aria-label={
-                collectPct !== null
-                  ? unpaidTotal > 0
-                    ? `Rent collected: ${collectPct}%, ${money(unpaidTotal)} unpaid for ${label(selected, true)}`
-                    : `Rent collected: ${collectPct}%, ${money(collectedTotal)} collected for ${label(selected, true)}`
-                  : `Rent collected: no rent billed for ${label(selected, true)}`
-              }
-              onClick={() => go("Payments", "Unpaid")}
-            >
-              <span className="cmdTileTop">
-                <span className="cmdTileLabel">Rent collected</span>
-                <ChevronRight className="cmdChevron" />
-              </span>
-              <strong className="cmdTileVal">
-                {collectPct !== null ? `${collectPct}%` : "—"}
-              </strong>
+          <button
+            type="button"
+            className="dashKpiCard"
+            data-kpi="rent"
+            aria-label={
+              collectPct !== null
+                ? unpaidTotal > 0
+                  ? `Rent collected: ${collectPct}%, ${money(unpaidTotal)} unpaid for ${label(selected, true)}`
+                  : `Rent collected: ${collectPct}%, ${money(collectedTotal)} collected for ${label(selected, true)}`
+                : `Rent collected: no rent billed for ${label(selected, true)}`
+            }
+            onClick={() => go("Payments", "Unpaid")}
+          >
+            <span className="dashKpiTop">
+              <span className="dashKpiLabel">Rent collected</span>
+              <ChevronRight className="dashKpiChevron" aria-hidden="true" />
+            </span>
+            <strong className="dashKpiVal">
+              {collectPct !== null ? `${collectPct}%` : "—"}
+            </strong>
+            <span className="dashKpiFooter">
               <span className="cmdBar" aria-hidden="true">
                 <span
                   className="cmdBarFill"
                   style={{ width: `${collectPct ?? 0}%` }}
                 />
               </span>
-              <span className="cmdTileSub">
+              <span className="dashKpiSub">
                 {unpaidTotal > 0 ? (
                   <>
-                    <b className="isAlert">{money(unpaidTotal)}</b> unpaid,{" "}
-                    {label(selected)}
+                    <b className="isAlert">{money(unpaidTotal)}</b> unpaid
                   </>
                 ) : billedTotal > 0 ? (
                   <>
-                    <b>{money(collectedTotal)}</b> in {label(selected)}
+                    <b>{money(collectedTotal)}</b> collected
                   </>
                 ) : (
-                  `No rent billed in ${label(selected)}`
+                  "No rent billed"
                 )}
               </span>
-            </button>
-          </div>
+            </span>
+          </button>
+        </div>
 
-          <section className="cmdQueue">
-            <div className="cmdQueueHead">
+        <div className="dashMainRow">
+          <Owner
+            ctx={ctx}
+            period={period}
+            onPeriodChange={setPeriod}
+            periodRows={periodRows}
+            chartRows={chartRows}
+            summary={summary}
+            range={range}
+            highlightedSeries={highlightedSeries}
+            onHighlightSeries={setHighlightedSeries}
+          />
+
+          <section className="cmdQueue dashAttention" aria-label="Needs attention">
+            <div className="dashSectionHead cmdQueueHead">
               <h2>Needs attention</h2>
-              {exceptions.length > 0 && (
-                <span className="cmdCount">{exceptions.length}</span>
-              )}
             </div>
 
             {exceptions.length ? (
@@ -276,7 +365,7 @@ export default function Overview(ctx) {
                           {detail && <span>{detail}</span>}
                         </span>
                         <b className="cmdItemVal">{value}</b>
-                        <ChevronRight className="cmdChevron" />
+                        <ChevronRight className="cmdChevron" aria-hidden="true" />
                       </button>
                     ),
                   )}
@@ -297,7 +386,7 @@ export default function Overview(ctx) {
                 )}
               </>
             ) : (
-              <p className="cmdClear">All caught up for today.</p>
+              <p className="cmdClear">All caught up.</p>
             )}
           </section>
         </div>

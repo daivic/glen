@@ -1,0 +1,258 @@
+/* Scoped anchored property dropdown for Valuation — Glen warm earth palette */
+
+.propDrop {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.propDropTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  max-width: min(100%, 360px);
+  padding: 0 11px 0 14px;
+  border: 1px solid var(--line-strong, #ddd4c8);
+  border-radius: var(--r-sm, 8px);
+  background: var(--surface, #fffdf9);
+  color: var(--ink, #322921);
+  font-size: 13.5px;
+  font-weight: 560;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    background-color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    box-shadow var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.propDropTrigger:hover:not(:disabled) {
+  border-color: #c2a995;
+  background: var(--ivory, #fff8ee);
+  color: var(--ink, #322921);
+}
+
+.propDropTrigger[aria-expanded="true"] {
+  border-color: var(--terracotta, #b6552d);
+  background: var(--ivory, #fff8ee);
+  color: var(--ink, #322921);
+  box-shadow: 0 1px 3px #57331614;
+}
+
+.propDropTrigger:focus-visible {
+  outline: 2px solid var(--terracotta, #b6552d);
+  outline-offset: 2px;
+}
+
+.propDropTrigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.propDropValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.propDropChevron {
+  flex: none;
+  color: var(--muted, #6d5d4f);
+  transition:
+    transform var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.propDropTrigger:hover:not(:disabled) .propDropChevron,
+.propDropTrigger[aria-expanded="true"] .propDropChevron {
+  color: var(--ink, #322921);
+}
+
+.propDropTrigger[aria-expanded="true"] .propDropChevron {
+  transform: rotate(180deg);
+}
+
+.propDropPanel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  min-width: max(100%, 248px);
+  max-width: min(360px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid #dfd5c8;
+  background: var(--surface, #fffdf9);
+  color: var(--ink, #322921);
+  box-shadow:
+    0 12px 32px #2b1a0e1f,
+    0 2px 6px #2b1a0e0f;
+  overflow: hidden;
+  transform-origin: top left;
+}
+
+.propDropPanel[data-state="open"] {
+  animation: propDropIn 150ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.propDropPanel[data-state="closing"] {
+  pointer-events: none;
+  animation: propDropOut 120ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards;
+}
+
+.propDropSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--line, #e9e3da);
+  background: var(--surface-muted, #f7f3ec);
+  color: var(--muted, #6d5d4f);
+  flex: none;
+}
+
+.propDropSearchInput {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink, #322921);
+  font-size: 13px;
+}
+
+.propDropSearchInput:focus {
+  outline: none;
+}
+
+.propDropSearchInput::placeholder {
+  color: var(--muted, #6d5d4f);
+  opacity: 0.78;
+}
+
+.propDropClear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted, #6d5d4f);
+  cursor: pointer;
+  flex: none;
+}
+
+.propDropClear:hover {
+  background: #e9e1d5;
+  color: var(--ink, #322921);
+}
+
+.propDropList {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  max-height: 296px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.propDropList:focus {
+  outline: none;
+}
+
+.propDropOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--ink, #322921);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.propDropOption[data-highlighted="true"] {
+  background: var(--surface-muted, #f7f3ec);
+}
+
+.propDropOption[aria-selected="true"] {
+  background: #ab482612;
+  color: #8f3d21;
+  font-weight: 580;
+}
+
+.propDropOption[aria-selected="true"][data-highlighted="true"] {
+  background: #ab48261f;
+  color: #8f3d21;
+}
+
+.propDropOptionLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.propDropCheck {
+  flex: none;
+  color: var(--terracotta, #b6552d);
+}
+
+.propDropEmpty {
+  margin: 0;
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted, #6d5d4f);
+}
+
+@keyframes propDropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes propDropOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.988);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .propDropTrigger,
+  .propDropChevron,
+  .propDropPanel,
+  .propDropOption {
+    animation: none !important;
+    transition: none !important;
+  }
+}

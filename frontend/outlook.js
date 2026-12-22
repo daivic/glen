@@ -83,6 +83,7 @@ export function buildGrowthTimeline(records, todayStr, horizon, annualRate = 0) 
   const hasNegativeEquity = points.some(
     (p) => p.equity !== null && p.equity < 0,
   );
+  const hasDebt = complete && points.some((p) => p.debt !== null && p.debt > 0);
 
   let minY = 0;
   let maxY = 0;
@@ -104,6 +105,7 @@ export function buildGrowthTimeline(records, todayStr, horizon, annualRate = 0) 
     complete,
     unknownCount,
     hasNegativeEquity,
+    hasDebt,
     domain,
     valueDelta: cents(targetPoint.value - todayPoint.value),
     equityDelta: complete ? cents(targetPoint.equity - todayPoint.equity) : null,
@@ -136,20 +138,28 @@ export function formatCapRate(cap) {
   return `${cap.toFixed(2)}%`;
 }
 
-export function visibleGrowthSeries(hiddenSeries, complete) {
-  const available = complete ? ["value", "equity", "debt"] : ["value"];
+export function visibleGrowthSeries(hiddenSeries, complete, hasDebt = true) {
+  const available = complete
+    ? hasDebt
+      ? ["value", "equity", "debt"]
+      : ["value", "equity"]
+    : ["value"];
   const hidden = Array.isArray(hiddenSeries) ? hiddenSeries : [];
   const visible = available.filter((key) => !hidden.includes(key));
   return visible.length > 0 ? visible : available;
 }
 
-export function toggleGrowthSeries(hiddenSeries, key, complete) {
-  const available = complete ? ["value", "equity", "debt"] : ["value"];
+export function toggleGrowthSeries(hiddenSeries, key, complete, hasDebt = true) {
+  const available = complete
+    ? hasDebt
+      ? ["value", "equity", "debt"]
+      : ["value", "equity"]
+    : ["value"];
   if (!available.includes(key)) {
     return Array.isArray(hiddenSeries) ? hiddenSeries : [];
   }
   const hidden = Array.isArray(hiddenSeries) ? hiddenSeries : [];
-  const visible = visibleGrowthSeries(hidden, complete);
+  const visible = visibleGrowthSeries(hidden, complete, hasDebt);
   if (visible.includes(key)) {
     if (visible.length <= 1) return hidden;
     return [...new Set([...hidden, key])];

@@ -1,0 +1,33 @@
+/* Scoped Projections debt breakdown legend */
+
+.projDebtLegend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #4f4338;
+}
+
+.projDebtItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.projDebtSwatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2.5px;
+  flex: none;
+}
+
+.projDebtSwatch.isLine {
+  width: 12px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #322921;
+}

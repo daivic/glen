@@ -5,6 +5,7 @@ import { X, Feather, ArrowUp, ArrowRight } from "lucide-react";
 import { money, date, month, today, sum } from "./common";
 import { monthAt, forecast, statement, label } from "./finance";
 import { cashFlowAnswer } from "./owner";
+import { applyProjectionDebt, formatProjectionAnswer } from "./projectionDebt";
 import "./operations.css";
 
 async function answer(question, ctx) {
@@ -430,14 +431,16 @@ async function answer(question, ctx) {
           "Expenses",
         );
       case "forecast": {
-        const n = q.includes("next month") ? 1 : 12,
-          rows = forecast(scoped, month, { horizon: n });
+        const n = q.includes("next month") ? 1 : 12;
+        const rows = forecast(scoped, month, { horizon: n });
+        const { hasScheduledDebt, totals } = applyProjectionDebt(rows, {
+          props: scoped.props,
+          investments: ctx.data.investments,
+          groups: ctx.data.groups,
+        });
+        const span = n === 1 ? "next month" : "12 months";
         return result(
-          "Projected net before debt over " +
-            (n === 1 ? "the next month" : "12 months") +
-            " is " +
-            money(rows.reduce((s, r) => s + r.net, 0)) +
-            ". This assumes 80% renewals, flat rents and the six-month average expense level.",
+          formatProjectionAnswer({ hasScheduledDebt, totals, span, money }),
           "Projections",
         );
       }

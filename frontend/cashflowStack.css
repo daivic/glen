@@ -8,12 +8,44 @@
   flex-wrap: wrap;
 }
 
-.cfPeriodRange {
-  font-size: 13px;
-  font-weight: 560;
-  color: #4f4338;
-  letter-spacing: -0.005em;
-  font-variant-numeric: tabular-nums lining-nums;
+.cfTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.cfSeriesKeys {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.cfKeyItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 540;
+  color: #4a3e34;
+  cursor: default;
+  border-radius: 6px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  outline: none;
+  transition: color var(--t-fast) var(--ease);
+}
+
+.cfKeyItem:hover,
+.cfKeyItem.isActive {
+  color: var(--ink);
+}
+
+.cfKeyItem:focus-visible {
+  outline: 2px solid var(--terracotta);
+  outline-offset: 2px;
 }
 
 .cfTopControls {
@@ -21,108 +53,6 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-/* Three rectangular aligned summary cards above plot */
-.cfCards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.cfCard {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  gap: 7px;
-  padding: 13px 15px 14px;
-  border-radius: var(--r-md);
-  border: 1px solid #e7dfd4;
-  background: var(--surface-muted);
-  color: var(--ink);
-  text-align: left;
-  cursor: default;
-  outline: none;
-  transition:
-    background var(--t-fast) var(--ease),
-    border-color var(--t-fast) var(--ease),
-    box-shadow var(--t-fast) var(--ease);
-}
-
-.cfCard.isActionable {
-  cursor: pointer;
-}
-
-.cfCard:hover,
-.cfCard.isHighlighted,
-.cfCard.isLinked {
-  background: var(--surface);
-  border-color: color-mix(in srgb, var(--card-accent, #322921) 42%, #e7dfd4);
-  box-shadow: 0 2px 10px rgba(50, 41, 33, 0.06);
-}
-
-.cfCard.isActionable:hover {
-  background: var(--surface);
-}
-
-.cfCard:focus-visible {
-  outline: 2px solid var(--terracotta);
-  outline-offset: 2px;
-}
-
-.cfCardTop {
-  width: 100%;
-  min-height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.cfCardLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  font-size: 12.5px;
-  font-weight: 580;
-  color: #463a30;
-  letter-spacing: 0.005em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.cfCardVal {
-  display: block;
-  font: 540 clamp(22px, 2.2vw, 28px) / 1.12 var(--serif);
-  font-variant-numeric: tabular-nums lining-nums;
-  letter-spacing: -0.025em;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-.cfCardVal.isNegative {
-  color: #963919;
-}
-
-.cfCardChevron {
-  width: 15px;
-  height: 15px;
-  color: #5e4f42;
-  flex: none;
-  transition:
-    transform var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-
-.cfCard.isActionable:hover .cfCardChevron,
-.cfCard.isActionable:focus-visible .cfCardChevron {
-  color: #8f3d21;
-  transform: translateX(2px);
 }
 
 .cfSwatch {
@@ -148,7 +78,7 @@
 /* Chart stage */
 .cfChartWrap {
   position: relative;
-  margin-top: 14px;
+  margin-top: 6px;
   border-radius: var(--r-md);
   outline: none;
 }
@@ -177,7 +107,7 @@
 }
 
 .cfChart {
-  height: 232px;
+  height: 244px;
   width: 100%;
 }
 
@@ -343,17 +273,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cfCard,
-  .cfCardChevron,
+  .cfKeyItem,
   .cfSwatch,
   .cfAxisLabel,
   .cfSegRect,
   .cfDetailClose,
   .cfDetailActions button {
     transition: none !important;
-  }
-  .cfCard.isActionable:hover .cfCardChevron,
-  .cfCard.isActionable:focus-visible .cfCardChevron {
-    transform: none !important;
   }
 }

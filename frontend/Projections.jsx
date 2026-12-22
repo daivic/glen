@@ -1,10 +1,16 @@
 import { Growth } from "./Investment.jsx";
 import React, { useState } from "react";
 import { Download } from "lucide-react";
-import { Disclosure, money, month, download, Parts } from "./common";
+import { Disclosure, money, month, download } from "./common";
 import { forecast, label } from "./finance";
 import { AnalyticsChart, MetricTabs } from "./Analytics.jsx";
 import { Choice } from "./Choice.jsx";
+import {
+  applyProjectionDebt,
+  projectionTableSchema,
+  PROJECTION_DEBT_COLOR,
+} from "./projectionDebt";
+import "./projections.css";
 
 export function Projections(ctx) {
   const [view, change] = useState("signed");
@@ -17,25 +23,23 @@ export function Projections(ctx) {
     [unit, select] = useState("");
   const relevant = (xs) =>
     unit ? xs.filter((x) => x.property_id === unit) : xs;
-  const rows = forecast(
+  const scopedProps = relevant(ctx.props);
+  const baseRows = forecast(
     {
       ...ctx,
-      props: relevant(ctx.props),
+      props: scopedProps,
       payments: relevant(ctx.payments),
       expenses: relevant(ctx.expenses),
     },
     month,
     scenario,
   );
-  const totals = (k) => rows.reduce((s, r) => s + r[k], 0);
-  const columns = ["signed", "renewal", "spent", "net"];
-  const headings = [
-    "Period",
-    "Scheduled rent",
-    "Renewal estimate",
-    "Expenses",
-    "Net before debt",
-  ];
+  const { rows, hasScheduledDebt, totals } = applyProjectionDebt(baseRows, {
+    props: scopedProps,
+    investments: ctx.data.investments,
+    groups: ctx.data.groups,
+  });
+  const { columns, headings } = projectionTableSchema(hasScheduledDebt);
   const csv = () =>
     download(
       new Blob(
@@ -49,8 +53,13 @@ export function Projections(ctx) {
       "forecast.csv",
     );
   const rangeText = `${label(rows[0].key, true)} – ${label(rows.at(-1).key, true)}`;
-  const basisText =
-    view === "signed" ? "Upcoming rent" : "Before debt";
+  const showDebtBreakdown = view === "net" && hasScheduledDebt;
+  const headlineAmount =
+    view === "signed"
+      ? totals.signed
+      : hasScheduledDebt
+        ? totals.afterDebt
+        : totals.net;
   const isCustomScenario =
     scenario.renew !== 80 || scenario.growth !== 0 || scenario.cost !== 0;
 
@@ -96,18 +105,48 @@ export function Projections(ctx) {
             onChange={change}
             ariaLabel="Projection metric"
           />
-          <strong>{money(totals(view))}</strong>
-          <p>
-            <Parts items={[rangeText, basisText]} />
-          </p>
+          <strong>{money(headlineAmount)}</strong>
+          <p>{rangeText}</p>
+          {showDebtBreakdown && (
+            <div className="projDebtLegend" aria-label="Projected net breakdown">
+              <span className="projDebtItem">
+                <span
+                  className="projDebtSwatch"
+                  style={{
+                    background: totals.afterDebt < 0 ? "#ab4826" : "#627251",
+                  }}
+                  aria-hidden="true"
+                />
+                <span>Net cash</span>
+              </span>
+              <span className="projDebtItem">
+                <span
+                  className="projDebtSwatch"
+                  style={{ background: PROJECTION_DEBT_COLOR }}
+                  aria-hidden="true"
+                />
+                <span>Scheduled debt</span>
+              </span>
+              <span className="projDebtItem">
+                <span className="projDebtSwatch isLine" aria-hidden="true" />
+                <span>Operating net</span>
+              </span>
+            </div>
+          )}
           <AnalyticsChart
             data={rows}
             dataKey={view}
-            metricLabel={
-              view === "signed" ? "Scheduled rent" : "Net before debt"
-            }
+            debtBreakdown={showDebtBreakdown}
+            debtColor={PROJECTION_DEBT_COLOR}
+            metricLabel={view === "signed" ? "Scheduled rent" : "Projected net"}
             positiveColor={view === "signed" ? "#b6552d" : "#627251"}
-            ariaLabel={`Monthly ${view === "signed" ? "scheduled rent" : "projected net before debt"} from ${rangeText}.`}
+            ariaLabel={
+              view === "signed"
+                ? `Monthly scheduled rent from ${rangeText}.`
+                : showDebtBreakdown
+                  ? `Monthly projected operating net, scheduled debt, and net cash from ${rangeText}.`
+                  : `Monthly projected net from ${rangeText}.`
+            }
           />
         </div>
       </section>
@@ -183,7 +222,7 @@ export function Projections(ctx) {
               <tr>
                 <td>Total</td>
                 {columns.map((k) => (
-                  <td key={k}>{money(totals(k))}</td>
+                  <td key={k}>{money(totals[k])}</td>
                 ))}
               </tr>
             </tfoot>

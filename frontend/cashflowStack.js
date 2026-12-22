@@ -3,6 +3,7 @@ import { monthBounds } from "./spending.js";
 
 export const CASHFLOW_COLOR = "#627251";
 export const EXPENSES_COLOR = "#c57d56";
+export const DEBT_COLOR = "#5c6f7e";
 export const REVENUE_COLOR = "#322921";
 
 /**
@@ -38,10 +39,12 @@ export function cashflowPeriodFilter(periodRows, businessToday = "") {
 
 /**
  * Decompose each month from cashHistory(journal, selected) into exact
- * integer-cent components so cash-basis NOI identities hold without drift:
- *   cashflow (NOI, pre-debt) + expenses (all 5xxx ops) === income (Revenue)
+ * integer-cent components so cash-basis identities hold without drift:
+ *   cashflow (net after recorded debt) + expenses (all 5xxx ops) + debt (posted 2300+6000) === income (Revenue)
  *   otherOps + maintenance === expenses
- *   afterDebt + debt === cashflow
+ *   principal + interest === debt
+ *   noi === income - expenses (pre-debt operating net)
+ * Only actual posted journal cash entries are included — never scheduled loan payments.
  */
 export function buildCashflowRows(history) {
   return history.map((m) => {
@@ -52,11 +55,11 @@ export function buildCashflowRows(history) {
       0,
     );
     const otherOpsCents = expensesCents - maintenanceCents;
-    const cashflowCents = incomeCents - expensesCents;
+    const noiCents = incomeCents - expensesCents;
     const interestCents = Math.round((m.interest || 0) * 100);
     const principalCents = Math.round((m.principal || 0) * 100);
     const debtCents = interestCents + principalCents;
-    const afterDebtCents = cashflowCents - debtCents;
+    const cashflowCents = incomeCents - expensesCents - debtCents;
 
     return {
       key: m.key,
@@ -68,23 +71,23 @@ export function buildCashflowRows(history) {
       expensesCents,
       maintenanceCents,
       otherOpsCents,
-      noiCents: cashflowCents,
+      noiCents,
       cashflowCents,
       interestCents,
       principalCents,
       debtCents,
-      afterDebtCents,
+      afterDebtCents: cashflowCents,
       income: incomeCents / 100,
       operations: expensesCents / 100,
       expenses: expensesCents / 100,
       maintenance: maintenanceCents / 100,
       otherOps: otherOpsCents / 100,
-      noi: cashflowCents / 100,
+      noi: noiCents / 100,
       cashflow: cashflowCents / 100,
       interest: interestCents / 100,
       principal: principalCents / 100,
       debt: debtCents / 100,
-      afterDebt: afterDebtCents / 100,
+      afterDebt: cashflowCents / 100,
     };
   });
 }
@@ -105,14 +108,19 @@ export function prepareChartRows(rows, periodKeys) {
   return rows.map((r) => {
     const posCents =
       (r.cashflowCents > 0 ? r.cashflowCents : 0) +
-      (r.expensesCents > 0 ? r.expensesCents : 0);
+      (r.expensesCents > 0 ? r.expensesCents : 0) +
+      (r.debtCents > 0 ? r.debtCents : 0);
     const negCents =
       (r.cashflowCents < 0 ? r.cashflowCents : 0) +
-      (r.expensesCents < 0 ? r.expensesCents : 0);
+      (r.expensesCents < 0 ? r.expensesCents : 0) +
+      (r.debtCents < 0 ? r.debtCents : 0);
 
     const hasMixedSigns = posCents > 0 && negCents < 0;
     const hasBarActivity =
-      r.entries > 0 || r.incomeCents !== 0 || r.expensesCents !== 0;
+      r.entries > 0 ||
+      r.incomeCents !== 0 ||
+      r.expensesCents !== 0 ||
+      r.debtCents !== 0;
 
     return {
       ...r,
@@ -171,8 +179,8 @@ export function computeStackDomain(chartRows) {
 }
 
 /**
- * Summarize the active period in exact cents for the fixed cash-basis NOI view:
- * Cash flow = Revenue - Expenses (operating expenses incl. maintenance, pre-debt).
+ * Summarize the active period in exact cents for the net cash flow view:
+ * Cash flow = Revenue - Expenses - Recorded Debt Service (posted principal + interest).
  */
 export function summarizeCashflowPeriod(periodRows) {
   const totalsCents = {
@@ -199,20 +207,24 @@ export function summarizeCashflowPeriod(periodRows) {
     totalsCents.expenses += r.expensesCents;
     totalsCents.maintenance += r.maintenanceCents;
     totalsCents.otherOps += r.otherOpsCents;
-    totalsCents.noi += r.cashflowCents;
+    totalsCents.noi += r.noiCents;
     totalsCents.cashflow += r.cashflowCents;
     totalsCents.interest += r.interestCents;
     totalsCents.principal += r.principalCents;
     totalsCents.debt += r.debtCents;
-    totalsCents.afterDebt += r.afterDebtCents;
-    if (r.principalCents !== 0 || r.interestCents !== 0) hasDebt = true;
+    totalsCents.afterDebt += r.cashflowCents;
+    if (r.debtCents !== 0 || r.principalCents !== 0 || r.interestCents !== 0) {
+      hasDebt = true;
+    }
 
     const pos =
       (r.cashflowCents > 0 ? r.cashflowCents : 0) +
-      (r.expensesCents > 0 ? r.expensesCents : 0);
+      (r.expensesCents > 0 ? r.expensesCents : 0) +
+      (r.debtCents > 0 ? r.debtCents : 0);
     const neg =
       (r.cashflowCents < 0 ? r.cashflowCents : 0) +
-      (r.expensesCents < 0 ? r.expensesCents : 0);
+      (r.expensesCents < 0 ? r.expensesCents : 0) +
+      (r.debtCents < 0 ? r.debtCents : 0);
     if (pos > 0 && neg < 0) anyMixedSigns = true;
   }
 

@@ -2,28 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildCalendarEvents } from "./calendarData.js";
 
-const VALID_KINDS = new Set([
-  "rent",
-  "payment",
-  "lease",
-  "application",
-  "maintenance",
-  "bill",
-  "expense",
-  "listing",
-  "document",
-]);
+const VALID_KINDS = new Set(["rent", "payment", "lease", "application"]);
 
 const VALID_TONES = new Set(["urgent", "muted", "positive"]);
 
 const SAFE_READ_ACTIONS = new Set([
-  "Property details",
   "Lease details",
   "Application",
   "Payment details",
-  "Request details",
-  "Bill details",
-  "Expense",
 ]);
 
 function assertContract(events) {
@@ -63,13 +49,11 @@ function assertContract(events) {
         e.status.toLowerCase(),
         `title and status must not repeat: ${e.title}`,
       );
-      if (!["document", "maintenance", "expense"].includes(e.kind)) {
-        assert.equal(
-          e.title.toLowerCase().includes(e.status.toLowerCase()),
-          false,
-          `status '${e.status}' repeats title '${e.title}'`,
-        );
-      }
+      assert.equal(
+        e.title.toLowerCase().includes(e.status.toLowerCase()),
+        false,
+        `status '${e.status}' repeats title '${e.title}'`,
+      );
     }
     if ("tone" in e) {
       assert.ok(VALID_TONES.has(e.tone), `invalid tone: ${e.tone}`);
@@ -624,70 +608,30 @@ function makeFixture() {
   return { hostCtx, data, hostId, otherHostId, renter1, renter2, properties };
 }
 
-test("host Overview focuses on operational unpaid rent dues, lease milestones, requested move-ins, open bills/repairs with no record dump", () => {
+test("removed host sections return empty while retained Leases and Payments remain supported", () => {
   const { hostCtx } = makeFixture();
-  const events = buildCalendarEvents(hostCtx, "Overview", "2026-12-22");
-  assertContract(events);
-
-  // Operational unpaid rent due: pay-1 separated into $300 resident overdue + $600 agency check pending (NOT combined $900, NOT pay-2/pay-cancel/pay-other)
-  const rentEvents = events.filter((e) => e.kind === "rent");
-  assert.equal(rentEvents.length, 2);
-  const [resDue, agDue] = rentEvents;
-  assert.equal(resDue.id, "due-resident:pay-1");
-  assert.equal(resDue.date, "2026-12-01");
-  assert.equal(resDue.amount, 300);
-  assert.equal(resDue.title, "Resident rent due (balance)");
-  assert.equal(resDue.subtitle, "Oak Court, Unit 101, Alice Park");
-  assert.equal(resDue.status, "Overdue");
-  assert.equal(resDue.tone, "urgent");
-  assert.equal(resDue.action.title, "Payment details");
-  assert.equal(agDue.id, "due-agency:pay-1");
-  assert.equal(agDue.date, "2026-12-01");
-  assert.equal(agDue.amount, 600);
-  assert.equal(agDue.title, "Agency rent due (balance)");
-  assert.equal(agDue.subtitle, "Oak Court, Unit 101, County Housing");
-  assert.equal(agDue.status, "Check pending");
-  assert.equal("tone" in agDue, false, "pending agency check must never be urgent/overdue");
-  assert.equal(agDue.action.title, "Payment details");
-
-  // Lease milestones: l1 end on 2027-01-15 (within 30d -> urgent); NO l2 9999-12-31, NO l-expired, NO past start_date
-  const leaseEvents = events.filter((e) => e.kind === "lease");
-  assert.equal(leaseEvents.length, 1);
-  assert.equal(leaseEvents[0].date, "2027-01-15");
-  assert.equal(leaseEvents[0].status, "Expiring");
-  assert.equal(leaseEvents[0].tone, "urgent");
-  assert.equal(leaseEvents[0].action.title, "Lease details");
-
-  // Application requested move-in: ONLY active a1 (2027-01-10) & a-p3 (2027-01-20), NOT submitted_at, NOT rejected a2, NOT a-other
-  const appEvents = events.filter((e) => e.kind === "application");
-  assert.deepEqual(
-    appEvents.map((e) => [e.id, e.date, e.title]),
-    [
-      ["app-move:a1", "2027-01-10", "Requested move-in"],
-      ["app-move:a-p3", "2027-01-20", "Requested move-in"],
-    ],
-  );
-  assert.equal(appEvents[0].action.title, "Application");
-
-  // Outstanding bills: ONLY bill-1 ($300 balance due 2026-12-26 -> urgent within 7 days)
-  const billEvents = events.filter((e) => e.kind === "bill");
-  assert.equal(billEvents.length, 1);
-  assert.equal(billEvents[0].date, "2026-12-26");
-  assert.equal(billEvents[0].amount, 300);
-  assert.equal(billEvents[0].tone, "urgent");
-  assert.equal(billEvents[0].action.title, "Bill details");
-
-  // Outstanding repairs: ONLY open rep-1 (NOT resolved rep-2/rep-3)
-  const maintEvents = events.filter((e) => e.kind === "maintenance");
-  assert.equal(maintEvents.length, 1);
-  assert.equal(maintEvents[0].date, "2026-12-20");
-  assert.equal(maintEvents[0].tone, "urgent");
-  assert.equal(maintEvents[0].action.title, "Request details");
-
-  // No record dump: zero expenses, zero documents, zero paid receipts
-  assert.equal(events.filter((e) => e.kind === "expense").length, 0);
-  assert.equal(events.filter((e) => e.kind === "document").length, 0);
-  assert.equal(events.filter((e) => e.kind === "payment").length, 0);
+  for (const removed of [
+    "Overview",
+    "Listings",
+    "Tenants",
+    "Applications",
+    "Books",
+    "Expenses",
+    "Maintenance",
+    "Documents",
+    "Projections",
+    "Valuation",
+    "Messages",
+    "Notifications",
+  ]) {
+    assert.deepEqual(
+      buildCalendarEvents(hostCtx, removed, "2026-12-22"),
+      [],
+      `host section ${removed} must not emit calendar events`,
+    );
+  }
+  assert.ok(buildCalendarEvents(hostCtx, "Leases", "2026-12-22").length > 0);
+  assert.ok(buildCalendarEvents(hostCtx, "Payments", "2026-12-22").length > 0);
 });
 
 test("Payments separates unpaid dues vs dated actual receipts, supports partial & agency/renter split without double counting", () => {
@@ -741,109 +685,36 @@ test("Payments separates unpaid dues vs dated actual receipts, supports partial 
   assert.equal(pay2Events[0].status, "Paid");
 });
 
-test("Books combines unpaid bills due and cash posted entries with safe linked actions", () => {
-  const { hostCtx } = makeFixture();
-  const events = buildCalendarEvents(hostCtx, "Books", "2026-12-22");
-  assertContract(events);
+test("Leases and complex Leasing preserve exact lease and application event semantics", () => {
+  const { hostCtx, data } = makeFixture();
 
-  const bills = events.filter((e) => e.kind === "bill");
-  assert.equal(bills.length, 1);
-  assert.equal(bills[0].id, "bill-due:bill-1");
-  assert.equal(bills[0].amount, 300);
-
-  const bk1 = events.find((e) => e.id === "book-posted:bk-1");
-  assert.equal(bk1.kind, "payment");
-  assert.equal(bk1.amount, 200);
-  assert.equal(bk1.action.title, "Payment details");
-  assert.equal(bk1.action.item.payment_id, "pay-1");
-
-  const bk2 = events.find((e) => e.id === "book-posted:bk-2");
-  assert.equal(bk2.kind, "expense");
-  assert.equal(bk2.amount, -185.5);
-  assert.equal(bk2.action.title, "Expense");
-  assert.equal(bk2.action.item.id, "exp-1");
-
-  const bk3 = events.find((e) => e.id === "book-posted:bk-3");
-  assert.equal(bk3.kind, "expense");
-  assert.equal(bk3.amount, -15);
-  assert.equal("action" in bk3, false, "unlinked cash book entry must not invent an action");
-
-  // Other host book/bill entries never leak
-  assert.equal(events.some((e) => /bk-other|bill-other/.test(e.id)), false);
-});
-
-test("Applications, Leases, Tenants, Maintenance, Expenses, Listings, Documents preserve exact event semantics", () => {
-  const { hostCtx } = makeFixture();
-
-  // Applications: distinguishes submitted vs desired move-in
-  const appEvents = buildCalendarEvents(hostCtx, "Applications", "2026-12-22");
-  assertContract(appEvents);
-  const a1Sub = appEvents.find((e) => e.id === "app-submitted:a1");
-  const a1Move = appEvents.find((e) => e.id === "app-move:a1");
-  assert.equal(a1Sub.date, "2026-12-18");
-  assert.equal(a1Sub.title, "Application submitted");
-  assert.equal(a1Move.date, "2027-01-10");
-  assert.equal(a1Move.title, "Requested move-in");
-  // Rejected application keeps submitted history (muted) but omits requested move-in
-  const a2Sub = appEvents.find((e) => e.id === "app-submitted:a2");
-  assert.equal(a2Sub.tone, "muted");
-  assert.equal(appEvents.some((e) => e.id === "app-move:a2"), false);
-
-  // Leases: month-to-month sentinel 9999-12-31 is never emitted; monthly_from IS emitted
+  // Leases: month-to-month sentinel 9999-12-31 is never emitted; monthly_from IS emitted; expiring <=30d is urgent
   const leaseEvents = buildCalendarEvents(hostCtx, "Leases", "2026-12-22");
   assertContract(leaseEvents);
   assert.equal(leaseEvents.some((e) => e.id === "lease-end:l2"), false);
   const l2Monthly = leaseEvents.find((e) => e.id === "lease-monthly:l2");
   assert.equal(l2Monthly.date, "2026-06-01");
   assert.equal(l2Monthly.title, "Month-to-month begins");
+  const l1End = leaseEvents.find((e) => e.id === "lease-end:l1");
+  assert.equal(l1End.date, "2027-01-15");
+  assert.equal(l1End.status, "Expiring");
+  assert.equal(l1End.tone, "urgent");
+  assert.equal(l1End.action.title, "Lease details");
 
-  // Tenants section
-  const tenantEvents = buildCalendarEvents(hostCtx, "Tenants", "2026-12-22");
-  assertContract(tenantEvents);
-  assert.ok(tenantEvents.some((e) => e.title === "Tenant move-in"));
-
-  // Maintenance: resolved ONLY on real resolved_at date, never invented
-  const maintEvents = buildCalendarEvents(hostCtx, "Maintenance", "2026-12-22");
-  assertContract(maintEvents);
-  assert.equal(maintEvents.some((e) => e.id === "repair-reported:rep-2"), true);
-  assert.equal(maintEvents.some((e) => e.id === "repair-resolved:rep-2"), false);
-  const rep3Resolved = maintEvents.find((e) => e.id === "repair-resolved:rep-3");
-  assert.equal(rep3Resolved.date, "2026-12-06");
-  assert.equal(rep3Resolved.tone, "positive");
-
-  // Expenses: incurred dates + account subtitle
-  const expEvents = buildCalendarEvents(hostCtx, "Expenses", "2026-12-22");
-  assertContract(expEvents);
-  assert.equal(expEvents.length, 2);
-  assert.equal(expEvents[0].amount, 185.5);
-  assert.match(expEvents[0].subtitle, /Repairs and maintenance/);
-
-  // Listings: channel check alerts, real listed_days date, upcoming lease turnover
-  const listEvents = buildCalendarEvents(hostCtx, "Listings", "2026-12-22");
-  assertContract(listEvents);
-  const withdrawAd = listEvents.find((e) => e.id === "listing-check:p1:Zillow");
-  assert.equal(withdrawAd.title, "Zillow ad");
-  assert.equal(withdrawAd.status, "Withdraw");
-  assert.equal(withdrawAd.tone, "urgent");
-  assert.equal(withdrawAd.action.title, "Property details");
-  const updateAd = listEvents.find((e) => e.id === "listing-check:p2:Apartments.com");
-  assert.equal(updateAd.title, "Apartments.com ad");
-  assert.equal(updateAd.status, "Update");
-  assert.equal(updateAd.tone, "urgent");
-  const listedLive = listEvents.find((e) => e.id === "listing-live:p2");
-  assert.equal(listedLive.date, "2026-12-17"); // 2026-12-22 - 5 days
-  const turnover = listEvents.find((e) => e.id === "listing-turnover:p1:l1");
-  assert.equal(turnover.date, "2027-01-15");
-  assert.equal(turnover.title, "Lease ends");
-
-  // Documents: private host files incl unassigned, excluding renter-owned files
-  const docEvents = buildCalendarEvents(hostCtx, "Documents", "2026-12-22");
-  assertContract(docEvents);
-  assert.deepEqual(
-    docEvents.map((e) => e.id),
-    ["document:f1", "document:f-unassigned", "document:f-p3"],
-  );
-  assert.equal(docEvents.every((e) => !("action" in e)), true);
+  // Complex Leasing: distinguishes submitted vs desired move-in and omits move-in for rejected applications
+  const complexCtx = { ...hostCtx, complex: data.complexes[0] };
+  const leasingEvents = buildCalendarEvents(complexCtx, "Leasing", "2026-12-22");
+  assertContract(leasingEvents);
+  const a1Sub = leasingEvents.find((e) => e.id === "app-submitted:a1");
+  const a1Move = leasingEvents.find((e) => e.id === "app-move:a1");
+  assert.equal(a1Sub.date, "2026-12-18");
+  assert.equal(a1Sub.title, "Application submitted");
+  assert.equal(a1Move.date, "2027-01-10");
+  assert.equal(a1Move.title, "Requested move-in");
+  assert.equal(a1Move.action.title, "Application");
+  const a2Sub = leasingEvents.find((e) => e.id === "app-submitted:a2");
+  assert.equal(a2Sub.tone, "muted");
+  assert.equal(leasingEvents.some((e) => e.id === "app-move:a2"), false);
 });
 
 test("scoped complex strictly isolates all arrays incl raw ctx.data.* and rejects non-complex sections", () => {
@@ -855,12 +726,25 @@ test("scoped complex strictly isolates all arrays incl raw ctx.data.* and reject
     props: hostCtx.props, // deliberately includes p3!
   };
 
-  // Non-complex sections must return []
-  for (const disallowed of ["Overview", "Tenants", "Applications", "Leases", "Payments", "Books"]) {
+  // Non-complex and removed complex tabs must return []
+  for (const disallowed of [
+    "Overview",
+    "Tenants",
+    "Applications",
+    "Leases",
+    "Payments",
+    "Books",
+    "Units",
+    "Listings",
+    "Maintenance",
+    "Expenses",
+    "Documents",
+    "Insights",
+  ]) {
     assert.deepEqual(buildCalendarEvents(complexCtx, disallowed, "2026-12-22"), []);
   }
 
-  for (const sec of ["Units", "Rent roll", "Leasing", "Listings", "Maintenance", "Expenses", "Documents"]) {
+  for (const sec of ["Rent roll", "Leasing"]) {
     const events = buildCalendarEvents(complexCtx, sec, "2026-12-22");
     assertContract(events);
     for (const e of events) {
@@ -874,21 +758,11 @@ test("scoped complex strictly isolates all arrays incl raw ctx.data.* and reject
     }
   }
 
-  // Complex Documents must exclude unassigned host files and other complex files
-  const complexDocs = buildCalendarEvents(complexCtx, "Documents", "2026-12-22");
-  assert.deepEqual(
-    complexDocs.map((e) => e.id),
-    ["document:f1"],
-  );
-
-  // Complex Units uses "Unit 101" concise unit label
-  const unitEvents = buildCalendarEvents(complexCtx, "Units", "2026-12-22");
-  assert.ok(unitEvents.some((e) => e.subtitle.startsWith("Unit 101")));
-
-  // Complex Rent roll includes pay-1 (p1) and excludes pay-2 (p3)
+  // Complex Rent roll uses concise "Unit 101" label, includes pay-1 (p1), and excludes pay-2 (p3)
   const rollEvents = buildCalendarEvents(complexCtx, "Rent roll", "2026-12-22");
   assert.equal(rollEvents.length, 4);
   assert.ok(rollEvents.every((e) => e.action.item.payment_id === "pay-1"));
+  assert.ok(rollEvents.some((e) => e.subtitle.startsWith("Unit 101")));
 
   // Complex Leasing combines leases + applications for p1/p2 only
   const leasingEvents = buildCalendarEvents(complexCtx, "Leasing", "2026-12-22");
@@ -916,13 +790,16 @@ test("renter isolation blocks host/complex sections, other users' data, and all 
     expenses: data.expenses,
   };
 
-  // Disallowed sections return []
+  // Disallowed and removed sections return []
   for (const blocked of [
     "Overview",
     "Listings",
     "Tenants",
+    "Applications",
     "Books",
     "Expenses",
+    "Maintenance",
+    "Documents",
     "Units",
     "Rent roll",
     "Leasing",
@@ -933,7 +810,7 @@ test("renter isolation blocks host/complex sections, other users' data, and all 
 
   // Even if complex is somehow set on renter, return []
   assert.deepEqual(
-    buildCalendarEvents({ ...renterCtx, complex: data.complexes[0] }, "Documents", "2026-12-22"),
+    buildCalendarEvents({ ...renterCtx, complex: data.complexes[0] }, "Payments", "2026-12-22"),
     [],
   );
 
@@ -957,26 +834,6 @@ test("renter isolation blocks host/complex sections, other users' data, and all 
   assertContract(leaseEvents);
   assert.ok(leaseEvents.every((e) => e.action.item.lease_id === "l1"));
 
-  // Renter Applications: only a1
-  const appEvents = buildCalendarEvents(renterCtx, "Applications", "2026-12-22");
-  assertContract(appEvents);
-  assert.ok(appEvents.every((e) => e.action.item.application_id === "a1"));
-
-  // Renter Maintenance: only rep-1 and rep-3 (reported by renter1)
-  const maintEvents = buildCalendarEvents(renterCtx, "Maintenance", "2026-12-22");
-  assertContract(maintEvents);
-  assert.deepEqual(
-    maintEvents.map((e) => e.id),
-    ["repair-reported:rep-3", "repair-resolved:rep-3", "repair-reported:rep-1"],
-  );
-
-  // Renter Documents: only f-renter1 (never host files or renter2's files)
-  const docEvents = buildCalendarEvents(renterCtx, "Documents", "2026-12-22");
-  assertContract(docEvents);
-  assert.deepEqual(
-    docEvents.map((e) => e.id),
-    ["document:f-renter1"],
-  );
 });
 
 test("date rollover across year boundaries, leap years, and invalid dates", () => {
@@ -1054,32 +911,54 @@ test("date rollover across year boundaries, leap years, and invalid dates", () =
     },
   };
 
-  // On 2026-12-31: c1 is Due (not urgent), b1 is within 7 days across year rollover (urgent), l1 ends in 5 days (urgent)
-  const dec31 = buildCalendarEvents(ctx, "Overview", "2026-12-31");
-  assertContract(dec31);
-  assert.equal("status" in dec31.find((e) => e.id === "due-resident:c1"), false);
-  assert.equal("tone" in dec31.find((e) => e.id === "due-resident:c1"), false);
-  assert.equal(dec31.find((e) => e.id === "bill-due:b1").tone, "urgent");
-  assert.equal(dec31.find((e) => e.id === "lease-end:l1").tone, "urgent");
-  assert.equal(dec31.some((e) => /l-bad/.test(e.id)), false);
+  // On 2026-12-31: c1 is Due (not urgent), l1 ends in 5 days across year rollover (urgent), invalid l-bad omitted
+  const dec31Pay = buildCalendarEvents(ctx, "Payments", "2026-12-31");
+  assertContract(dec31Pay);
+  assert.equal("status" in dec31Pay.find((e) => e.id === "due-resident:c1"), false);
+  assert.equal("tone" in dec31Pay.find((e) => e.id === "due-resident:c1"), false);
+
+  const dec31Leases = buildCalendarEvents(ctx, "Leases", "2026-12-31");
+  assertContract(dec31Leases);
+  assert.equal(dec31Leases.find((e) => e.id === "lease-end:l1").tone, "urgent");
+  assert.equal(dec31Leases.some((e) => /l-bad/.test(e.id)), false);
 
   // Roll over to 2027-01-01: c1 becomes Overdue + urgent
-  const jan1 = buildCalendarEvents(ctx, "Overview", "2027-01-01");
-  assertContract(jan1);
-  assert.equal(jan1.find((e) => e.id === "due-resident:c1").status, "Overdue");
-  assert.equal(jan1.find((e) => e.id === "due-resident:c1").tone, "urgent");
+  const jan1Pay = buildCalendarEvents(ctx, "Payments", "2027-01-01");
+  assertContract(jan1Pay);
+  assert.equal(jan1Pay.find((e) => e.id === "due-resident:c1").status, "Overdue");
+  assert.equal(jan1Pay.find((e) => e.id === "due-resident:c1").tone, "urgent");
 
-  // Leap year lookback: 2028-03-02 minus 2 days = 2028-02-29, minus 3 days = 2028-02-28
-  const leapListing = buildCalendarEvents(
+  // Leap year date 2028-02-29 is valid and preserved; 2027-02-29 is rejected
+  const leapLeases = buildCalendarEvents(
     {
       ...ctx,
-      props: [{ ...ctx.props[0], listed_days: 2 }],
+      leases: [
+        {
+          lease_id: "l-leap-ok",
+          property_id: "p1",
+          host_id: hostId,
+          guest_id: "g1",
+          tenant: "Leap OK",
+          start_date: "2028-02-29",
+          end_date: "2029-02-28",
+        },
+        {
+          lease_id: "l-leap-bad",
+          property_id: "p1",
+          host_id: hostId,
+          guest_id: "g2",
+          tenant: "Leap Bad",
+          start_date: "2027-02-29",
+          end_date: "2028-02-28",
+        },
+      ],
     },
-    "Listings",
+    "Leases",
     "2028-03-02",
   );
-  assertContract(leapListing);
-  assert.equal(leapListing.find((e) => e.id === "listing-live:p1").date, "2028-02-29");
+  assertContract(leapLeases);
+  assert.equal(leapLeases.find((e) => e.id === "lease-start:l-leap-ok").date, "2028-02-29");
+  assert.equal(leapLeases.some((e) => e.id === "lease-start:l-leap-bad"), false);
 });
 
 test("cent correctness eliminates floating-point drift across dues, splits, bills, and books", () => {
@@ -1139,14 +1018,7 @@ test("cent correctness eliminates floating-point drift across dues, splits, bill
     },
   };
 
-  // Overview split dues: 300.10 resident + 300.11 agency = 600.21 (exact, no float drift, no mixed attribution)
-  const ov = buildCalendarEvents(ctx, "Overview", "2026-12-22");
-  assertContract(ov);
-  assert.equal(ov.find((e) => e.id === "due-resident:c-cents").amount, 300.1);
-  assert.equal(ov.find((e) => e.id === "due-agency:c-cents").amount, 300.11);
-  assert.equal(ov.find((e) => e.id === "bill-due:b-cents").amount, 600.66);
-
-  // Payments split dues & receipts sum to 1250.33 exact
+  // Payments split dues & receipts sum to 1250.33 exact (no float drift, no mixed attribution)
   const pay = buildCalendarEvents(ctx, "Payments", "2026-12-22");
   assertContract(pay);
   assert.equal(pay.find((e) => e.id === "due-resident:c-cents").amount, 300.1);
@@ -1176,37 +1048,57 @@ test("fail-closed isolation: complex ID wins over same building name, unknown co
     is_available: true,
     occupied: false,
     booked: false,
-    listed_since: "2026-12-10",
+  };
+  const sameNameLease = {
+    lease_id: "l-dup",
+    property_id: "p-dup",
+    host_id: hostId,
+    guest_id: renter1,
+    tenant: "Dup Tenant",
+    start_date: "2026-12-01",
+    end_date: "2027-11-30",
+    rent_amount: 1800,
+  };
+  const sameNameCharge = {
+    payment_id: "pay-dup",
+    lease_id: "l-dup",
+    property_id: "p-dup",
+    host_id: hostId,
+    guest_id: renter1,
+    payment_type: "Rent",
+    payment_status: "PENDING",
+    payment_date: "2026-12-01",
+    amount: 1800,
+    resident_due: 1800,
+    receipts: [],
   };
   const dupCtx = {
     ...hostCtx,
     complex: { id: "c1", building: "Oak Court" },
     props: [...hostCtx.props, sameNameProp],
+    leases: [...hostCtx.leases, sameNameLease],
+    charges: [...hostCtx.charges, sameNameCharge],
     data: {
       ...data,
       groups: [
         ...data.groups,
         { property_id: "p-dup", complex_id: "c1-other", building: "Oak Court", unit: "901" },
       ],
-      files: [
-        ...data.files,
-        { id: "f-dup", owner_id: hostId, property_id: "p-dup", name: "Dup Building Doc.pdf", category: "Other", created: "2026-12-18" },
-      ],
     },
   };
-  const dupListings = buildCalendarEvents(dupCtx, "Listings", "2026-12-22");
-  assertContract(dupListings);
-  assert.equal(dupListings.some((e) => e.action?.item?.property_id === "p-dup"), false);
-  const dupDocs = buildCalendarEvents(dupCtx, "Documents", "2026-12-22");
-  assertContract(dupDocs);
-  assert.equal(dupDocs.some((e) => e.id === "document:f-dup"), false);
+  const dupRoll = buildCalendarEvents(dupCtx, "Rent roll", "2026-12-22");
+  assertContract(dupRoll);
+  assert.equal(dupRoll.some((e) => e.action?.item?.property_id === "p-dup"), false);
+  const dupLeasing = buildCalendarEvents(dupCtx, "Leasing", "2026-12-22");
+  assertContract(dupLeasing);
+  assert.equal(dupLeasing.some((e) => e.action?.item?.property_id === "p-dup"), false);
 
   // 2. Unknown complex.id MUST fail closed (never fall back to other properties or same building name!)
   const unknownComplexCtx = {
     ...hostCtx,
     complex: { id: "c-nonexistent", building: "Oak Court" },
   };
-  for (const sec of ["Units", "Rent roll", "Leasing", "Listings", "Maintenance", "Expenses", "Documents"]) {
+  for (const sec of ["Rent roll", "Leasing"]) {
     assert.deepEqual(buildCalendarEvents(unknownComplexCtx, sec, "2026-12-22"), []);
   }
 
@@ -1217,7 +1109,7 @@ test("fail-closed isolation: complex ID wins over same building name, unknown co
     me: undefined,
     data: { ...data, me: [] },
   };
-  assert.deepEqual(buildCalendarEvents(noAuthHost, "Overview", "2026-12-22"), []);
+  assert.deepEqual(buildCalendarEvents(noAuthHost, "Leases", "2026-12-22"), []);
   assert.deepEqual(buildCalendarEvents(noAuthHost, "Payments", "2026-12-22"), []);
 
   const noAuthRenter = {
@@ -1228,9 +1120,8 @@ test("fail-closed isolation: complex ID wins over same building name, unknown co
     leases: data.leases,
     applications: data.applications,
     charges: data.payments,
-    repairs: data.repairs,
   };
-  for (const sec of ["Applications", "Leases", "Payments", "Maintenance", "Documents"]) {
+  for (const sec of ["Leases", "Payments"]) {
     assert.deepEqual(buildCalendarEvents(noAuthRenter, sec, "2026-12-22"), []);
   }
 
@@ -1239,7 +1130,7 @@ test("fail-closed isolation: complex ID wins over same building name, unknown co
   assert.ok(buildCalendarEvents(authedRenter, "Payments", "2026-12-22").length > 0);
 });
 
-test("Overview and Units separate resident overdue vs agency pending check without mixed attribution, double counting, or paid receipts", () => {
+test("Payments and complex Rent roll separate resident overdue vs agency pending check without mixed attribution or double counting", () => {
   const hostId = "h-meridian";
   const properties = [
     { property_id: "p201", host_id: hostId, name: "The Meridian · 201", rent_amount: 2600 },
@@ -1300,8 +1191,8 @@ test("Overview and Units separate resident overdue vs agency pending check witho
   };
 
   for (const [label, runCtx, section] of [
-    ["Overview", ctx, "Overview"],
-    ["Units", { ...ctx, complex: { id: "c-meridian", building: "The Meridian" } }, "Units"],
+    ["Payments", ctx, "Payments"],
+    ["Rent roll", { ...ctx, complex: { id: "c-meridian", building: "The Meridian" } }, "Rent roll"],
   ]) {
     const events = buildCalendarEvents(runCtx, section, "2026-12-22");
     assertContract(events);
@@ -1405,10 +1296,10 @@ test("partial pending checks, cents, future rent scheduling, and renter isolatio
     data: { properties, leases, payments: charges },
   };
 
-  // Overview: exact split on Dec 1 (resident $500.20 overdue, uncovered agency $300.10 overdue, pending check $500.12 non-urgent)
-  const ov = buildCalendarEvents(hostCtx, "Overview", "2026-12-22");
-  assertContract(ov);
-  const dec1 = ov.filter((e) => e.date === "2026-12-01");
+  // Payments: exact split on Dec 1 (resident $500.20 overdue, uncovered agency $300.10 overdue, pending check $500.12 non-urgent)
+  const pay = buildCalendarEvents(hostCtx, "Payments", "2026-12-22");
+  assertContract(pay);
+  const dec1 = pay.filter((e) => e.date === "2026-12-01");
   assert.deepEqual(
     dec1.map((e) => [e.id, e.amount, e.status, e.tone ?? null]),
     [
@@ -1419,14 +1310,12 @@ test("partial pending checks, cents, future rent scheduling, and renter isolatio
   );
 
   // Payments total for pay-partial-check MUST equal 1600.55 exact (500.20 + 300.10 + 500.12 + 100.02 + 200.11)
-  const pay = buildCalendarEvents(hostCtx, "Payments", "2026-12-22");
-  assertContract(pay);
   const partialEvents = pay.filter((e) => e.action?.item?.payment_id === "pay-partial-check");
   const sumCents = partialEvents.reduce((s, e) => s + Math.round(e.amount * 100), 0);
   assert.equal(sumCents, 160055);
 
   // Jan 1 future rent (no pending check): both Scheduled, resident ordered before agency even though "County Housing" < "Zoe Patel"
-  const jan1 = ov.filter((e) => e.date === "2027-01-01");
+  const jan1 = pay.filter((e) => e.date === "2027-01-01");
   assert.deepEqual(
     jan1.map((e) => [e.id, e.amount, e.status, e.tone ?? null]),
     [
@@ -1436,7 +1325,7 @@ test("partial pending checks, cents, future rent scheduling, and renter isolatio
   );
 
   // Feb 1 future rent (genuine check): resident Scheduled, agency Check pending (never urgent)
-  const feb1 = ov.filter((e) => e.date === "2027-02-01");
+  const feb1 = pay.filter((e) => e.date === "2027-02-01");
   assert.deepEqual(
     feb1.map((e) => [e.id, e.amount, e.status, e.tone ?? null]),
     [

@@ -277,3 +277,35 @@ test("visibleGrowthSeries and toggleGrowthSeries never leave incomplete financin
   assert.deepEqual(twoHidden, ["value", "debt"]);
   assert.deepEqual(toggleGrowthSeries(twoHidden, "equity", true), ["value", "debt"]);
 });
+
+test("buildGrowthTimeline and visibleGrowthSeries omit debt series when no loans are outstanding", () => {
+  const cashOnly = buildGrowthTimeline([cashRecord], "2026-06-15", 12, 2);
+  assert.equal(cashOnly.complete, true);
+  assert.equal(cashOnly.hasDebt, false);
+  assert.deepEqual(visibleGrowthSeries([], true, cashOnly.hasDebt), [
+    "value",
+    "equity",
+  ]);
+  assert.deepEqual(toggleGrowthSeries([], "debt", true, cashOnly.hasDebt), []);
+
+  const withLoan = buildGrowthTimeline(
+    [fixedRecord, cashRecord],
+    "2026-06-15",
+    12,
+    2,
+  );
+  assert.equal(withLoan.complete, true);
+  assert.equal(withLoan.hasDebt, true);
+  assert.deepEqual(visibleGrowthSeries([], true, withLoan.hasDebt), [
+    "value",
+    "equity",
+    "debt",
+  ]);
+
+  const unknownOnly = buildGrowthTimeline([unknownRecord], "2026-06-15", 12, 2);
+  assert.equal(unknownOnly.complete, false);
+  assert.equal(unknownOnly.hasDebt, false);
+  assert.deepEqual(visibleGrowthSeries([], false, unknownOnly.hasDebt), [
+    "value",
+  ]);
+});

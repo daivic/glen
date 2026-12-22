@@ -3,36 +3,11 @@ import { formatUnitName } from "./displayUnitName.js";
 const DAY_MS = 86400000;
 const MONTH_TO_MONTH_SENTINEL = "9999-12-31";
 
-const HOST_PORTFOLIO_SECTIONS = new Set([
-  "Overview",
-  "Listings",
-  "Tenants",
-  "Applications",
-  "Leases",
-  "Payments",
-  "Books",
-  "Expenses",
-  "Maintenance",
-  "Documents",
-]);
+const HOST_PORTFOLIO_SECTIONS = new Set(["Leases", "Payments"]);
 
-const HOST_COMPLEX_SECTIONS = new Set([
-  "Units",
-  "Rent roll",
-  "Leasing",
-  "Listings",
-  "Maintenance",
-  "Expenses",
-  "Documents",
-]);
+const HOST_COMPLEX_SECTIONS = new Set(["Rent roll", "Leasing"]);
 
-const RENTER_SECTIONS = new Set([
-  "Applications",
-  "Leases",
-  "Payments",
-  "Maintenance",
-  "Documents",
-]);
+const RENTER_SECTIONS = new Set(["Leases", "Payments"]);
 
 const TONE_RANK = { urgent: 0, normal: 1, positive: 2, muted: 3 };
 
@@ -87,15 +62,6 @@ function daysBetween(fromIso, toIso) {
   return Math.round((toUtcMs(toIso) - toUtcMs(fromIso)) / DAY_MS);
 }
 
-function addDays(isoDate, deltaDays) {
-  if (!isoDate || !Number.isInteger(deltaDays)) return null;
-  const dt = new Date(toUtcMs(isoDate) + deltaDays * DAY_MS);
-  const year = String(dt.getUTCFullYear()).padStart(4, "0");
-  const month = String(dt.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(dt.getUTCDate()).padStart(2, "0");
-  return parseIsoDate(`${year}-${month}-${day}`);
-}
-
 function joinParts(...parts) {
   return parts
     .map((p) => (p == null ? "" : String(p).trim()))
@@ -141,21 +107,6 @@ function formatAppStatus(status) {
   return APP_STATUS_LABELS[String(status).toUpperCase()] || String(status);
 }
 
-function propertyStatus(p) {
-  if (!p) return "";
-  if (p.occupied) return "Occupied";
-  if (p.booked) return "Reserved";
-  if (p.is_available) return "Vacant";
-  return "Off market";
-}
-
-function listingAlert(p, c) {
-  if (!p || !c || c.status !== "Live") return "";
-  if (p.booked) return "Withdraw";
-  if (c.stale) return "Update";
-  return "";
-}
-
 function isRentCharge(c) {
   return String(c?.payment_type || "").toLowerCase() === "rent";
 }
@@ -177,16 +128,6 @@ function residentDueCentsOf(c) {
 function agencyDueCentsOf(c) {
   if (!c) return 0;
   return Math.max(0, toCents(c.assistance) - toCents(c.agency_paid));
-}
-
-function billBalanceCentsOf(b) {
-  if (!b || b.voided || String(b.status || "").toLowerCase() === "void") {
-    return 0;
-  }
-  if (b.balance != null && Number.isFinite(Number(b.balance))) {
-    return Math.max(0, toCents(b.balance));
-  }
-  return Math.max(0, toCents(b.amount) - toCents(b.paid));
 }
 
 function leaseState(lease, businessToday) {
@@ -258,11 +199,6 @@ function buildScope(ctx) {
     if (g && g.property_id) groupByProp.set(g.property_id, g);
   }
 
-  const accountByCode = new Map();
-  for (const a of Array.isArray(data.chart) ? data.chart : []) {
-    if (a && a.code) accountByCode.set(a.code, a.name || a.code);
-  }
-
   const matchesHostOwner = (record) =>
     record?.host_id == null || record.host_id === userId;
 
@@ -292,9 +228,9 @@ function buildScope(ctx) {
     : Array.isArray(data.applications)
       ? data.applications
       : [];
-  const applications = rawApplications.filter((a) =>
-    isHost ? inHostScope(a) : Boolean(a && matchesRenterOwner(a)),
-  );
+  const applications = isHost
+    ? rawApplications.filter((a) => inHostScope(a))
+    : [];
 
   const rawCharges = Array.isArray(ctx?.charges)
     ? ctx.charges
@@ -311,67 +247,6 @@ function buildScope(ctx) {
     }
     return matchesRenterOwner(c);
   });
-  const chargeById = new Map();
-  for (const c of charges) {
-    if (c.payment_id) chargeById.set(c.payment_id, c);
-  }
-
-  const rawRepairs = Array.isArray(ctx?.repairs)
-    ? ctx.repairs
-    : Array.isArray(data.repairs)
-      ? data.repairs
-      : [];
-  const repairs = rawRepairs.filter((r) => {
-    if (!r) return false;
-    if (isHost) return inHostScope(r);
-    return r.reporter === userId && r.host_id !== userId;
-  });
-
-  const rawExpenses = Array.isArray(ctx?.expenses)
-    ? ctx.expenses
-    : Array.isArray(data.expenses)
-      ? data.expenses
-      : [];
-  const expenses = isHost ? rawExpenses.filter((e) => inHostScope(e)) : [];
-  const expenseById = new Map();
-  for (const e of expenses) {
-    if (e.id) expenseById.set(e.id, e);
-  }
-
-  const bills =
-    isHost && Array.isArray(data.bills)
-      ? data.bills.filter((b) => inHostScope(b))
-      : [];
-
-  const book =
-    isHost && Array.isArray(data.book)
-      ? data.book.filter((e) => inHostScope(e))
-      : [];
-
-  const channels =
-    isHost && Array.isArray(data.channels)
-      ? data.channels.filter((c) => c && allowedPropIds.has(c.property_id))
-      : [];
-
-  const renterPropIds = new Set();
-  if (!isHost) {
-    for (const l of leases) if (l.property_id) renterPropIds.add(l.property_id);
-    for (const a of applications) if (a.property_id) renterPropIds.add(a.property_id);
-    for (const r of repairs) if (r.property_id) renterPropIds.add(r.property_id);
-  }
-
-  const files = Array.isArray(data.files)
-    ? data.files.filter((f) => {
-        if (!f) return false;
-        if (f.owner_id != null && f.owner_id !== userId) return false;
-        if (isHost) {
-          if (complex) return Boolean(f.property_id && allowedPropIds.has(f.property_id));
-          return !f.property_id || allowedPropIds.has(f.property_id);
-        }
-        return !f.property_id || renterPropIds.has(f.property_id);
-      })
-    : [];
-
   function propertyName(record) {
     const pid =
       record?.property_id ||
@@ -404,15 +279,6 @@ function buildScope(ctx) {
     leaseById,
     applications,
     charges,
-    chargeById,
-    repairs,
-    expenses,
-    expenseById,
-    bills,
-    book,
-    channels,
-    files,
-    accountByCode,
     propertyName,
     tenantName,
   };
@@ -614,11 +480,7 @@ function buildPaymentEvents(scope, businessToday, { rentOnly = false } = {}) {
   return out;
 }
 
-function buildLeaseEvents(
-  scope,
-  businessToday,
-  { operationalOnly = false, tenantStyle = false } = {},
-) {
+function buildLeaseEvents(scope, businessToday) {
   const out = [];
   for (const l of scope.leases) {
     const place = scope.propertyName(l);
@@ -627,13 +489,13 @@ function buildLeaseEvents(
     const leaseKey = l.lease_id || `${l.property_id}:${l.start_date || ""}`;
 
     const startDate = parseIsoDate(l.start_date);
-    if (startDate && (!operationalOnly || !businessToday || startDate >= businessToday)) {
+    if (startDate) {
       out.push(
         makeEvent({
           id: `lease-start:${leaseKey}`,
           date: startDate,
           kind: "lease",
-          title: tenantStyle ? "Tenant move-in" : "Lease starts",
+          title: "Lease starts",
           subtitle,
           status: state,
           tone:
@@ -648,11 +510,7 @@ function buildLeaseEvents(
     }
 
     const monthlyFrom = parseIsoDate(l.monthly_from);
-    if (
-      monthlyFrom &&
-      monthlyFrom !== startDate &&
-      (!operationalOnly || !businessToday || monthlyFrom >= businessToday)
-    ) {
+    if (monthlyFrom && monthlyFrom !== startDate) {
       out.push(
         makeEvent({
           id: `lease-monthly:${leaseKey}`,
@@ -669,7 +527,7 @@ function buildLeaseEvents(
 
     const endRaw = l.final_day || l.end_date;
     const endDate = parseIsoDate(endRaw);
-    if (endDate && (!operationalOnly || !businessToday || endDate >= businessToday)) {
+    if (endDate) {
       const daysLeft = businessToday ? daysBetween(businessToday, endDate) : null;
       const isExpired = Boolean(businessToday && endDate < businessToday);
       const isExpiring = Boolean(!isExpired && daysLeft != null && daysLeft <= 30);
@@ -680,11 +538,7 @@ function buildLeaseEvents(
           id: `lease-end:${leaseKey}`,
           date: endDate,
           kind: "lease",
-          title: isMoveOut
-            ? tenantStyle
-              ? "Tenant move-out"
-              : "Scheduled move-out"
-            : "Lease ends",
+          title: isMoveOut ? "Scheduled move-out" : "Lease ends",
           subtitle,
           status: isMoveOut
             ? isExpired
@@ -706,38 +560,35 @@ function buildLeaseEvents(
   return out;
 }
 
-function buildApplicationEvents(scope, { moveOnly = false } = {}) {
+function buildApplicationEvents(scope) {
   const out = [];
   for (const a of scope.applications) {
     const rawStatus = String(a.status || "").toUpperCase();
     const isInactive = rawStatus === "REJECTED" || rawStatus === "WITHDRAWN";
-    if (moveOnly && isInactive) continue;
 
     const statusLabel = formatAppStatus(a.status);
     const place = scope.propertyName(a);
     const subtitle = scope.isHost ? joinParts(place, a.name) : place;
     const appKey = a.application_id || `${a.property_id}:${a.guest_id || ""}`;
 
-    if (!moveOnly) {
-      const submittedDate = parseIsoDate(a.submitted_at);
-      if (submittedDate) {
-        out.push(
-          makeEvent({
-            id: `app-submitted:${appKey}`,
-            date: submittedDate,
-            kind: "application",
-            title: "Application submitted",
-            subtitle,
-            status: statusLabel,
-            tone: isInactive
-              ? "muted"
-              : rawStatus === "APPROVED"
-                ? "positive"
-                : undefined,
-            action: { title: "Application", item: a },
-          }),
-        );
-      }
+    const submittedDate = parseIsoDate(a.submitted_at);
+    if (submittedDate) {
+      out.push(
+        makeEvent({
+          id: `app-submitted:${appKey}`,
+          date: submittedDate,
+          kind: "application",
+          title: "Application submitted",
+          subtitle,
+          status: statusLabel,
+          tone: isInactive
+            ? "muted"
+            : rawStatus === "APPROVED"
+              ? "positive"
+              : undefined,
+          action: { title: "Application", item: a },
+        }),
+      );
     }
 
     if (!isInactive) {
@@ -757,304 +608,6 @@ function buildApplicationEvents(scope, { moveOnly = false } = {}) {
         );
       }
     }
-  }
-  return out;
-}
-
-function buildBillDueEvents(scope, businessToday) {
-  const out = [];
-  for (const b of scope.bills) {
-    const balCents = billBalanceCentsOf(b);
-    if (balCents <= 0) continue;
-    const dueDate = parseIsoDate(b.due);
-    if (!dueDate) continue;
-
-    const daysLeft = businessToday ? daysBetween(businessToday, dueDate) : null;
-    const isOverdue = Boolean(businessToday && dueDate < businessToday);
-    const dueSoon = Boolean(!isOverdue && daysLeft != null && daysLeft <= 7);
-    const place = scope.propertyName(b);
-
-    out.push(
-      makeEvent({
-        id: `bill-due:${b.id || `${b.property_id}:${b.invoice || dueDate}`}`,
-        date: dueDate,
-        kind: "bill",
-        title: `${b.vendor || "Vendor"} bill due`,
-        subtitle: joinParts(place, b.title || b.invoice),
-        amount: fromCents(balCents),
-        status: isOverdue ? "Overdue" : b.status || "Open",
-        tone: isOverdue || dueSoon ? "urgent" : undefined,
-        action: { title: "Bill details", item: b },
-      }),
-    );
-  }
-  return out;
-}
-
-function buildBookPostedEvents(scope) {
-  const out = [];
-  for (const e of scope.book) {
-    const postedDate = parseIsoDate(e.posted);
-    if (!postedDate) continue;
-    const amtCents = toCents(e.amount);
-    if (amtCents === 0) continue;
-
-    const isOutflowKind = e.kind === "Expense" || e.kind === "Bank fee";
-    const isReversal = Boolean(e.reversal_of);
-    const place = scope.propertyName(e);
-
-    let action;
-    if (e.payment_id && scope.chargeById.has(e.payment_id)) {
-      action = { title: "Payment details", item: scope.chargeById.get(e.payment_id) };
-    } else if (e.expense_id && scope.expenseById.has(e.expense_id)) {
-      action = { title: "Expense", item: scope.expenseById.get(e.expense_id) };
-    }
-
-    out.push(
-      makeEvent({
-        id: `book-posted:${e.id || `${e.property_id}:${postedDate}:${e.kind}`}`,
-        date: postedDate,
-        kind: isOutflowKind ? "expense" : "payment",
-        title: e.kind || "Cash entry",
-        subtitle: joinParts(place, e.memo),
-        amount: fromCents(amtCents),
-        status: isReversal ? "Reversal" : e.line_id ? "Matched" : "Posted",
-        tone: isReversal ? "muted" : amtCents > 0 ? "positive" : undefined,
-        action,
-      }),
-    );
-  }
-  return out;
-}
-
-function buildExpenseEvents(scope) {
-  const out = [];
-  for (const e of scope.expenses) {
-    const incurredDate = parseIsoDate(e.incurred);
-    if (!incurredDate) continue;
-    const amtCents = toCents(e.amount);
-    const place = scope.propertyName(e);
-    const accountName = e.account ? scope.accountByCode.get(e.account) : "";
-
-    out.push(
-      makeEvent({
-        id: `expense:${e.id || `${e.property_id}:${incurredDate}:${e.title || ""}`}`,
-        date: incurredDate,
-        kind: "expense",
-        title: e.title || "Expense",
-        subtitle: joinParts(place, accountName),
-        amount: amtCents > 0 ? fromCents(amtCents) : undefined,
-        status: e.bill_id ? "Bill payment" : "Incurred",
-        action: { title: "Expense", item: e },
-      }),
-    );
-  }
-  return out;
-}
-
-function buildMaintenanceEvents(scope, { openOnly = false } = {}) {
-  const out = [];
-  for (const r of scope.repairs) {
-    const isResolved = r.status === "Resolved";
-    if (openOnly && isResolved) continue;
-
-    const place = scope.propertyName(r);
-    const subtitle = scope.isHost ? joinParts(place, r.name) : place;
-    const repairKey = r.id || r.repair_id || `${r.property_id}:${r.created || ""}`;
-
-    const createdDate = parseIsoDate(r.created);
-    if (createdDate) {
-      out.push(
-        makeEvent({
-          id: `repair-reported:${repairKey}`,
-          date: createdDate,
-          kind: "maintenance",
-          title: r.title || "Maintenance request",
-          subtitle,
-          status:
-            r.status === "Open" ? r.priority || "Open" : r.status || "Open",
-          tone: isResolved
-            ? "muted"
-            : r.priority === "Urgent"
-              ? "urgent"
-              : undefined,
-          action: { title: "Request details", item: r },
-        }),
-      );
-    }
-
-    if (!openOnly) {
-      const resolvedDate = parseIsoDate(
-        r.resolved_at || r.resolved_on || r.resolved,
-      );
-      if (resolvedDate) {
-        out.push(
-          makeEvent({
-            id: `repair-resolved:${repairKey}`,
-            date: resolvedDate,
-            kind: "maintenance",
-            title: r.title || "Maintenance request",
-            subtitle,
-            status: "Resolved",
-            tone: "positive",
-            action: { title: "Request details", item: r },
-          }),
-        );
-      }
-    }
-  }
-  return out;
-}
-
-function buildListingEvents(scope, businessToday) {
-  const out = [];
-
-  for (const c of scope.channels) {
-    const p = scope.propById.get(c.property_id);
-    if (!p) continue;
-    const checkedDate = parseIsoDate(c.checked);
-    if (!checkedDate) continue;
-
-    const alert = listingAlert(p, c);
-    const place = scope.propertyName(p);
-
-    out.push(
-      makeEvent({
-        id: `listing-check:${p.property_id}:${c.channel || "ad"}`,
-        date: checkedDate,
-        kind: "listing",
-        title: `${c.channel || "External"} ad`,
-        subtitle: place,
-        status: alert || c.status || "Checked",
-        tone: alert
-          ? "urgent"
-          : c.status === "Live"
-            ? "positive"
-            : "muted",
-        action: { title: "Property details", item: p },
-      }),
-    );
-  }
-
-  const leasesByProp = new Map();
-  for (const l of scope.leases) {
-    if (!l.property_id) continue;
-    if (!leasesByProp.has(l.property_id)) leasesByProp.set(l.property_id, []);
-    leasesByProp.get(l.property_id).push(l);
-  }
-
-  for (const p of scope.props) {
-    const place = scope.propertyName(p);
-    const isLive = Boolean(p.is_available && !p.booked);
-
-    const explicitAvail = parseIsoDate(
-      p.available_date || p.available_on || p.available_from,
-    );
-    if (explicitAvail) {
-      out.push(
-        makeEvent({
-          id: `listing-available:${p.property_id}`,
-          date: explicitAvail,
-          kind: "listing",
-          title: "Unit available",
-          subtitle: place,
-          status: propertyStatus(p),
-          tone: isLive ? "positive" : undefined,
-          action: { title: "Property details", item: p },
-        }),
-      );
-    }
-
-    if (isLive) {
-      const listedDate =
-        parseIsoDate(p.listed_since) ||
-        (businessToday &&
-        Number.isInteger(p.listed_days) &&
-        p.listed_days >= 0
-          ? addDays(businessToday, -p.listed_days)
-          : null);
-      if (listedDate) {
-        out.push(
-          makeEvent({
-            id: `listing-live:${p.property_id}`,
-            date: listedDate,
-            kind: "listing",
-            title: "Listed on Glen",
-            subtitle: place,
-            status: "Live",
-            tone: "positive",
-            action: { title: "Property details", item: p },
-          }),
-        );
-      }
-    }
-
-    if (!explicitAvail) {
-      const unitLeases = leasesByProp.get(p.property_id) || [];
-      const hasOpenTerm = unitLeases.some(
-        (l) => !l.final_day && l.end_date === MONTH_TO_MONTH_SENTINEL,
-      );
-      if (!hasOpenTerm) {
-        let latest = null;
-        for (const l of unitLeases) {
-          const endDate = parseIsoDate(l.final_day || l.end_date);
-          if (!endDate) continue;
-          if (businessToday && endDate < businessToday) continue;
-          if (!latest || endDate > latest.endDate) {
-            latest = { lease: l, endDate };
-          }
-        }
-        if (latest) {
-          const daysLeft = businessToday
-            ? daysBetween(businessToday, latest.endDate)
-            : null;
-          const isSoon = daysLeft != null && daysLeft <= 30;
-          out.push(
-            makeEvent({
-              id: `listing-turnover:${p.property_id}:${latest.lease.lease_id || latest.endDate}`,
-              date: latest.endDate,
-              kind: "listing",
-              title: latest.lease.final_day
-                ? "Scheduled move-out"
-                : "Lease ends",
-              subtitle: joinParts(place, latest.lease.tenant),
-              status: latest.lease.final_day
-                ? isSoon
-                  ? "Soon"
-                  : undefined
-                : isSoon
-                  ? "Expiring"
-                  : "Upcoming",
-              tone: isSoon ? "urgent" : undefined,
-              action: { title: "Property details", item: p },
-            }),
-          );
-        }
-      }
-    }
-  }
-
-  return out;
-}
-
-function buildDocumentEvents(scope) {
-  const out = [];
-  for (const f of scope.files) {
-    const createdDate = parseIsoDate(f.created);
-    if (!createdDate) continue;
-    const place = scope.propertyName(f) || "Private";
-
-    out.push(
-      makeEvent({
-        id: `document:${f.id || `${f.property_id || "private"}:${createdDate}:${f.name || ""}`}`,
-        date: createdDate,
-        kind: "document",
-        title: f.name || "Document uploaded",
-        subtitle: place,
-        status: f.category || "Uploaded",
-        tone: "muted",
-      }),
-    );
   }
   return out;
 }
@@ -1119,14 +672,6 @@ export function buildCalendarEvents(ctx, section, today) {
   let events = [];
   if (isComplex) {
     switch (section) {
-      case "Units":
-        events = [
-          ...buildChargeDueEvents(scope, businessToday, { rentOnly: true }),
-          ...buildLeaseEvents(scope, businessToday, { operationalOnly: true }),
-          ...buildMaintenanceEvents(scope, { openOnly: true }),
-          ...buildBillDueEvents(scope, businessToday),
-        ];
-        break;
       case "Rent roll":
         events = buildPaymentEvents(scope, businessToday, { rentOnly: true });
         break;
@@ -1136,77 +681,23 @@ export function buildCalendarEvents(ctx, section, today) {
           ...buildApplicationEvents(scope),
         ];
         break;
-      case "Listings":
-        events = buildListingEvents(scope, businessToday);
-        break;
-      case "Maintenance":
-        events = buildMaintenanceEvents(scope);
-        break;
-      case "Expenses":
-        events = buildExpenseEvents(scope);
-        break;
-      case "Documents":
-        events = buildDocumentEvents(scope);
-        break;
     }
   } else if (isHost) {
     switch (section) {
-      case "Overview":
-        events = [
-          ...buildChargeDueEvents(scope, businessToday, { rentOnly: true }),
-          ...buildLeaseEvents(scope, businessToday, { operationalOnly: true }),
-          ...buildApplicationEvents(scope, { moveOnly: true }),
-          ...buildBillDueEvents(scope, businessToday),
-          ...buildMaintenanceEvents(scope, { openOnly: true }),
-        ];
-        break;
-      case "Listings":
-        events = buildListingEvents(scope, businessToday);
-        break;
-      case "Tenants":
-        events = buildLeaseEvents(scope, businessToday, { tenantStyle: true });
-        break;
-      case "Applications":
-        events = buildApplicationEvents(scope);
-        break;
       case "Leases":
         events = buildLeaseEvents(scope, businessToday);
         break;
       case "Payments":
         events = buildPaymentEvents(scope, businessToday);
-        break;
-      case "Books":
-        events = [
-          ...buildBillDueEvents(scope, businessToday),
-          ...buildBookPostedEvents(scope),
-        ];
-        break;
-      case "Expenses":
-        events = buildExpenseEvents(scope);
-        break;
-      case "Maintenance":
-        events = buildMaintenanceEvents(scope);
-        break;
-      case "Documents":
-        events = buildDocumentEvents(scope);
         break;
     }
   } else {
     switch (section) {
-      case "Applications":
-        events = buildApplicationEvents(scope);
-        break;
       case "Leases":
         events = buildLeaseEvents(scope, businessToday);
         break;
       case "Payments":
         events = buildPaymentEvents(scope, businessToday);
-        break;
-      case "Maintenance":
-        events = buildMaintenanceEvents(scope);
-        break;
-      case "Documents":
-        events = buildDocumentEvents(scope);
         break;
     }
   }

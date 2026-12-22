@@ -59,6 +59,9 @@ export function GrowthTimelineChart({ timeline, horizon }) {
   const plotRef = useRef(null);
 
   const { points, complete, unknownCount, hasNegativeEquity, domain } = timeline;
+  const hasDebt =
+    timeline.hasDebt ??
+    (complete && points.some((p) => p.debt !== null && p.debt > 0));
   const last = Math.max(0, points.length - 1);
 
   const [pinned, setPinned] = useState(null);
@@ -86,12 +89,14 @@ export function GrowthTimelineChart({ timeline, horizon }) {
   }, [complete]);
 
   const visibleSeries = useMemo(
-    () => visibleGrowthSeries(hiddenSeries, complete),
-    [hiddenSeries, complete],
+    () => visibleGrowthSeries(hiddenSeries, complete, hasDebt),
+    [hiddenSeries, complete, hasDebt],
   );
   const isVisible = (key) => visibleSeries.includes(key);
   const toggleSeries = (key) => {
-    setHiddenSeries((prev) => toggleGrowthSeries(prev, key, complete));
+    setHiddenSeries((prev) =>
+      toggleGrowthSeries(prev, key, complete, hasDebt),
+    );
   };
 
   const ticks = useMemo(
@@ -156,7 +161,9 @@ export function GrowthTimelineChart({ timeline, horizon }) {
       : null;
 
   const valueText = complete
-    ? `${active.fullLabel}: Value ${money(active.value)}, Equity ${money(active.equity)}, Debt ${money(active.debt)}`
+    ? hasDebt
+      ? `${active.fullLabel}: Value ${money(active.value)}, Equity ${money(active.equity)}, Debt ${money(active.debt)}`
+      : `${active.fullLabel}: Value ${money(active.value)}, Equity ${money(active.equity)}`
     : `${active.fullLabel}: Value ${money(active.value)}, Debt and equity unavailable until financing is added`;
 
   const seriesMeta = [
@@ -186,22 +193,23 @@ export function GrowthTimelineChart({ timeline, horizon }) {
           : null,
       negative: Boolean(complete && active.equity < 0),
     },
-    {
-      key: "debt",
-      label: "Debt",
-      color: "#7c6d5f",
-      dashed: true,
-      available: complete,
-      valueText: complete ? money(active.debt) : "—",
-      deltaText: complete
-        ? todayPt.debt === 0 && active.debt === 0
-          ? "No loan"
-          : active.isToday || debtDelta === 0
-            ? null
-            : signedMoney(debtDelta)
-        : null,
-      negative: false,
-    },
+    ...(!complete || hasDebt
+      ? [
+          {
+            key: "debt",
+            label: "Debt",
+            color: "#7c6d5f",
+            dashed: true,
+            available: complete,
+            valueText: complete ? money(active.debt) : "—",
+            deltaText:
+              complete && !active.isToday && debtDelta !== 0
+                ? signedMoney(debtDelta)
+                : null,
+            negative: false,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -379,7 +387,7 @@ export function GrowthTimelineChart({ timeline, horizon }) {
                 {...chartAnimationProps(reducedMotion, 360)}
               />
             )}
-            {complete && isVisible("debt") && (
+            {complete && hasDebt && isVisible("debt") && (
               <Area
                 type="monotone"
                 dataKey="debt"
@@ -445,7 +453,7 @@ export function GrowthTimelineChart({ timeline, horizon }) {
                 />
               </>
             )}
-            {complete && isVisible("debt") && active.debt !== null && (
+            {complete && hasDebt && isVisible("debt") && active.debt !== null && (
               <ReferenceDot
                 x={active.key}
                 y={active.debt}

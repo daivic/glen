@@ -34,22 +34,6 @@ BEGIN
  INSERT INTO notices(recipient,page,body) values(h,'Maintenance','Willow House · Leaking kitchen faucet'),(h,'Applications','Cedar Heights · New application');
 END $$;
 
--- Fictional financing, restricted to the original demo inventory.
-WITH seed AS (
- SELECT p.property_id, round(p.rent_amount*115,-3) price,
-        date_trunc('month',current_date)-interval '3 years' bought
- FROM properties p JOIN users u ON u.user_id=p.host_id JOIN property_images im USING(property_id)
- WHERE u.email='demo@demo.glen.invalid' AND u.password_hash='!demo'
- AND im.image_url ~ '^/([1-9]|1[0-2])[.]jpg$'
-), inserted AS (
- INSERT INTO investments(property_id,price,purchased,financing,principal,rate,months,first_due)
- SELECT property_id,price,bought,'fixed',price*.75,5.25,360,bought+interval '1 month' FROM seed
- ON CONFLICT DO NOTHING RETURNING *
-)
-INSERT INTO valuations(property_id,valued,amount)
-SELECT property_id,purchased+yr*interval '1 year',round(price*(1+yr*0.04),-2)
-FROM inserted CROSS JOIN generate_series(1,3) yr;
-
 -- Apartment demo inventory, only the 12 original fixtures.
 BEGIN;
 WITH demo AS (
@@ -98,3 +82,122 @@ INSERT INTO assistance_checks(host_id,payment_id,authority,reference,amount,rece
  WHERE assistance=1800 AND authority='Austin Housing · Demo' AND payment_date=date_trunc('month',current_date)
  AND host_id=(select user_id from users where email='demo@demo.glen.invalid' and password_hash='!demo');
 COMMIT;
+
+-- Standalone rental homes (not in unit_groups) with fixed-rate loans, opening balances,
+-- 12 months paid rent + future scheduled rent, and trailing 12-month mortgage P&I GL history.
+DO $$
+DECLARE
+ h uuid; g uuid; p uuid; l uuid;
+ m date := date_trunc('month', current_date)::date;
+ open_day date := (date_trunc('month', current_date) - interval '11 months' - interval '1 day')::date;
+ rec record;
+ purchased date; first_due date; pay_day date;
+ r double precision; exact_pmt double precision; pmt numeric(12,2);
+ k_open int; k int; j int;
+ prev_bal numeric(12,2); curr_bal numeric(12,2); prin numeric(12,2); intr numeric(12,2);
+BEGIN
+ SELECT user_id INTO STRICT h FROM users WHERE email='demo@demo.glen.invalid' AND password_hash='!demo';
+ FOR rec IN
+  SELECT * FROM (VALUES
+   (
+    'Barton Creek House', '2418 Barton Creek Blvd', '78704',
+    'Renovated single-family home with fenced yard, attached two-car garage and easy access to Barton Creek Greenbelt.',
+    3650.00::numeric, 4, 2.5::numeric, 2240, '["Garage","Fenced yard","Laundry","Air conditioning"]'::jsonb, '/1.jpg',
+    'guest13@demo.glen.invalid', 'Hannah', 'Patel', '512-555-01'||'13', 6,
+    520000.00::numeric, 104000.00::numeric, 416000.00::numeric, 18000.00::numeric,
+    36, 416000.00::numeric, 6.2500::numeric, 360,
+    1860.00::numeric, 9, 4120.00::numeric, 3
+   ),
+   (
+    'South Congress Bungalow', '1709 South Congress Ave', '78704',
+    'Charming craftsman bungalow with shaded porch, updated kitchen and private driveway near South Congress shops.',
+    3150.00::numeric, 3, 2.0::numeric, 1680, '["Parking","Porch","Laundry","Air conditioning"]'::jsonb, '/5.jpg',
+    'guest14@demo.glen.invalid', 'Marcus', 'Bennett', '512-555-01'||'14', 4,
+    385000.00::numeric, 77000.00::numeric, 308000.00::numeric, 14000.00::numeric,
+    20, 288750.00::numeric, 5.6250::numeric, 180,
+    1540.00::numeric, 8, 3280.00::numeric, 2
+   )
+  ) AS v(
+   title, address_line1, zip_code, description, rent, beds, baths, sqft, amenities, image_url,
+   guest_email, first_name, last_name, phone, future_months,
+   price, land_basis, building_basis, opening_cash,
+   purchased_ago, loan_principal, annual_rate, term_months,
+   ins_amt, ins_ago, tax_amt, tax_ago
+  )
+ LOOP
+  purchased := (m - make_interval(months => rec.purchased_ago))::date;
+  first_due := (m - make_interval(months => rec.purchased_ago - 1))::date;
+  k_open := rec.purchased_ago - 12;
+
+  INSERT INTO users(email,password_hash,first_name,last_name,phone_number)
+  VALUES (rec.guest_email,'!demo',rec.first_name,rec.last_name,rec.phone) RETURNING user_id INTO g;
+
+  INSERT INTO properties(host_id,property_type,title,address_line1,city,state,zip_code,description,rent_amount,bedrooms,bathrooms,square_footage,is_available,amenities,created_at)
+  VALUES (h,'HOME'::property_type_enum,rec.title,rec.address_line1,'Austin','TX',rec.zip_code,rec.description,rec.rent,rec.beds,rec.baths,rec.sqft,false,rec.amenities,purchased::timestamptz) RETURNING property_id INTO p;
+
+  INSERT INTO property_images(property_id,image_url) VALUES (p,rec.image_url);
+
+  INSERT INTO leases(host_id,guest_id,property_id,start_date,end_date,rent_amount,security_deposit)
+  VALUES (h,g,p,(m - interval '11 months')::date,(m + make_interval(months => rec.future_months + 1) - interval '1 day')::date,rec.rent,rec.rent) RETURNING lease_id INTO l;
+
+  -- 12 months paid rent (m - 11 months .. m; book_payment trigger posts 1000/4000 to cash_book).
+  INSERT INTO payments(lease_id,host_id,guest_id,amount,payment_date,payment_type,paid_on,payment_status,payment_method)
+  SELECT l,h,g,rec.rent,(m - make_interval(months => n))::date,'Rent',(m - make_interval(months => n))::date,'PAID','Bank transfer'
+  FROM generate_series(0,11) n;
+
+  -- Future scheduled rent (pending; no cash_book posting).
+  INSERT INTO payments(lease_id,host_id,guest_id,amount,payment_date,payment_type)
+  SELECT l,h,g,rec.rent,(m + make_interval(months => n))::date,'Rent'
+  FROM generate_series(1,rec.future_months) n;
+
+  -- Fixed-rate loan record and historical valuations.
+  INSERT INTO investments(property_id,price,purchased,financing,principal,rate,months,first_due)
+  VALUES (p,rec.price,purchased,'fixed',rec.loan_principal,rec.annual_rate,rec.term_months,first_due);
+
+  IF rec.title = 'Barton Creek House' THEN
+   INSERT INTO valuations(property_id,valued,amount) VALUES
+    (p,(m - interval '24 months')::date,538000.00),
+    (p,(m - interval '12 months')::date,559000.00),
+    (p,m,581000.00);
+  ELSE
+   INSERT INTO valuations(property_id,valued,amount) VALUES
+    (p,(m - interval '8 months')::date,399000.00),
+    (p,m,412000.00);
+  END IF;
+
+  -- Exact amortization matching frontend/investment.js (cents-rounded scheduled balance).
+  r := rec.annual_rate::double precision / 1200.0;
+  exact_pmt := rec.loan_principal::double precision * r / (1.0 - power(1.0 + r, -rec.term_months));
+  pmt := round(exact_pmt::numeric, 2);
+  prev_bal := round((exact_pmt * (1.0 - power(1.0 + r, -(rec.term_months - k_open))) / r)::numeric, 2);
+
+  -- Opening balance sheet entries on the day before the trailing 12-month window.
+  INSERT INTO gl_adjustments(host_id,property_id,posted,debit,credit,amount,memo,opening,request_id) VALUES
+   (h,p,open_day,'1500','3200',rec.land_basis,'Opening land basis',true,gen_random_uuid()),
+   (h,p,open_day,'1510','3200',rec.building_basis,'Opening building basis',true,gen_random_uuid()),
+   (h,p,open_day,'1000','3200',rec.opening_cash,'Opening operating cash reserve',true,gen_random_uuid()),
+   (h,p,open_day,'3200','2300',prev_bal,'Opening mortgage payable',true,gen_random_uuid());
+
+  -- Trailing 12 months actual mortgage principal (2300) and interest (6000) cash GL postings.
+  FOR j IN 0..11 LOOP
+   k := k_open + j + 1;
+   pay_day := (m - make_interval(months => 11 - j))::date;
+   curr_bal := round((exact_pmt * (1.0 - power(1.0 + r, -(rec.term_months - k))) / r)::numeric, 2);
+   prin := prev_bal - curr_bal;
+   intr := pmt - prin;
+
+   INSERT INTO cash_book(host_id,property_id,posted,kind,amount,memo,counterpart,request_id)
+   VALUES (h,p,pay_day,'Balance movement',-prin,'Mortgage principal #'||k,'2300',gen_random_uuid());
+
+   INSERT INTO expenses(property_id,title,amount,incurred,account)
+   VALUES (p,'Mortgage interest #'||k,intr,pay_day,'6000');
+
+   prev_bal := curr_bal;
+  END LOOP;
+
+  -- Operating expenses (book_expense trigger posts 5020/5030 vs 1000 to cash_book).
+  INSERT INTO expenses(property_id,title,amount,incurred,account) VALUES
+   (p,'Insurance',rec.ins_amt,(m - make_interval(months => rec.ins_ago) + interval '14 days')::date,'5020'),
+   (p,'Property tax',rec.tax_amt,(m - make_interval(months => rec.tax_ago) + interval '14 days')::date,'5030');
+ END LOOP;
+END $$;
