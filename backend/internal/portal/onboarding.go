@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 func (s server) performance(w http.ResponseWriter, r *http.Request, u string) {
@@ -18,8 +20,15 @@ func (s server) performance(w http.ResponseWriter, r *http.Request, u string) {
 		http.Error(w, "Choose a reporting month through today.", 422)
 		return
 	}
+	scope := r.URL.Query().Get("complex")
+	if scope != "" {
+		if _, err := uuid.Parse(scope); err != nil {
+			http.Error(w, "Invalid complex", 422)
+			return
+		}
+	}
 	var result json.RawMessage
-	if e = s.db.QueryRowContext(r.Context(), "select rental_performance($1,$2::date)", u, m.Format("2006-01-02")).Scan(&result); e != nil {
+	if e = s.db.QueryRowContext(r.Context(), "select rental_performance($1,$2::date,nullif($3,'')::uuid)", u, m.Format("2006-01-02"), scope).Scan(&result); e != nil {
 		http.Error(w, "Rent history unavailable", 503)
 		return
 	}

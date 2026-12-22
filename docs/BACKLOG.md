@@ -2,6 +2,12 @@
 
 Ordered by proposed pilot impact. Completed work belongs in [the change log](../CHANGELOG.md). The strategic aim is to replace the daily workflows people depend on in AppFolio while keeping Glen usable by independent owners. Detailed longer-term ideas live under [vision](vision/README.md).
 
+## Complex workflow follow-ups
+
+- Support site-wide address edits, multiple buildings per site, safe renaming across models and reviewer permissions, unit retirement, bulk edits and effective-dated membership for historical reporting.
+- Match a rent roll to previously created vacant shells with explicit review. Keep unit IDs and reject conflicting leases. Add shared property files and common-area expenses without allocating them to an arbitrary apartment.
+- Evaluate additional property insights against manager decisions. Keep the portfolio dashboard focused on attention, collections and cash flow.
+
 ## Before retiring AppFolio
 
 - [ ] Validate rent roll migration against a redacted real export. Support additional grouped and spreadsheet formats, multiple tenants, historical leases, vacancy baselines, historical asking rents, and a resumable multi-building import with correction history and rollback.

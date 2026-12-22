@@ -64,6 +64,7 @@ try {
     z = await account("Other", "Renter");
   const name = "Test House " + id;
   await click(h, "Add property");
+  await click(h, "Single unit or home");
   await fill(h, {
     title: name,
     building: "Example",
@@ -315,6 +316,7 @@ try {
   );
   await nav(h, "Overview");
   await click(h, "Add property");
+  await click(h, "Single unit or home");
   await fill(h, {
     title: "Private",
     address: "6 Oak St",
@@ -1037,6 +1039,8 @@ try {
     "Rent aging separates agency and resident balances across periods",
   );
   await nav(h, "Overview");
+  await click(h, "Open Example");
+  await click(h, "Insights");
   await h.getByText("Trailing 12 months").waitFor();
   assert(
     !(await h.locator(".performance").innerText()).includes("Invalid Date"),
@@ -1046,7 +1050,9 @@ try {
   assert((await exportT12).suggestedFilename().includes("rental-performance"));
   await click(h, "Rent");
   await h.getByText("Potential", { exact: true }).waitFor();
+  await nav(h, "Overview");
   await click(h, "Add property");
+  await click(h, "Single unit or home");
   await h.getByLabel("Property memorandum").setInputFiles({
     name: "listing.txt",
     mimeType: "text/plain",
@@ -1081,6 +1087,66 @@ try {
   assert(!(await state(h)).groups.some((g) => g.building === "Elm"));
   console.log(
     "T12, memorandum prefill and multi-building AppFolio migration passed",
+  );
+  await nav(h, "Overview");
+  await h.locator(".cxBuilding").first().waitFor();
+  assert.equal(await h.locator(".performance").count(), 0);
+  await click(h, "Add property");
+  const building = {
+    building: "Garden Court",
+    address: "21 Oak St",
+    city: "Austin",
+    state: "TX",
+    zip: "78702",
+  };
+  await fill(h, { ...building, count: "3", labels: "1A,1B,1C" });
+  await save(h, "Create complex");
+  await h.getByRole("heading", { name: building.building }).waitFor();
+  assert.equal(await h.locator(".cxEdit").count(), 3);
+  const beforeEdit = await state(h);
+  const complex = beforeEdit.complexes.find(
+    (c) => c.building === building.building,
+  );
+  const members = beforeEdit.groups.filter((g) => g.complex_id === complex.id);
+  assert.equal(members.length, 3);
+  assert(
+    beforeEdit.properties
+      .filter((p) => members.some((g) => g.property_id === p.property_id))
+      .every((p) => !p.is_available && p.rent_amount === 0),
+  );
+  assert(!(await api(h, "/api/complex", { ...building, units: ["4"] })));
+  assert(
+    !(await api(h, "/api/complex", {
+      ...building,
+      building: "Duplicate",
+      address: "43 Elm",
+      units: ["a", "A"],
+    })),
+  );
+  assert(!(await state(z)).complexes.some((c) => c.id === complex.id));
+  await click(h, "Edit unit 1B");
+  await fill(h, { unit: "2A", rent: "1795", beds: "2", baths: "1" });
+  await save(h, "Save changes");
+  await h.reload();
+  await h.getByRole("button", { name: "Edit unit 2A" }).waitFor();
+  const saved = (await state(h)).properties.find(
+    (p) => p.property_id === members.find((g) => g.unit === "1B").property_id,
+  );
+  assert.equal(saved.rent_amount, 1795);
+  assert.equal(saved.address_line1, "21 Oak St, Unit 2A");
+  await click(h, "Add unit");
+  await fill(h, { unit: "4", rent: "2000" });
+  await save(h, "Add unit");
+  assert.equal(await h.locator(".cxEdit").count(), 4);
+  await click(h, "Insights");
+  await h.getByText("Trailing 12 months").waitFor();
+  assert(!(await h.locator(".performance").innerText()).includes("Park House"));
+  await click(h, "← All properties");
+  await click(h, "Open Garden Court");
+  await h.getByPlaceholder("Find unit or resident").fill("2A");
+  assert.equal(await h.locator(".cxEdit").count(), 1);
+  console.log(
+    "Complex creation, isolation, duplicate prevention, unit edits, reload and search passed",
   );
   assert.deepEqual(errors, []);
   console.log(

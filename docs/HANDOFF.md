@@ -6,9 +6,17 @@ The feature branch contains the MVP. Its source and the deployment are separate.
 
 The private pilot is a nine-unit apartment scenario with synthetic residents and finances. Its owner-specific fixture and correspondence stay outside Git. Use the generic synthetic fixture described in DOCKER.md on a fresh database. Do not infer the pilot's actual occupancy, rent, acquisition basis or debt from either demo. AppFolio remains the official system until parallel close succeeds.
 
+## Complex workspace
+
+Migration 016 backfills complexes from the existing owner and building pairs. The first unit by label supplies a default address. Multi-address sites retain individual street addresses. The register_complex trigger covers imports and individually assigned apartments. A complex is visible while it has members. Membership still joins on host and building name. Changing a unit’s complex field reassigns it. Do not use this to rename a site.
+
+- POST `/api/complex` accepts building, address, city, state, zip, integer count (1–300), optional units (ordered string labels) and optional rent (decimal string). Omitting labels generates 1 through count. It returns the complex UUID in `complex`. New apartments are off market. Zero rent denotes unset asking rent, contributes no vacancy dollars and prevents publishing. Use rent-roll import first for occupied buildings since it skips existing units.
+- GET `/api/state` includes owner complexes and groups with complex_id. Unit IDs remain property_id throughout. GET `/api/performance?month=YYYY-MM&complex=UUID` scopes the full T12 and gaps on the server. Omit complex for the portfolio. Historical attribution follows current membership.
+- `frontend/ComplexForm.jsx` handles setup. `Complexes.jsx` renders the directory and the authenticated `/#complex=UUID` view. Current residents and occupancy are shown alongside selected-month balances. Unit edits use the existing property action. The rent roll preserves payer splits. The listing feed remains portfolio-wide and is managed in the global Listings view.
+
 ## Local verification
 
-Use Node 24, Go 1.24.1 or newer, PostgreSQL 15, Poppler, Tesseract English and Chromium. Install frontend dependencies with npm ci. Compose builds the web bundle into the API image. For a native test run use a separate disposable UTC database with migrations 001–015, no demo, private mode off and no live provider credentials. Supply DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, and GLEN_TEST_DSN in the test environment. See README and DOCKER for database setup. Run these from the repository root in separate terminals as appropriate.
+Use Node 24, Go 1.24.1 or newer, PostgreSQL 15, Poppler, Tesseract English and Chromium. Install frontend dependencies with npm ci. Compose builds the web bundle into the API image. For a native test run use a separate disposable UTC database with migrations 001–016, no demo, private mode off and no live provider credentials. Supply DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, and GLEN_TEST_DSN in the test environment. See README and DOCKER for database setup. Run these from the repository root in separate terminals as appropriate.
 
 ```sh
 (cd frontend && npm ci && npm run build && node --test *.test.js)

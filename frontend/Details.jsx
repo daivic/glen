@@ -1,3 +1,4 @@
+import ComplexForm from "./ComplexForm";
 import PropertyStart from "./PropertyStart";
 import TermActions from "./TermActions";
 import ImportRoll from "./ImportRoll";
@@ -429,41 +430,54 @@ export default function Details({
         />
       );
     case "Add property":
+    case "Add unit":
     case "Edit property":
-      return submit(
-        x.property_id ? "Save changes" : "Add property",
-        async (v, f) => {
-          let files = f.getAll("photos").filter((a) => a.size);
-          if (files.reduce((n, a) => n + a.size, 0) > 8 * 1024 * 1024)
-            throw Error("Choose photos totaling 8 MB or less.");
-          await run(
-            "property",
-            {
-              ...v,
-              title:
-                v.title.trim() ||
-                (v.building.trim() && v.unit.trim()
-                  ? v.building.trim() + " · " + v.unit.trim()
-                  : ""),
-              id: x.property_id,
-              financing: v.clearInvestment ? "clear" : v.financing,
-              valued: v.valuation ? today : undefined,
-              available: !!v.available,
-              photos: await Promise.all(files.map(readFile)),
-              remove: f.getAll("remove"),
-              amenities: f.getAll("amenities"),
-            },
-            x.property_id ? "Property updated" : "Property added",
-          );
-        },
-      )(
+      if (title === "Add property" && !x.single)
+        return <ComplexForm {...{ open, submit, run, x }} />;
+      const group = data.groups.find((g) => g.property_id === property);
+      const unitMode = title === "Add unit";
+
+      return submit(x.property_id ? "Save changes" : title, async (v, f) => {
+        if (group && v.title === group.building + " · " + group.unit)
+          v.title = "";
+        if (unitMode && v.unit.trim() && v.address === x.address_line1)
+          v.address += ", Unit " + v.unit.trim();
+        if (
+          group &&
+          v.address.endsWith(", Unit " + group.unit) &&
+          v.unit.trim()
+        )
+          v.address = v.address.slice(0, -group.unit.length) + v.unit.trim();
+        let files = f.getAll("photos").filter((a) => a.size);
+        if (files.reduce((n, a) => n + a.size, 0) > 8 * 1024 * 1024)
+          throw Error("Choose photos totaling 8 MB or less.");
+        await run(
+          "property",
+          {
+            ...v,
+            title:
+              v.title.trim() ||
+              (v.building.trim() && v.unit.trim()
+                ? v.building.trim() + " · " + v.unit.trim()
+                : ""),
+            id: x.property_id,
+            financing: v.clearInvestment ? "clear" : v.financing,
+            valued: v.valuation ? today : undefined,
+            available: !!v.available,
+            photos: await Promise.all(files.map(readFile)),
+            remove: f.getAll("remove"),
+            amenities: f.getAll("amenities"),
+          },
+          x.property_id ? "Property updated" : "Property added",
+        );
+      })(
         <>
           {x.source ? (
             <p>
               {x.source} · Review before saving. This unit starts off market.
             </p>
           ) : (
-            !x.property_id && <PropertyStart open={open} />
+            !unitMode && !x.property_id && <PropertyStart open={open} />
           )}
           <div className="pair">
             <Field
@@ -484,6 +498,7 @@ export default function Details({
             <Field
               label="Apartment complex"
               name="building"
+              readOnly={unitMode}
               list="buildings"
               optional
               maxLength={90}
@@ -501,7 +516,7 @@ export default function Details({
             <Field
               label="Unit number"
               name="unit"
-              optional
+              optional={!unitMode}
               maxLength={32}
               placeholder="e.g. 201"
               value={data.groups.find((g) => g.property_id === property)?.unit}
@@ -521,7 +536,7 @@ export default function Details({
             <Amount
               label="Monthly rent ($)"
               name="rent"
-              value={x.rent_amount}
+              value={x.rent_amount || ""}
             />
             <Field
               label="Area (sq ft)"

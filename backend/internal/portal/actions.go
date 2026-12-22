@@ -15,6 +15,7 @@ type validation string
 func (v validation) Error() string { return string(v) }
 
 type action struct {
+	Count                                                                                                                            int
 	Units                                                                                                                            []string
 	Roll                                                                                                                             []importRow
 	VendorName, Vendor, Document, Repair, Bill, Email                                                                                string

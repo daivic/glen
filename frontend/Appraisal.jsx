@@ -66,6 +66,25 @@ function Analysis(ctx) {
   const [recordedKey, bump] = useState(0);
   const [adding, toggle] = useState(false),
     [error, warn] = useState("");
+  const missing = roll.filter((r) => !r.rent);
+  if (missing.length)
+    return (
+      <section>
+        <h2>Complete the rent roll</h2>
+        <p>
+          Set asking rent for these units before estimating the complex value.
+        </p>
+        {missing.map((r) => (
+          <button
+            key={r.p.property_id}
+            className="link"
+            onClick={() => open("Edit property", r.p)}
+          >
+            Unit {r.unit} · Set rent
+          </button>
+        ))}
+      </section>
+    );
   const a = appraise(roll, model, today);
   const signature = (m) =>
     JSON.stringify(m, [

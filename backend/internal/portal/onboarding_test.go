@@ -54,4 +54,21 @@ func TestRentHistory(t *testing.T) {
 	if e != nil || days != 29 || vacant != 14 || potential != 2900 || resident != 300 || agency != 500 || loss != 1400 || paid != 600 {
 		t.Fatal(days, vacant, potential, resident, agency, loss, paid, e)
 	}
+
+	a := action{Building: "Court", Address: "2 Test", City: "San Jose", State: "CA", Zip: "95112", Count: 3, Rent: "1000"}
+	id, err := a.createComplex(tx, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.createComplex(tx, owner); err == nil {
+		t.Fatal("duplicate complex")
+	}
+	exec("update properties set created_at='2024-02-01' where host_id=$1 and property_id<>$2", owner, unit)
+	var scoped, total, foreign int
+	err = tx.QueryRow(`select (rental_performance($1,'2024-02-01',$2)->'t12'->>'potential')::numeric::int,
+ (rental_performance($1,'2024-02-01')->'t12'->>'potential')::numeric::int,
+ jsonb_array_length(rental_performance($3,'2024-02-01',$2)->'gaps')`, owner, id, guest).Scan(&scoped, &total, &foreign)
+	if err != nil || scoped != 3000 || total != 5900 || foreign != 0 {
+		t.Fatal(scoped, total, foreign, err)
+	}
 }

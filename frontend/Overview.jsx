@@ -1,6 +1,6 @@
 import PropertyStart from "./PropertyStart";
-import Performance, { usePerformance } from "./Performance";
-import RentRoll from "./RentRoll";
+import { usePerformance } from "./Performance";
+import { Directory } from "./Complexes";
 import React, { useState } from "react";
 import {
   BarChart,
@@ -23,10 +23,9 @@ import {
   Building2,
   Wallet,
   DoorOpen,
-  TrendingUp,
 } from "lucide-react";
 import { statement, monthAt, label } from "./finance";
-import { money, sum, today, status, Thumb, Tag, Empty, date } from "./common";
+import { money, sum, today } from "./common";
 export default function Overview(ctx) {
   const { props, leases, repairs, payments, applications, selected, go, open } =
     ctx;
@@ -155,7 +154,11 @@ export default function Overview(ctx) {
       "Payments",
       "Due month",
       tracked?.unit_days
-        ? "of " + money(tracked.potential) + " potential"
+        ? "of " +
+          money(tracked.potential) +
+          (props.some((p) => !p.rent_amount)
+            ? " known potential"
+            : " potential")
         : tracked
           ? "No recorded history"
           : label(selected, true),
@@ -187,7 +190,7 @@ export default function Overview(ctx) {
           </button>
         ))}
       </div>
-      {!!props.length && <Performance key={selected} {...{ ctx, report }} />}
+
       <div className="overview">
         <section className="cash">
           <div className="between">
@@ -294,111 +297,7 @@ export default function Overview(ctx) {
           ))}
         </section>
       </div>
-      {buildings.length > 0 && <RentRoll {...ctx} />}
-      {buildings.length > 0 && (
-        <section className="homes">
-          <div className="between">
-            <h2>Apartment complexes</h2>
-            <button className="link" onClick={() => go("Listings")}>
-              Listings <ArrowRight />
-            </button>
-          </div>
-          {buildings.map((b) => {
-            const ids = new Set(
-              ctx.data.groups
-                .filter((g) => g.building === b)
-                .map((g) => g.property_id),
-            );
-            const inPlace = leases.filter(
-              (l) =>
-                ids.has(l.property_id) &&
-                l.start_date <= today &&
-                l.end_date >= today,
-            );
-            return (
-              <button
-                key={b}
-                className="rent-line"
-                onClick={() => go("Valuation", b)}
-              >
-                <b>{b}</b>
-                <span>
-                  {inPlace.length} of {ids.size} leased
-                </span>
-                <b>
-                  {money(inPlace.reduce((s, l) => s + l.rent_amount, 0))}/mo
-                </b>
-                <ArrowUpRight />
-              </button>
-            );
-          })}
-        </section>
-      )}
-      <section className="homes">
-        <div className="between">
-          <h2>{buildings.length ? "Units" : "Properties"}</h2>
-          <button className="link" onClick={() => go("Properties")}>
-            View all properties <ArrowRight />
-          </button>
-        </div>
-        {props.length ? (
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  {[
-                    "Property",
-                    "Status",
-                    "Tenant",
-                    "Lease ends",
-                    "Monthly rent",
-                    "",
-                  ].map((k) => (
-                    <th key={k}>{k}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {props.slice(0, 12).map((p) => {
-                  const lease = leases.find(
-                    (l) =>
-                      l.property_id === p.property_id &&
-                      l.start_date <= today &&
-                      l.end_date >= today,
-                  );
-                  return (
-                    <tr
-                      key={p.property_id}
-                      onClick={() => open("Property details", p)}
-                    >
-                      <td>
-                        <button>
-                          <Thumb p={p} />
-                          <span>
-                            <b>{p.name}</b>
-                            <small>{p.address_line1}</small>
-                          </span>
-                        </button>
-                      </td>
-                      <td>
-                        <Tag>{status(p)}</Tag>
-                      </td>
-                      <td>{lease?.tenant || "—"}</td>
-                      <td>{date(lease?.end_date)}</td>
-                      <td>{money(lease?.rent_amount || p.rent_amount)}</td>
-                      <td>
-                        <ChevronRight />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <Empty>Add a property to start your portfolio.</Empty>
-        )}
-      </section>
+      <Directory {...ctx} compact />
     </>
   );
 }

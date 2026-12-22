@@ -2,7 +2,12 @@ import React, { useState } from "react";
 import { MapPin, FileUp, ArrowRight } from "lucide-react";
 import { api, readFile, money } from "./common";
 
-export default function PropertyStart({ open, welcome = false }) {
+export default function PropertyStart({
+  open,
+  welcome = false,
+  complex,
+  onCount,
+}) {
   const [results, set] = useState([]),
     [address, change] = useState(""),
     [error, warn] = useState(""),
@@ -33,6 +38,7 @@ export default function PropertyStart({ open, welcome = false }) {
       change("");
       open("Add property", {
         title: d.title,
+        units: d.units,
         address_line1: d.address,
         city: d.city,
         state: d.state,
@@ -58,13 +64,22 @@ export default function PropertyStart({ open, welcome = false }) {
       "rent",
       "area",
     ]) {
-      if (d[k] && form.elements[k]) form.elements[k].value = d[k];
+      if (!(complex && k === "rent") && d[k] && form.elements[k])
+        form.elements[k].value = d[k];
     }
-    form.elements.available.checked = false;
+    if (complex) {
+      if (d.title) form.elements.building.value = d.title;
+      if (d.units) {
+        form.elements.count.value = d.units;
+        onCount(d.units);
+      }
+    } else form.elements.available.checked = false;
     form.elements.address.focus();
     set([]);
     warn(
-      "Review the filled fields. This unit will stay off market unless you list it.",
+      complex
+        ? "Review the address and unit count. Confirm per-unit rent separately."
+        : "Review the filled fields. This unit will stay off market unless you list it.",
     );
   }
   return (
@@ -153,7 +168,7 @@ export default function PropertyStart({ open, welcome = false }) {
               className="secondary"
               onClick={(e) => apply(e, d)}
             >
-              Fill one unit
+              {complex || welcome ? "Fill complex" : "Fill one unit"}
             </button>
             <button
               type="button"

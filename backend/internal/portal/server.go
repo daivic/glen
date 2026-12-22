@@ -217,8 +217,10 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
-	var url string
-	if path == "checkout" && stripeEnabled() {
+	var url, complexID string
+	if path == "complex" {
+		complexID, err = a.createComplex(tx, u)
+	} else if path == "checkout" && stripeEnabled() {
 		url, err = checkout(tx, u, a.ID)
 	} else {
 		err = a.run(tx, u, path, demo && !stripeEnabled())
@@ -247,7 +249,7 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		s.live.signal(a.To)
 		s.live.signal(u)
 	}
-	reply(w, map[string]string{"url": url})
+	reply(w, map[string]string{"url": url, "complex": complexID})
 }
 
 var queries = map[string]string{
@@ -264,7 +266,8 @@ var queries = map[string]string{
 	"closes":      "select * from bank_closes where host_id=$1 order by period desc",
 	"audit":       "select * from book_audit where host_id=$1 order by created desc limit 100",
 
-	"groups":       "select property_id,building,unit from unit_groups where host_id=$1 order by building,unit",
+	"complexes":    "select c.* from complexes c where host_id=$1 and exists(select from unit_groups g where g.host_id=c.host_id and g.building=c.building) order by building",
+	"groups":       "select g.property_id,g.building,g.unit,c.id as complex_id from unit_groups g join complexes c using(host_id,building) where g.host_id=$1 order by g.building,g.unit",
 	"models":       "select building,model,updated from building_models where host_id=$1",
 	"distribution": "select created from inventory_keys where host_id=$1",
 	"channels":     `select c.property_id,c.channel,c.status,c.url,c.checked,c.snapshot<>` + listingContent + ` as stale from listing_channels c join rentals r using(property_id) where r.host_id=$1 order by c.channel`,

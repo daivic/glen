@@ -1,0 +1,171 @@
+.cxIntro {
+  color: var(--muted);
+  margin: 0 0 20px;
+}
+.cxBuilding,
+.cxLine,
+.cxSummary {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 17px 0;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.cxBuilding {
+  grid-template-columns: 46px 2fr repeat(3, 1fr) 18px;
+}
+.cxBuilding small,
+.cxSummary small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.cxBuilding .thumb {
+  width: 44px;
+  height: 44px;
+}
+.cxBuilding span,
+.cxLine > * {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.cxDirectory .between,
+.cxUnits .between {
+  margin-bottom: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cxDirectory h2,
+.cxUnits h2 {
+  margin: 0;
+}
+.cxSearch,
+.cxTabs {
+  display: flex;
+  gap: 10px;
+  max-width: 100%;
+}
+.cxSearch input,
+.cxSearch select {
+  width: auto;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 9px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.cxSummary {
+  grid-template-columns: 1fr 1.55fr 1fr 1fr;
+  padding: 18px 0 22px;
+}
+.cxSummary button {
+  display: block;
+}
+.cxSummary b {
+  display: block;
+  font-size: 17px;
+  margin-top: 6px;
+  font-weight: 550;
+}
+.cxTabs {
+  overflow: auto;
+  gap: 24px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.cxTabs button {
+  flex: none;
+  font-weight: 550;
+  color: var(--muted);
+  padding: 11px 0;
+  border-bottom: 2px solid transparent;
+}
+.cxTabs button[aria-pressed="true"] {
+  color: var(--green);
+  border-color: currentColor;
+}
+.cxLine {
+  grid-template-columns: 0.65fr 1.6fr 1.15fr 1fr 1fr 62px;
+  padding: 15px 0;
+}
+.cxLine > :nth-child(3),
+.cxHead,
+.cxEdit {
+  color: var(--muted);
+  font-size: 13px;
+}
+.cxEdit {
+  justify-self: end;
+}
+@media (max-width: 950px) {
+  .cxBuilding {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px 6px;
+  }
+  .cxBuilding .thumb {
+    display: none;
+  }
+  .cxBuilding > span:nth-child(2) {
+    grid-column: 1/4;
+  }
+  .cxBuilding > svg {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+  }
+  .cxBuilding small {
+    font-size: 11px;
+  }
+  .cxSummary {
+    grid-template-columns: 1fr 1.4fr;
+  }
+  .cxSummary b {
+    font-size: 14px;
+  }
+  .cxLine {
+    grid-template-columns: 1fr 2fr auto;
+    gap: 9px;
+    font-size: 13px;
+  }
+  .cxLine > :nth-child(3),
+  .cxHead {
+    display: none;
+  }
+  .cxLine > :nth-child(4) {
+    grid-area: 2/1;
+    color: var(--muted);
+  }
+  .cxLine > :nth-child(5) {
+    grid-area: 2/2;
+  }
+  .cxEdit {
+    grid-area: 1/3/3/4;
+  }
+  .cxSearch input {
+    width: 100%;
+  }
+}
+.cxDue {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+}
+.cxDue small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.cxSearch select {
+  flex: none;
+  max-width: 46%;
+}
+@media (max-width: 950px) {
+  .cxSearch input {
+    flex: 1;
+    width: 0;
+  }
+  .cxSearch {
+    width: 100%;
+  }
+}

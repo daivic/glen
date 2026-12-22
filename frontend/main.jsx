@@ -60,6 +60,7 @@ import {
   sum,
 } from "./common";
 import Repairs from "./Repairs";
+const Complexes = React.lazy(() => import("./Complexes"));
 const Overview = React.lazy(() => import("./Overview"));
 import Details from "./Details";
 const params = new URLSearchParams(location.search);
@@ -341,19 +342,17 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     config.demo &&
     host &&
     data.files.find((f) => f.name === "Demo assumptions.txt" && !f.property_id);
-  const complexName =
-    new Set(data.groups.map((g) => g.building)).size === 1 &&
-    data.groups.length ===
-      data.properties.filter((p) => p.host_id === user).length
-      ? data.groups[0]?.building
-      : null;
+  const initialComplex =
+    host && data.complexes?.find((c) => location.hash === "#complex=" + c.id);
   const home = host ? "Overview" : "Find a home";
   const [assistant, showAssistant] = useState(false);
   const [dialogue, setDialogue] = useState([]);
   const [rentOnly, setRentOnly] = useState(false);
-  const [page, setPage] = useState(params.has("payment") ? "Payments" : home),
+  const [page, setPage] = useState(
+      params.has("payment") ? "Payments" : initialComplex ? "Properties" : home,
+    ),
     [modal, setModal] = useState(null),
-    [filter, setFilter] = useState("All"),
+    [filter, setFilter] = useState(initialComplex?.id || "All"),
     [selected, setSelected] = useState(month),
     [search, setSearch] = useState(""),
     [menu, setMenu] = useState(false),
@@ -362,6 +361,17 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     [toast, setToast] = useState(""),
     [thread, setThread] = useState(null),
     [period, setPeriod] = useState("All dates");
+  const activeComplex =
+    host &&
+    page === "Properties" &&
+    data.complexes?.find((c) => c.id === filter);
+  useEffect(() => {
+    history.replaceState(
+      null,
+      "",
+      "/" + (activeComplex ? "#complex=" + activeComplex.id : ""),
+    );
+  }, [activeComplex?.id]);
   const mine = (x) => (host ? x.host_id === user : x.guest_id === user);
   const props = data.properties.filter((p) =>
     host
@@ -461,7 +471,6 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           ? "Checkout canceled"
           : "Checking payment confirmation…",
       );
-    history.replaceState(null, "", "/");
   }, []);
   useEffect(() => {
     if (!toast) return;
@@ -517,6 +526,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
       }
       await refresh();
       close();
+      if (res.complex) go("Properties", res.complex);
       if (path !== "message") setToast(msg);
       return true;
     } catch (e) {
@@ -550,7 +560,11 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         ["Payments"],
         ["Maintenance", "Messages", "Documents"],
       ];
-  const action = !host && page === "Leases" ? null : create[page];
+  const action = activeComplex
+    ? "Add unit"
+    : !host && page === "Leases"
+      ? null
+      : create[page];
   const matches = (...values) =>
     values.join(" ").toLowerCase().includes(search.toLowerCase());
   const context = {
@@ -768,12 +782,23 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           </div>
         </header>
         <article>
+          {activeComplex && (
+            <button
+              className="link"
+              style={{ marginBottom: 12 }}
+              onClick={() => go("Properties")}
+            >
+              ← All properties
+            </button>
+          )}
           <div className="heading">
             <h1>
-              {page === "Overview" ? complexName || "Portfolio overview" : page}
+              {page === "Overview"
+                ? "Portfolio overview"
+                : activeComplex?.building || page}
             </h1>
             <div className="flex">
-              {page === "Overview" && props.length > 0 && (
+              {(page === "Overview" || activeComplex) && props.length > 0 && (
                 <div className="picker calendar">
                   <CalendarDays />
                   <select
@@ -793,7 +818,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                   <ChevronDown />
                 </div>
               )}
-              {host && page === "Overview" && props.length > 0 && (
+              {host && page === "Properties" && !activeComplex && (
                 <button
                   className="secondary migrationShortcut"
                   onClick={() => open("Migrate from AppFolio")}
@@ -801,14 +826,16 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                   Migrate from AppFolio
                 </button>
               )}
-              {host && ["Properties", "Tenants"].includes(page) && (
-                <button
-                  className="secondary"
-                  onClick={() => open("Import rent roll")}
-                >
-                  Import rent roll
-                </button>
-              )}
+              {host &&
+                !activeComplex &&
+                ["Properties", "Tenants"].includes(page) && (
+                  <button
+                    className="secondary"
+                    onClick={() => open("Import rent roll")}
+                  >
+                    Import rent roll
+                  </button>
+                )}
               {financial && (
                 <button className="secondary" onClick={exportCSV}>
                   <Download />
@@ -816,7 +843,24 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                 </button>
               )}
               {action && (
-                <button className="primary" onClick={() => open(action)}>
+                <button
+                  className="primary"
+                  onClick={() =>
+                    open(
+                      action,
+                      activeComplex
+                        ? {
+                            building: activeComplex.building,
+                            address_line1: activeComplex.address,
+                            city: activeComplex.city,
+                            state: activeComplex.state,
+                            zip_code: activeComplex.zip,
+                            is_available: false,
+                          }
+                        : {},
+                    )
+                  }
+                >
                   <Plus />
                   {action}
                 </button>
@@ -860,6 +904,14 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             <Documents {...context} />
           ) : page === "Projections" ? (
             <Projections {...context} />
+          ) : page === "Properties" && host ? (
+            <React.Suspense fallback={<p>Loading properties…</p>}>
+              <Complexes
+                key={activeComplex?.id || filter}
+                {...context}
+                complex={activeComplex}
+              />
+            </React.Suspense>
           ) : page === "Overview" ? (
             <React.Suspense
               fallback={<div className="empty">Loading portfolio…</div>}
@@ -1031,7 +1083,21 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                 <X />
               </button>
             </div>
-            <Details {...context} {...modal} />
+            <Details
+              {...context}
+              props={
+                activeComplex
+                  ? props.filter((p) =>
+                      data.groups.some(
+                        (g) =>
+                          g.complex_id === activeComplex.id &&
+                          g.property_id === p.property_id,
+                      ),
+                    )
+                  : props
+              }
+              {...modal}
+            />
             {error && <p role="alert">{error}</p>}
           </section>
         </div>

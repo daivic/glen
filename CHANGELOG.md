@@ -2,6 +2,14 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Complex-first management
+
+- Added migration 016, stable complex identifiers, existing-unit backfill, import and assignment registration, authenticated complex creation and complex-scoped performance. Created units stay off market, with an optional asking rent. Added count and label validation, duplicate checks and transaction rollback.
+- Made Add property default to a complex with address and memorandum prefill, automatic numbering or custom labels and a single-unit alternative. Kept the AppFolio shortcut under Properties and setup. Added an address-prefilled Add unit form and synchronized generated names and address suffixes when renumbering.
+- Replaced the overview unit dump and prominent vacancy chart with a property directory. Kept portfolio cash flow, attention items and collections versus potential. Added a reloadable property workspace, status filtering, unit and resident search, per-unit edits, lease and payment links, resident versus agency balances and pending checks.
+- Scoped rent roll, leases, applications, listings, maintenance, expenses, file uploads and monthly/T12 insights to the selected complex. Linked valuation, blocked estimates with missing rent, flagged partial potential and kept inventory feed controls global. Added responsive styles and updated setup, handoff, product guidance and backlog.
+- Verified fresh and upgraded databases, scoped versus portfolio totals, Go tests and vet, frontend build, 29 JS tests, Chromium workflow including duplicates, isolation, renumbering, reload and search, plus desktop and mobile demo checks. Existing rent-roll imports still skip matching units. Current membership determines historical scope.
+
 ## Portfolio performance, onboarding and migration
 
 - Added migration 015 and an owner-scoped monthly and T12 API with vacancy weighted by tracked days, estimated vacancy loss, potential rent, prepaid rent, due-month collections and missing schedule counts.

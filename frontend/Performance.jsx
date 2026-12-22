@@ -15,22 +15,29 @@ import { api, date, money, today } from "./common";
 import { label } from "./finance";
 import "./performance.css";
 
-export function usePerformance(selected, data) {
+export function usePerformance(selected, data, complex = "") {
   const [result, set] = useState(null);
   useEffect(() => {
     let active = true;
-    api("performance?month=" + selected)
+    api(
+      "performance?month=" +
+        selected +
+        "&complex=" +
+        encodeURIComponent(complex),
+    )
       .then((value) => {
-        if (active) set({ ...value, selected });
+        if (active) set({ ...value, selected, complex });
       })
       .catch(() => {
-        if (active) set({ error: true, selected });
+        if (active) set({ error: true, selected, complex });
       });
     return () => {
       active = false;
     };
-  }, [selected, data]);
-  return result?.selected === selected ? result : null;
+  }, [selected, data, complex]);
+  return result?.selected === selected && result.complex === complex
+    ? result
+    : null;
 }
 const percent = (n) =>
   n == null
@@ -332,13 +339,13 @@ export default function Performance({ report, ctx }) {
         <summary>How these figures work</summary>
         <p>
           Collections are applied to the rent month, including later receipts.
-          Cash flow below uses receipt dates. Potential is scheduled rent plus
-          estimated vacancy loss at the current asking rent, prorated by vacant
-          days and capped at the unbilled portion. Prepayments reduce balances
-          separately. Vacancy uses lease dates through today. History begins at
-          unit creation or the earliest known lease. Missing history can
-          understate vacancy. {t12.missing_schedules} occupied unit-months have
-          no scheduled rent. Pending checks remain in agency balances.
+          Portfolio cash flow uses receipt dates. Potential is scheduled rent
+          plus estimated vacancy loss at the current asking rent, prorated by
+          vacant days and capped at the unbilled portion. Prepayments reduce
+          balances separately. Vacancy uses lease dates through today. History
+          begins at unit creation or the earliest known lease. Missing history
+          can understate vacancy. {t12.missing_schedules} occupied unit-months
+          have no scheduled rent. Pending checks remain in agency balances.
         </p>
       </details>
     </section>

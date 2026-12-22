@@ -96,7 +96,16 @@ function exportRows(rows) {
     .join("\r\n");
   download(new Blob([csv], { type: "text/csv" }), "glen-listings.csv");
 }
-export function Listings({ props, data, open, run, busy, toast, refresh }) {
+export function Listings({
+  complex,
+  props,
+  data,
+  open,
+  run,
+  busy,
+  toast,
+  refresh,
+}) {
   const [q, search] = useState(""),
     [filter, choose] = useState("All units"),
     [token, setToken] = useState(""),
@@ -176,39 +185,45 @@ export function Listings({ props, data, open, run, busy, toast, refresh }) {
         Glen listings update here. For external ads, make changes on the
         platform and record their status below, or connect a feed partner.
       </p>
-      <details className="feed">
-        <summary>Partner inventory feed</summary>
-        <p>
-          Connect your own integration using GET {location.origin}/api/inventory
-          with a bearer key. It includes all tracked external channels except
-          drafts. Live ads for unbooked units include current listing content.
-          Booked, paused and removed ads request withdrawal. A receiving partner
-          must process these requests. No direct platform connection is enabled
-          by Glen.
-        </p>
-        {data.distribution.length ? (
-          <>
-            <small>
-              Active since {date(data.distribution[0].created)} · Revocation
-              stops future access.
-            </small>
-            <button className="link" onClick={() => key("DELETE")}>
-              Revoke feed key
+      {!complex && (
+        <details className="feed">
+          <summary>Partner inventory feed</summary>
+          <p>
+            Connect your own integration using GET {location.origin}
+            /api/inventory with a bearer key. It includes all tracked external
+            channels except drafts. Live ads for unbooked units include current
+            listing content. Booked, paused and removed ads request withdrawal.
+            A receiving partner must process these requests. No direct platform
+            connection is enabled by Glen.
+          </p>
+          {data.distribution.length ? (
+            <>
+              <small>
+                Active since {date(data.distribution[0].created)} · Revocation
+                stops future access.
+              </small>
+              <button className="link" onClick={() => key("DELETE")}>
+                Revoke feed key
+              </button>
+            </>
+          ) : (
+            <button className="link" onClick={() => key("POST")}>
+              Create read-only feed key
             </button>
-          </>
-        ) : (
-          <button className="link" onClick={() => key("POST")}>
-            Create read-only feed key
-          </button>
-        )}
-        {token && (
-          <label>
-            Copy this private key now. It appears only once.
-            <input readOnly value={token} onFocus={(e) => e.target.select()} />
-          </label>
-        )}
-        {message && <p role="alert">{message}</p>}
-      </details>
+          )}
+          {token && (
+            <label>
+              Copy this private key now. It appears only once.
+              <input
+                readOnly
+                value={token}
+                onFocus={(e) => e.target.select()}
+              />
+            </label>
+          )}
+          {message && <p role="alert">{message}</p>}
+        </details>
+      )}
       {!rows.length && <Empty>No matching units</Empty>}
       {rows.map(({ p, channels }) => (
         <section key={p.property_id} className="listing-unit">
@@ -218,7 +233,8 @@ export function Listings({ props, data, open, run, busy, toast, refresh }) {
               <span>
                 <b>{p.name}</b>
                 <small>
-                  {money(p.rent_amount)}/mo · {status(p)} · Edit listing
+                  {p.rent_amount ? money(p.rent_amount) + "/mo" : "Rent unset"}{" "}
+                  · {status(p)} · Edit listing
                 </small>
               </span>
             </button>
@@ -245,20 +261,26 @@ export function Listings({ props, data, open, run, busy, toast, refresh }) {
           <div className="channel">
             <b>Glen</b>
             <span>{live(p) ? "Live" : p.booked ? "Leased" : "Off"}</span>
-            {!p.booked && (
-              <button
-                className="link"
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    "market",
-                    { property: p.property_id, available: !live(p) },
-                    live(p) ? "Unlisted on Glen" : "Listed on Glen",
-                  )
-                }
-              >
-                {live(p) ? "Unlist" : "List on Glen"}
+            {!p.rent_amount ? (
+              <button className="link" onClick={() => open("Edit property", p)}>
+                Set rent
               </button>
+            ) : (
+              !p.booked && (
+                <button
+                  className="link"
+                  disabled={busy}
+                  onClick={() =>
+                    run(
+                      "market",
+                      { property: p.property_id, available: !live(p) },
+                      live(p) ? "Unlisted on Glen" : "Listed on Glen",
+                    )
+                  }
+                >
+                  {live(p) ? "Unlist" : "List on Glen"}
+                </button>
+              )
             )}
           </div>
           {channels.map((c) => (
@@ -309,7 +331,7 @@ export function ChannelForm({ item: p, run, busy }) {
       }}
     >
       <b>
-        {p.name} · {money(p.rent_amount)}/mo
+        {p.name} · {p.rent_amount ? money(p.rent_amount) + "/mo" : "Rent unset"}
       </b>
       {c ? (
         <h2>{platform}</h2>

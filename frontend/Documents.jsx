@@ -49,6 +49,7 @@ function AskDocument({ text }) {
   );
 }
 export function Documents({
+  complex,
   data,
   props,
   leases,
@@ -163,7 +164,7 @@ export function Documents({
           <label>
             Property
             <select name="property">
-              <option value="">Unassigned</option>
+              {!complex && <option value="">Unassigned</option>}
               {options.map((p) => (
                 <option value={p.property_id} key={p.property_id}>
                   {p.name}
