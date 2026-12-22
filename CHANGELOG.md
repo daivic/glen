@@ -2,6 +2,13 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Overview cash flow deduction toggles
+
+- Redesigned the Owner Overview cash flow module (`frontend/Owner.jsx`, `frontend/CashflowStackChart.jsx`, `frontend/cashflowStack.js`, `frontend/cashflowStack.css`) around a single dynamic headline total (Revenue minus selected deductions) with an understated sage swatch matching the retained chart bar, removing the permanent `Revenue:` meta row, selectable NOI/After-debt meta buttons, legend dollar totals, and redundant `Cash flow basis` control.
+- Replaced basis switching with label-only deduction toggles for `Operation` (formerly `Other operating`), `Maintenance`, and `Debt service` (defaulting all nonzero operating categories on and `Debt service` off, omitting zero-only keys, and keeping toggles visible when all deductions are off for gross `Revenue`). Deselecting any expense returns its exact integer cents to the retained sage bar so every monthly stack adds up to true revenue while preserving mixed-sign reversals, negative months, and revenue tick markers.
+- Added truthful subset headline labels (`Revenue`, `Net operating income`, `After debt service`, and explicit partial labels such as `After maintenance` and `After operation & debt`) plus on-demand compact signed month math on hover and pin (`Revenue − selected costs = result`, omitting duplicate numbers on single-month or zero-deduction views) while preserving keyboard/tap inspection, drill links (`Maintenance`, `Expenses`, `Books`), and reduced-motion behavior.
+- Updated `frontend/cashflowStack.test.js` with exact-cent deduction, subset label, all-off toggle, period persistence, net-zero reversal, and empty-period tests. Verified `npm ci --offline --no-audit --no-fund`, `npm run build`, 145/145 JS unit tests, and 38/38 desktop Playwright read-only checks across live demo and synthetic debt/reversal/loss scenarios (no migrations, commits, or DB writes).
+
 ## Calendar view, chart polish, and cross-app motion pass
 
 - Added an optional read-only `Calendar` view (`CalendarView.jsx`, `PortfolioCalendar.jsx`, `ArcCalendarGrid.jsx`, `CalendarTimeline.jsx`, `calendarGrid.js`, `calendarData.js`, `calendar.css`, `calendarView.css`) with `Month` and `Agenda` modes, inline Month/Year Jump, type filters, nearest-activity jumps, and `ctx.open` handoff. Ported MIT-licensed uiarc Calendar (fixed 6-week grid, gliding selection disc, directional month shifts, ARIA grid keyboard navigation) and beUI Heat Calendar (5-bucket terracotta wash, pointer-gated neighbor hover ripple, interactive `HeatActivityLegend`) with zero new runtime dependencies (`THIRD_PARTY_LICENSES.md`).

@@ -7,82 +7,35 @@
   flex-wrap: wrap;
 }
 
-.cfHeadRow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px 20px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-}
-
 .cfHeadPrimary {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  margin-top: 10px;
 }
 
 .cfEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-size: 12px;
   font-weight: 540;
   color: var(--muted);
   letter-spacing: 0.01em;
 }
 
+.cfHeadSwatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2.5px;
+}
+
 .ownerCash .ownerHeadline .cfHeadPrimary strong {
   margin-top: 2px;
 }
 
-.cfMetaRow {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  flex-wrap: wrap;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.cfMetaItem {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  white-space: nowrap;
-}
-
-.cfMetaItem b {
-  font-weight: 600;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-.cfMetaBtn {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  padding: 2px 6px;
-  margin: -2px -6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font-size: 12.5px;
-  color: var(--muted);
-  cursor: pointer;
-  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
-}
-
-.cfMetaBtn:hover {
-  background: var(--surface-muted);
-  color: var(--ink);
-}
-
-.cfMetaBtn b {
-  font-weight: 600;
-  color: #8f3d21;
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-/* Interactive filter legend */
+/* Interactive deduction toggles */
 .cfLegend {
   display: flex;
   align-items: center;
@@ -126,46 +79,12 @@
   box-shadow: inset 0 0 0 1.5px var(--swatch-color);
 }
 
-.cfChip[aria-pressed="false"] .cfChipVal {
-  text-decoration: line-through;
-  opacity: 0.7;
-}
-
-.cfChip[data-locked="true"] {
-  cursor: default;
-}
-
 .cfSwatch {
   width: 9px;
   height: 9px;
   border-radius: 3px;
   flex: none;
   transition: background var(--t-fast) var(--ease);
-}
-
-.cfChipVal {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums lining-nums;
-  color: inherit;
-}
-
-.cfReset {
-  height: 30px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  font-size: 12px;
-  font-weight: 560;
-  color: #8f3d21;
-  cursor: pointer;
-  transition: background var(--t-fast) var(--ease);
-}
-
-.cfReset:hover {
-  background: var(--surface-muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 /* Chart stage */
@@ -187,85 +106,6 @@
 
 .cfSegRect {
   transition: fill-opacity 120ms var(--ease);
-}
-
-/* Rich compact tooltip */
-.cfTip {
-  background: var(--surface);
-  border: 1px solid #ebe3d8;
-  border-radius: 12px;
-  padding: 11px 13px;
-  box-shadow: 0 12px 28px #301d0e1a;
-  min-width: 196px;
-  max-width: 260px;
-}
-
-.cfTipHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.cfTipHead strong {
-  font-size: 12.5px;
-  font-weight: 640;
-  color: var(--ink);
-}
-
-.cfTipTag {
-  font-size: 10.5px;
-  font-weight: 540;
-  color: #8b7e71;
-}
-
-.cfTipRows {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.cfTipRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 12px;
-  color: #5b4f44;
-}
-
-.cfTipRow.isMuted {
-  color: #938679;
-}
-
-.cfTipLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.cfTipRow b {
-  font-weight: 600;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-.cfTipRow.isMuted b {
-  color: #7d7165;
-  font-weight: 540;
-}
-
-.cfTipSummary {
-  margin-top: 9px;
-}
-
-.cfTipNote {
-  margin-top: 5px;
-  font-size: 11px;
-  color: #8b5b3e;
-  line-height: 1.35;
 }
 
 /* Dismissible selected/focused month detail panel (never always-on) */
@@ -297,12 +137,6 @@
   color: var(--ink);
 }
 
-.cfDetailTitle span {
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
 .cfDetailClose {
   width: 32px;
   height: 32px;
@@ -317,6 +151,9 @@
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
+  transition:
+    background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
 
 .cfDetailClose:hover {
@@ -324,25 +161,62 @@
   color: var(--ink);
 }
 
-.cfDetailGrid {
+.cfDetailMath {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 6px 8px;
   margin-top: 8px;
   font-size: 12px;
   color: #5b4f44;
 }
 
+.cfDetailOp {
+  color: #8b7e71;
+  font-weight: 560;
+}
+
+.cfDetailTerm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
 .cfDetailItem {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
 }
 
 .cfDetailItem b {
   font-weight: 600;
   color: var(--ink);
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+.cfDetailItem.isResult {
+  color: var(--ink);
+}
+
+.cfDetailSub {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.cfDetailSub b {
+  font-weight: 580;
+  color: #5b4f44;
+}
+
+.cfDetailNote {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #8b5b3e;
+  line-height: 1.35;
 }
 
 .cfDetailActions {
@@ -385,25 +259,16 @@
   .cfChart {
     height: 196px;
   }
-  .cfHeadRow {
-    gap: 6px 12px;
-  }
   .cfChip {
     height: 28px;
     padding: 0 9px;
     font-size: 11.5px;
   }
-  .cfTip {
-    min-width: 176px;
-    padding: 8px 10px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cfMetaBtn,
   .cfChip,
   .cfSwatch,
-  .cfReset,
   .cfSegRect,
   .cfDetailClose,
   .cfDetailActions button {

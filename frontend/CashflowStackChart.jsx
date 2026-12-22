@@ -24,7 +24,11 @@ import {
 import ChartTooltip from "./ChartTooltip.jsx";
 import { money } from "./common";
 import { label } from "./finance";
-import { computeStackDomain, seriesForMode } from "./cashflowStack";
+import {
+  RETAINED_COLOR,
+  computeStackDomain,
+  stackDeductions,
+} from "./cashflowStack";
 import "./cashflowStack.css";
 import "./charts.css";
 
@@ -42,6 +46,12 @@ function getSegmentOpacity({ inPeriod, activeIndex, index }) {
     return inPeriod ? 0.54 : 0.2;
   }
   return inPeriod ? 1 : 0.3;
+}
+
+function formatSignedDeduction(cents) {
+  if (cents > 0) return `−${money(cents / 100)}`;
+  if (cents < 0) return `+${money(Math.abs(cents) / 100)}`;
+  return money(0);
 }
 
 function CustomStackSegment({
@@ -139,62 +149,49 @@ function RevenueMarkerDot({ cx, cy, value, payload, halfWidth = 12 }) {
 function CashflowTooltip({
   active,
   payload,
-  mode,
-  availableSeries,
-  visibleKeys,
-  isFullStack,
-  visibleLabel,
+  activeDeductions,
+  headlineLabel,
   hidden,
 }) {
   if (hidden || !active || !payload?.length) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
 
-  const series = availableSeries ?? seriesForMode(mode);
-  const activeSeries = series.filter((s) => visibleKeys.includes(s.key));
-  const hasLoan = row.principalCents !== 0 || row.interestCents !== 0;
+  const monthDeductions = activeDeductions.filter(
+    (d) => (row[d.centsKey] || 0) !== 0,
+  );
 
-  const rows = activeSeries.map((s) => ({
-    key: s.key,
-    label: s.label,
-    value: money(row[s.key]),
-    color: s.color,
-  }));
-
-  const summaryRows = [
-    ...(!isFullStack && activeSeries.length > 1
-      ? [{ key: "visible", label: visibleLabel, value: money(row.visibleSum) }]
-      : []),
-    { key: "revenue", label: "Revenue", value: money(row.income) },
-    ...(mode === "operating" &&
-    series.some((s) => s.key === "noi") &&
-    !visibleKeys.includes("noi")
-      ? [{ key: "noi-op", label: "NOI", value: money(row.noi), muted: true }]
-      : []),
-    ...(mode === "afterDebt"
-      ? [{ key: "noi-ad", label: "NOI", value: money(row.noi), muted: true }]
-      : []),
-    ...(hasLoan
+  const rows =
+    monthDeductions.length === 0
       ? [
           {
-            key: "loan",
-            label: "Loan (P&I)",
-            value: `${money(row.principal)} + ${money(row.interest)}`,
-            muted: true,
+            key: "revenue",
+            label: "Revenue",
+            value: money(row.income),
+            color: RETAINED_COLOR,
           },
-          ...(mode === "operating"
-            ? [
-                {
-                  key: "afterDebt",
-                  label: "After debt",
-                  value: money(row.afterDebt),
-                  muted: true,
-                },
-              ]
-            : []),
         ]
-      : []),
-  ];
+      : [
+          { key: "revenue", label: "Revenue", value: money(row.income) },
+          ...monthDeductions.map((d) => ({
+            key: d.key,
+            label: d.label,
+            value: formatSignedDeduction(row[d.centsKey]),
+            color: d.color,
+          })),
+        ];
+
+  const summaryRows =
+    monthDeductions.length > 0
+      ? [
+          {
+            key: "retained",
+            label: headlineLabel,
+            value: money(row.retained),
+            color: RETAINED_COLOR,
+          },
+        ]
+      : [];
 
   return (
     <ChartTooltip
@@ -202,22 +199,16 @@ function CashflowTooltip({
       badge={!row.inPeriod ? "Outside period" : undefined}
       rows={rows}
       summaryRows={summaryRows}
-      note={
-        row.hasMixedSigns && isFullStack ? "Tick marks net revenue" : undefined
-      }
+      note={row.hasMixedSigns ? "Tick marks net revenue" : undefined}
     />
   );
 }
 
 export default function CashflowStackChart({
   rows,
-  mode,
-  availableSeries: availableSeriesProp,
-  visibleKeys,
   summary,
   ariaLabel,
-  onToggleSeries,
-  onResetSeries,
+  onToggleDeduction,
   onNavigate,
   compact: compactProp,
 }) {
@@ -225,13 +216,14 @@ export default function CashflowStackChart({
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const [pinnedKey, setPinnedKey] = useState(null);
 
-  const availableSeries = useMemo(
-    () => availableSeriesProp ?? summary?.availableSeries ?? seriesForMode(mode),
-    [availableSeriesProp, summary?.availableSeries, mode],
-  );
-  const activeSeries = useMemo(
-    () => availableSeries.filter((s) => visibleKeys.includes(s.key)),
-    [availableSeries, visibleKeys],
+  const availableDeductions = summary?.availableDeductions ?? [];
+  const activeDeductions = summary?.activeDeductions ?? [];
+  const activeKeys = summary?.activeKeys ?? [];
+  const headlineLabel = summary?.headlineLabel ?? "Revenue";
+
+  const stackedDeductions = useMemo(
+    () => stackDeductions(activeDeductions),
+    [activeDeductions],
   );
   const ticks = useMemo(() => chartTicks(rows, compact), [rows, compact]);
   const domain = useMemo(() => computeStackDomain(rows), [rows]);
@@ -324,49 +316,37 @@ export default function CashflowStackChart({
 
   return (
     <div className="cfModule">
-      {availableSeries.length > 0 && (
+      {availableDeductions.length > 0 && (
         <div
           className="cfLegend"
           role="group"
-          aria-label="Filter cash flow components"
+          aria-label="Toggle cash flow deductions"
         >
-          {availableSeries.map((s) => {
-            const isVisible = visibleKeys.includes(s.key);
-            const isOnlyVisible = isVisible && activeSeries.length <= 1;
-            const isPrimary =
-              s.key === (mode === "afterDebt" ? "afterDebt" : "noi");
+          {availableDeductions.map((d) => {
+            const isDeducted = activeKeys.includes(d.key);
             return (
               <button
-                key={s.key}
+                key={d.key}
                 type="button"
                 className="cfChip"
-                aria-pressed={isVisible}
-                data-locked={isOnlyVisible ? "true" : undefined}
+                aria-pressed={isDeducted}
                 title={
-                  isOnlyVisible
-                    ? "At least one component must stay visible"
-                    : isVisible
-                      ? `Hide ${s.fullLabel}`
-                      : `Show ${s.fullLabel}`
+                  isDeducted
+                    ? `Remove ${d.label.toLowerCase()} deduction`
+                    : `Deduct ${d.label.toLowerCase()}`
                 }
-                style={{ "--swatch-color": s.color }}
-                onClick={() => onToggleSeries(s.key)}
+                style={{ "--swatch-color": d.color }}
+                onClick={() => onToggleDeduction(d.key)}
               >
-                <span className="cfSwatch" style={{ background: s.color }} />
-                <span>{s.label}</span>
-                {summary.hasActivity && !isPrimary && (
-                  <span className="cfChipVal">
-                    {money(summary.totals[s.key])}
-                  </span>
-                )}
+                <span
+                  className="cfSwatch"
+                  style={{ background: d.color }}
+                  aria-hidden="true"
+                />
+                <span>{d.label}</span>
               </button>
             );
           })}
-          {!summary.isFullStack && (
-            <button type="button" className="cfReset" onClick={onResetSeries}>
-              Reset
-            </button>
-          )}
         </div>
       )}
 
@@ -384,7 +364,6 @@ export default function CashflowStackChart({
         <div className="cfChart glenChartFrame">
           <ResponsiveContainer>
             <ComposedChart
-              key={mode}
               data={rows}
               stackOffset="sign"
               margin={{ left: 0, right: 6, top: 10, bottom: 0 }}
@@ -443,11 +422,8 @@ export default function CashflowStackChart({
                 })}
                 content={
                   <CashflowTooltip
-                    mode={mode}
-                    availableSeries={availableSeries}
-                    visibleKeys={visibleKeys}
-                    isFullStack={summary.isFullStack}
-                    visibleLabel={summary.visibleLabel}
+                    activeDeductions={activeDeductions}
+                    headlineLabel={headlineLabel}
                     hidden={Boolean(pinnedRow)}
                   />
                 }
@@ -466,13 +442,23 @@ export default function CashflowStackChart({
                   className="glenRefGuide"
                 />
               )}
-              {activeSeries.map((s) => (
+              <Bar
+                key="retained"
+                dataKey="retained"
+                name={headlineLabel}
+                stackId="cashflow"
+                fill={RETAINED_COLOR}
+                maxBarSize={maxBarSize}
+                {...chartAnimationProps(reducedMotion)}
+                shape={renderSegment}
+              />
+              {stackedDeductions.map((d) => (
                 <Bar
-                  key={s.key}
-                  dataKey={s.key}
-                  name={s.label}
+                  key={d.key}
+                  dataKey={d.key}
+                  name={d.label}
                   stackId="cashflow"
-                  fill={s.color}
+                  fill={d.color}
                   maxBarSize={maxBarSize}
                   {...chartAnimationProps(reducedMotion)}
                   shape={renderSegment}
@@ -494,99 +480,131 @@ export default function CashflowStackChart({
 
         <span className="cfSrOnly" aria-live="polite">
           {pinnedRow
-            ? `${label(pinnedRow.key, true)}: Revenue ${money(pinnedRow.income)}${availableSeries.length ? `, ${availableSeries.map((s) => `${s.label} ${money(pinnedRow[s.key])}`).join(", ")}` : ""}.`
+            ? (() => {
+                const monthDeds = activeDeductions.filter(
+                  (d) => (pinnedRow[d.centsKey] || 0) !== 0,
+                );
+                if (!monthDeds.length) {
+                  return `${label(pinnedRow.key, true)}: Revenue ${money(pinnedRow.income)}.`;
+                }
+                const parts = monthDeds
+                  .map(
+                    (d) =>
+                      `${d.label} ${formatSignedDeduction(pinnedRow[d.centsKey])}`,
+                  )
+                  .join(", ");
+                return `${label(pinnedRow.key, true)}: Revenue ${money(pinnedRow.income)}, ${parts}, ${headlineLabel} ${money(pinnedRow.retained)}.`;
+              })()
             : ""}
         </span>
       </div>
 
-      {pinnedRow && (() => {
-        const isSingleMonth = rows.length === 1;
-        const hasDebtSplit =
-          pinnedRow.principalCents !== 0 || pinnedRow.interestCents !== 0;
-        const showVisibleSum =
-          !isSingleMonth &&
-          !summary.isFullStack &&
-          summary.activeKeys.length > 1;
-        return (
-          <div
-            className="cfDetail"
-            role="region"
-            aria-label={`${label(pinnedRow.key, true)} cash flow details`}
-          >
-            <div className="cfDetailHead">
-              <div className="cfDetailTitle">
-                <strong>{label(pinnedRow.key, true)}</strong>
-                {!isSingleMonth && (
-                  <span>Revenue {money(pinnedRow.income)}</span>
-                )}
-                {showVisibleSum && (
-                  <span>
-                    {summary.visibleLabel} {money(pinnedRow.visibleSum)}
-                  </span>
-                )}
+      {pinnedRow &&
+        (() => {
+          const isSingleMonth = rows.length === 1;
+          const monthDeductions = activeDeductions.filter(
+            (d) => (pinnedRow[d.centsKey] || 0) !== 0,
+          );
+          const showMath = !isSingleMonth || monthDeductions.length > 0;
+          const showResult = !isSingleMonth && monthDeductions.length > 0;
+          const showDebtSplit =
+            activeKeys.includes("debt") &&
+            pinnedRow.principalCents !== 0 &&
+            pinnedRow.interestCents !== 0;
+
+          return (
+            <div
+              className="cfDetail"
+              role="region"
+              aria-label={`${label(pinnedRow.key, true)} cash flow details`}
+            >
+              <div className="cfDetailHead">
+                <div className="cfDetailTitle">
+                  <strong>{label(pinnedRow.key, true)}</strong>
+                </div>
+                <button
+                  type="button"
+                  className="cfDetailClose"
+                  aria-label="Close month details"
+                  onClick={clearPin}
+                >
+                  ×
+                </button>
               </div>
-              <button
-                type="button"
-                className="cfDetailClose"
-                aria-label="Close month details"
-                onClick={clearPin}
-              >
-                ×
-              </button>
-            </div>
-            {(!isSingleMonth || hasDebtSplit) && (
-              <div className="cfDetailGrid">
-                {!isSingleMonth &&
-                  availableSeries.map((s) => (
-                    <span className="cfDetailItem" key={s.key}>
-                      <span
-                        className="cfSwatch"
-                        style={{ background: s.color }}
-                      />
-                      {s.label} <b>{money(pinnedRow[s.key])}</b>
-                    </span>
-                  ))}
-                {hasDebtSplit && (
+
+              {showMath && (
+                <div className="cfDetailMath">
                   <span className="cfDetailItem">
-                    {pinnedRow.principalCents !== 0 && (
-                      <>
-                        Principal <b>{money(pinnedRow.principal)}</b>
-                      </>
-                    )}
-                    {pinnedRow.principalCents !== 0 &&
-                      pinnedRow.interestCents !== 0 && " · "}
-                    {pinnedRow.interestCents !== 0 && (
-                      <>
-                        Interest <b>{money(pinnedRow.interest)}</b>
-                      </>
-                    )}
+                    Revenue <b>{money(pinnedRow.income)}</b>
                   </span>
-                )}
+                  {monthDeductions.map((d) => {
+                    const cents = pinnedRow[d.centsKey];
+                    const op = cents > 0 ? "−" : "+";
+                    return (
+                      <span className="cfDetailTerm" key={d.key}>
+                        <span className="cfDetailOp" aria-hidden="true">
+                          {op}
+                        </span>
+                        <span className="cfDetailItem">
+                          <span
+                            className="cfSwatch"
+                            style={{ background: d.color }}
+                            aria-hidden="true"
+                          />
+                          {d.label} <b>{money(Math.abs(cents) / 100)}</b>
+                        </span>
+                      </span>
+                    );
+                  })}
+                  {showResult && (
+                    <span className="cfDetailTerm">
+                      <span className="cfDetailOp" aria-hidden="true">
+                        =
+                      </span>
+                      <span className="cfDetailItem isResult">
+                        <span
+                          className="cfSwatch"
+                          style={{ background: RETAINED_COLOR }}
+                          aria-hidden="true"
+                        />
+                        {headlineLabel} <b>{money(pinnedRow.retained)}</b>
+                      </span>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {showDebtSplit && (
+                <div className="cfDetailSub">
+                  Principal <b>{money(pinnedRow.principal)}</b> · Interest{" "}
+                  <b>{money(pinnedRow.interest)}</b>
+                </div>
+              )}
+
+              {pinnedRow.hasMixedSigns && (
+                <div className="cfDetailNote">Tick marks net revenue</div>
+              )}
+
+              <div className="cfDetailActions">
+                <button
+                  type="button"
+                  onClick={() => onNavigate("Maintenance", pinnedRow.key)}
+                >
+                  Maintenance →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("Expenses", pinnedRow.key)}
+                >
+                  Expenses →
+                </button>
+                <button type="button" onClick={() => onNavigate("Books")}>
+                  Books →
+                </button>
               </div>
-            )}
-            {pinnedRow.hasMixedSigns && summary.isFullStack && (
-              <div className="cfTipNote">Tick marks net revenue</div>
-            )}
-            <div className="cfDetailActions">
-              <button
-                type="button"
-                onClick={() => onNavigate("Maintenance", pinnedRow.key)}
-              >
-                Maintenance →
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate("Expenses", pinnedRow.key)}
-              >
-                Expenses →
-              </button>
-              <button type="button" onClick={() => onNavigate("Books")}>
-                Books →
-              </button>
             </div>
-          </div>
-        );
-      })()}
+          );
+        })()}
     </div>
   );
 }

@@ -1,18 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  activeSeriesForPeriod,
+  DEDUCTION_SERIES,
+  RETAINED_COLOR,
+  availableDeductionsForPeriod,
   buildCashflowRowsFromJournal,
   computeStackDomain,
-  defaultVisibleKeys,
+  defaultDeductionKeys,
+  headlineLabelForDeductions,
   prepareChartRows,
-  resetSeriesKeys,
-  resolveVisibleKeys,
+  resolveDeductionKeys,
   sliceCashflowPeriod,
+  stackDeductions,
   summarizeCashflowPeriod,
-  syncVisibleKeysForMode,
-  toggleSeriesKey,
-  seriesForMode,
+  toggleDeductionKey,
 } from "./cashflowStack.js";
 
 const entry = (debit, credit, amount, posted = "2026-03-10", extra = {}) => ({
@@ -23,12 +24,12 @@ const entry = (debit, credit, amount, posted = "2026-03-10", extra = {}) => ({
   ...extra,
 });
 
-test("operating and after-debt stack identities hold to the exact cent", () => {
+test("exact-cent revenue identity holds across default operating, after-debt, partial subsets, and gross revenue", () => {
   const journal = [
     entry("1000", "4000", 4250.33, "2026-03-01"),
     entry("1000", "4100", 125.17, "2026-03-02"), // other revenue 4xxx
     entry("5000", "1000", 640.25, "2026-03-05"), // maintenance 5000
-    entry("5100", "1000", 310.15, "2026-03-08"), // other operating 5xxx
+    entry("5100", "1000", 310.15, "2026-03-08"), // operation (other 5xxx)
     entry("6000", "1000", 520.1, "2026-03-15"), // mortgage interest
     entry("2300", "1000", 480.0, "2026-03-15", { id: "prin-1" }), // loan principal
     entry("1000", "2100", 1500, "2026-03-16"), // security deposit (excluded)
@@ -36,34 +37,120 @@ test("operating and after-debt stack identities hold to the exact cent", () => {
   ];
 
   const rows = buildCashflowRowsFromJournal(journal, "2026-03");
-  const mar = rows.at(-1);
+  const periodRows = sliceCashflowPeriod(rows, "Month", "2026-03");
+  const mar = periodRows[0];
 
   assert.equal(mar.incomeCents, 437550);
   assert.equal(mar.maintenanceCents, 64025);
   assert.equal(mar.otherOpsCents, 31015);
-  assert.equal(mar.operationsCents, 95040);
   assert.equal(mar.noiCents, 342510);
-  assert.equal(mar.interestCents, 52010);
-  assert.equal(mar.principalCents, 48000);
   assert.equal(mar.debtCents, 100010);
   assert.equal(mar.afterDebtCents, 242500);
 
-  // Operating identity: NOI + Maintenance + Other operating === Revenue
+  // Default: operating deductions on, debt off => Net operating income
+  const defKeys = defaultDeductionKeys();
+  assert.deepEqual(defKeys, ["otherOps", "maintenance"]);
+  const defChart = prepareChartRows(periodRows, defKeys)[0];
+  assert.equal(defChart.retainedCents, 342510);
   assert.equal(
-    mar.noiCents + mar.maintenanceCents + mar.otherOpsCents,
-    mar.incomeCents,
+    defChart.retainedCents + defChart.otherOpsCents + defChart.maintenanceCents,
+    defChart.incomeCents,
   );
-  // After-debt identity (no double-counting debt/interest):
-  // After-debt + Debt service + Maintenance + Other operating === Revenue
+  const defSummary = summarizeCashflowPeriod(periodRows, defKeys);
+  assert.equal(defSummary.headlineLabel, "Net operating income");
+  assert.equal(defSummary.totalsCents.retained, 342510);
+
+  // Deselecting Maintenance returns its cents directly to retained (not blank/hidden)
+  const onlyOp = toggleDeductionKey(defKeys, "maintenance");
+  const onlyOpChart = prepareChartRows(periodRows, onlyOp)[0];
+  assert.equal(onlyOpChart.retainedCents, 437550 - 31015);
   assert.equal(
-    mar.afterDebtCents + mar.debtCents + mar.maintenanceCents + mar.otherOpsCents,
-    mar.incomeCents,
+    onlyOpChart.retainedCents + onlyOpChart.otherOpsCents,
+    onlyOpChart.incomeCents,
   );
-  // Debt decomposition of NOI:
-  assert.equal(mar.afterDebtCents + mar.debtCents, mar.noiCents);
+
+  // All operating + debt => After debt service
+  const withDebt = toggleDeductionKey(defKeys, "debt");
+  const debtChart = prepareChartRows(periodRows, withDebt)[0];
+  assert.equal(debtChart.retainedCents, 242500);
+  assert.equal(
+    debtChart.retainedCents +
+      debtChart.debtCents +
+      debtChart.maintenanceCents +
+      debtChart.otherOpsCents,
+    debtChart.incomeCents,
+  );
+  const debtSummary = summarizeCashflowPeriod(periodRows, withDebt);
+  assert.equal(debtSummary.headlineLabel, "After debt service");
+  assert.equal(debtSummary.totalsCents.retained, 242500);
+
+  // All deductions off => gross Revenue
+  const grossChart = prepareChartRows(periodRows, [])[0];
+  assert.equal(grossChart.retainedCents, 437550);
+  assert.equal(grossChart.posStack, 4375.5);
+  const grossSummary = summarizeCashflowPeriod(periodRows, []);
+  assert.equal(grossSummary.headlineLabel, "Revenue");
+  assert.equal(grossSummary.totalsCents.retained, 437550);
+  assert.deepEqual(grossSummary.availableKeys, [
+    "otherOps",
+    "maintenance",
+    "debt",
+  ]);
+  assert.deepEqual(grossSummary.activeKeys, []);
 });
 
-test("maintenance reversals and vendor refunds preserve exact revenue identity and flag mixed signs", () => {
+test("headline labels are truthful for every subset and never mislabel partial deductions as NOI", () => {
+  const all = ["otherOps", "maintenance", "debt"];
+  assert.equal(headlineLabelForDeductions([], all), "Revenue");
+  assert.equal(
+    headlineLabelForDeductions(["otherOps", "maintenance"], all),
+    "Net operating income",
+  );
+  assert.equal(
+    headlineLabelForDeductions(["otherOps", "maintenance", "debt"], all),
+    "After debt service",
+  );
+  assert.equal(headlineLabelForDeductions(["otherOps"], all), "After operation");
+  assert.equal(
+    headlineLabelForDeductions(["maintenance"], all),
+    "After maintenance",
+  );
+  assert.equal(headlineLabelForDeductions(["debt"], all), "After debt only");
+  assert.equal(
+    headlineLabelForDeductions(["otherOps", "debt"], all),
+    "After operation & debt",
+  );
+  assert.equal(
+    headlineLabelForDeductions(["maintenance", "debt"], all),
+    "After maintenance & debt",
+  );
+
+  // When only one operating category exists in the period, selecting it equals true NOI
+  assert.equal(
+    headlineLabelForDeductions(["otherOps"], ["otherOps", "debt"]),
+    "Net operating income",
+  );
+  assert.equal(
+    headlineLabelForDeductions(["otherOps", "debt"], ["otherOps", "debt"]),
+    "After debt service",
+  );
+  assert.equal(
+    headlineLabelForDeductions(["debt"], ["otherOps", "debt"]),
+    "After debt only",
+  );
+
+  // Debt-only period (no operating expenses)
+  assert.equal(
+    headlineLabelForDeductions(["debt"], ["debt"]),
+    "After debt service",
+  );
+  assert.equal(headlineLabelForDeductions([], ["debt"]), "Revenue");
+
+  // No expenses at all
+  assert.equal(headlineLabelForDeductions([], []), "Revenue");
+});
+
+test("maintenance reversals and vendor refunds preserve revenue identity and clear mixed marker when toggled off", () => {
   const journal = [
     entry("1000", "4000", 2000, "2026-02-01"),
     entry("5000", "1000", 500, "2026-02-05", { id: "m1" }),
@@ -74,35 +161,29 @@ test("maintenance reversals and vendor refunds preserve exact revenue identity a
   ];
 
   const rows = buildCashflowRowsFromJournal(journal, "2026-03");
-  const mar = rows.at(-1);
+  const marRows = sliceCashflowPeriod(rows, "Month", "2026-03");
 
-  assert.equal(mar.income, 1200);
-  assert.equal(mar.maintenance, -500);
-  assert.equal(mar.otherOps, 200);
-  assert.equal(mar.operations, -300);
-  assert.equal(mar.noi, 1500);
-  assert.equal(
-    mar.noiCents + mar.maintenanceCents + mar.otherOpsCents,
-    mar.incomeCents,
-  );
-
-  const chartRows = prepareChartRows(
-    rows,
-    defaultVisibleKeys("operating"),
-    "operating",
-    ["2026-03"],
-  );
-  const marChart = chartRows.at(-1);
-  // Positive stack is NOI (1500) + OtherOps (200) = 1700; negative stack is -500.
-  // Gross positive height (1700) is NOT revenue (1200), so mixedRevenueMarker = 1200.
+  // With both operating categories deducted: retained=1500, otherOps=200, maintenance=-500
+  const marChart = prepareChartRows(marRows, defaultDeductionKeys())[0];
+  assert.equal(marChart.retained, 1500);
+  assert.equal(marChart.maintenance, -500);
+  assert.equal(marChart.otherOps, 200);
   assert.equal(marChart.hasMixedSigns, true);
   assert.equal(marChart.posStack, 1700);
   assert.equal(marChart.negStack, -500);
   assert.equal(marChart.mixedRevenueMarker, 1200);
-  assert.equal(marChart.visibleSum, 1200);
+
+  // Turning off Maintenance returns -500 to retained (1500 + (-500) = 1000), eliminating mixed signs
+  const withoutMaint = prepareChartRows(marRows, ["otherOps"])[0];
+  assert.equal(withoutMaint.retained, 1000);
+  assert.equal(withoutMaint.otherOps, 200);
+  assert.equal(withoutMaint.hasMixedSigns, false);
+  assert.equal(withoutMaint.posStack, 1200);
+  assert.equal(withoutMaint.negStack, 0);
+  assert.equal(withoutMaint.mixedRevenueMarker, null);
 });
 
-test("negative NOI (operating loss month) does not clip and marks true revenue", () => {
+test("negative retained (operating loss month) does not clip and marks true revenue", () => {
   const journal = [
     entry("1000", "4000", 1000, "2026-03-01"),
     entry("5000", "1000", 1400, "2026-03-05"),
@@ -110,15 +191,11 @@ test("negative NOI (operating loss month) does not clip and marks true revenue",
   ];
 
   const rows = buildCashflowRowsFromJournal(journal, "2026-03");
-  const chartRows = prepareChartRows(
-    rows,
-    defaultVisibleKeys("operating"),
-    "operating",
-    ["2026-03"],
-  );
-  const mar = chartRows.at(-1);
+  const marRows = sliceCashflowPeriod(rows, "Month", "2026-03");
+  const chartRows = prepareChartRows(marRows, defaultDeductionKeys());
+  const mar = chartRows[0];
 
-  assert.equal(mar.noi, -700);
+  assert.equal(mar.retained, -700);
   assert.equal(mar.maintenance, 1400);
   assert.equal(mar.otherOps, 300);
   assert.equal(mar.hasMixedSigns, true);
@@ -131,53 +208,127 @@ test("negative NOI (operating loss month) does not clip and marks true revenue",
   assert.ok(maxY > 1700, `expected maxY > 1700, got ${maxY}`);
 });
 
-test("filtering series prevents hiding the last series, resets cleanly, and labels truthfully", () => {
-  const all = defaultVisibleKeys("operating");
-  assert.deepEqual(all, ["noi", "maintenance", "otherOps"]);
+test("toggles allow turning all deductions off, preserve canonical order, and persist across period switches", () => {
+  let selected = defaultDeductionKeys();
+  assert.deepEqual(selected, ["otherOps", "maintenance"]);
 
-  // Hide maintenance
-  const noMaint = toggleSeriesKey(all, "maintenance", all);
-  assert.deepEqual(noMaint, ["noi", "otherOps"]);
+  // Turn off Operation -> only Maintenance
+  selected = toggleDeductionKey(selected, "otherOps");
+  assert.deepEqual(selected, ["maintenance"]);
 
-  // Hide otherOps -> only NOI remains
-  const onlyNoi = toggleSeriesKey(noMaint, "otherOps", all);
-  assert.deepEqual(onlyNoi, ["noi"]);
+  // Turn off Maintenance -> empty (all off, gross Revenue)
+  selected = toggleDeductionKey(selected, "maintenance");
+  assert.deepEqual(selected, []);
 
-  // Attempt to hide the last remaining series -> must be prevented
-  const stillNoi = toggleSeriesKey(onlyNoi, "noi", all);
-  assert.deepEqual(stillNoi, ["noi"]);
+  // Turn on Debt then Operation -> canonical legend order preserved
+  selected = toggleDeductionKey(selected, "debt");
+  selected = toggleDeductionKey(selected, "otherOps");
+  assert.deepEqual(selected, ["otherOps", "debt"]);
 
-  // Re-enable maintenance -> canonical order preserved
-  const noiAndMaint = toggleSeriesKey(onlyNoi, "maintenance", all);
-  assert.deepEqual(noiAndMaint, ["noi", "maintenance"]);
+  // Unknown key is ignored
+  assert.deepEqual(toggleDeductionKey(selected, "unknown"), [
+    "otherOps",
+    "debt",
+  ]);
 
-  // Reset restores all
-  assert.deepEqual(resetSeriesKeys(all), all);
+  // Period without debt resolves to ["otherOps"], while keeping debt remembered for periods with debt
+  assert.deepEqual(
+    resolveDeductionKeys(selected, ["otherOps", "maintenance"]),
+    ["otherOps"],
+  );
+  assert.deepEqual(
+    resolveDeductionKeys(selected, ["otherOps", "maintenance", "debt"]),
+    ["otherOps", "debt"],
+  );
+});
 
-  // Truthful labeling
-  const journal = [
-    entry("1000", "4000", 5000, "2026-03-01"),
-    entry("5000", "1000", 800, "2026-03-05"),
-    entry("5100", "1000", 400, "2026-03-06"),
+test("omits zero-only deduction keys, preserves net-zero reversals, and handles no-expense/empty periods safely", () => {
+  // No maintenance in period -> only Operation available
+  const opOnlyJournal = [
+    entry("1000", "4000", 5000, "2026-02-01"),
+    entry("5100", "1000", 900, "2026-02-05"),
+    entry("1000", "4000", 5200, "2026-03-01"),
+    entry("5100", "1000", 800, "2026-03-05"),
   ];
-  const rows = buildCashflowRowsFromJournal(journal, "2026-03");
-  const periodRows = sliceCashflowPeriod(rows, "Month", "2026-03");
+  const opRows = sliceCashflowPeriod(
+    buildCashflowRowsFromJournal(opOnlyJournal, "2026-03"),
+    "Year to date",
+    "2026-03",
+  );
+  assert.deepEqual(
+    availableDeductionsForPeriod(opRows).map((d) => d.key),
+    ["otherOps"],
+  );
+  const opSummary = summarizeCashflowPeriod(opRows, defaultDeductionKeys());
+  assert.equal(opSummary.headlineLabel, "Net operating income");
+  assert.equal(opSummary.totals.retained, 8500);
 
-  const fullSummary = summarizeCashflowPeriod(periodRows, all, "operating");
-  assert.equal(fullSummary.isFullStack, true);
-  assert.equal(fullSummary.visibleLabel, "Revenue");
-  assert.equal(fullSummary.totals.visibleSum, 5000);
+  // Offsetting positive/negative maintenance ($0 period net) stays available
+  const offsetJournal = [
+    entry("1000", "4000", 4000, "2026-02-01"),
+    entry("5000", "1000", 500, "2026-02-05", { id: "m-off" }),
+    entry("1000", "4000", 4000, "2026-03-01"),
+    entry("1000", "5000", 500, "2026-03-05", { reversal_of: "m-off" }),
+  ];
+  const offsetYtd = sliceCashflowPeriod(
+    buildCashflowRowsFromJournal(offsetJournal, "2026-03"),
+    "Year to date",
+    "2026-03",
+  );
+  const offsetSummary = summarizeCashflowPeriod(
+    offsetYtd,
+    defaultDeductionKeys(),
+  );
+  assert.equal(offsetSummary.totals.maintenance, 0);
+  assert.deepEqual(offsetSummary.availableKeys, ["maintenance"]);
 
-  const filteredSummary = summarizeCashflowPeriod(periodRows, noMaint, "operating");
-  assert.equal(filteredSummary.isFullStack, false);
-  assert.equal(filteredSummary.visibleLabel, "Selected components");
-  assert.equal(filteredSummary.totals.visibleSum, 4200);
-  assert.equal(filteredSummary.totals.income, 5000);
+  // Revenue-only period (no expenses or debt)
+  const revOnlyRows = sliceCashflowPeriod(
+    buildCashflowRowsFromJournal(
+      [entry("1000", "4000", 3200, "2026-03-01")],
+      "2026-03",
+    ),
+    "Month",
+    "2026-03",
+  );
+  const revOnlySummary = summarizeCashflowPeriod(
+    revOnlyRows,
+    defaultDeductionKeys(),
+  );
+  assert.equal(revOnlySummary.hasActivity, true);
+  assert.deepEqual(revOnlySummary.availableKeys, []);
+  assert.equal(revOnlySummary.headlineLabel, "Revenue");
+  assert.equal(revOnlySummary.totals.retained, 3200);
 
-  const singleSummary = summarizeCashflowPeriod(periodRows, onlyNoi, "operating");
-  assert.equal(singleSummary.isFullStack, false);
-  assert.equal(singleSummary.visibleLabel, "Net operating income");
-  assert.equal(singleSummary.totals.visibleSum, 3800);
+  // Empty period
+  const emptyYtd = sliceCashflowPeriod(
+    buildCashflowRowsFromJournal([], "2026-03"),
+    "Year to date",
+    "2026-03",
+  );
+  const emptySummary = summarizeCashflowPeriod(emptyYtd, defaultDeductionKeys());
+  assert.equal(emptySummary.hasActivity, false);
+  assert.deepEqual(emptySummary.availableKeys, []);
+  assert.equal(emptySummary.headlineLabel, "Revenue");
+  assert.deepEqual(
+    computeStackDomain(prepareChartRows(emptyYtd, defaultDeductionKeys())),
+    [0, 100],
+  );
+});
+
+test("deduction labels use exact Operation, Maintenance, Debt service with no account codes and clean stack order", () => {
+  assert.equal(RETAINED_COLOR, "#627251");
+  assert.deepEqual(
+    DEDUCTION_SERIES.map((d) => d.label),
+    ["Operation", "Maintenance", "Debt service"],
+  );
+  for (const d of DEDUCTION_SERIES) {
+    assert.ok(!d.label.includes("5000"), `unexpected account code in ${d.label}`);
+  }
+  assert.deepEqual(
+    stackDeductions(DEDUCTION_SERIES).map((d) => d.key),
+    ["debt", "maintenance", "otherOps"],
+  );
 });
 
 test("period slicing respects Month, Year to date, and Last 12 months cutoffs", () => {
@@ -186,247 +337,4 @@ test("period slicing respects Month, Year to date, and Last 12 months cutoffs", 
   assert.equal(sliceCashflowPeriod(rows, "Month", "2026-04").length, 1);
   assert.equal(sliceCashflowPeriod(rows, "Year to date", "2026-04").length, 4);
   assert.equal(sliceCashflowPeriod(rows, "Last 12 months", "2026-04").length, 12);
-});
-
-test("switching between operating and after-debt modes preserves maintenance filter", () => {
-  const withoutMaint = ["noi", "otherOps"];
-  const afterDebtKeys = syncVisibleKeysForMode(withoutMaint, "afterDebt");
-  assert.deepEqual(afterDebtKeys, ["afterDebt", "debt", "otherOps"]);
-
-  const backToOperating = syncVisibleKeysForMode(afterDebtKeys, "operating");
-  assert.deepEqual(backToOperating, ["noi", "otherOps"]);
-});
-
-test("automatic fallback from afterDebt to operating preserves NOI and respects filters", () => {
-  // User switches to After debt -> visibleKeys holds afterDebt/debt/maintenance/otherOps
-  const afterDebtAll = syncVisibleKeysForMode(defaultVisibleKeys("operating"), "afterDebt");
-  assert.deepEqual(afterDebtAll, ["afterDebt", "debt", "maintenance", "otherOps"]);
-
-  // Period changes to a month/year without debt -> automatic fallback to operating
-  const fallbackAll = syncVisibleKeysForMode(afterDebtAll, "operating");
-  assert.deepEqual(fallbackAll, ["noi", "maintenance", "otherOps"]);
-
-  // User hid maintenance in afterDebt mode, then falls back to operating
-  const afterDebtNoMaint = toggleSeriesKey(afterDebtAll, "maintenance", defaultVisibleKeys("afterDebt"));
-  assert.deepEqual(afterDebtNoMaint, ["afterDebt", "debt", "otherOps"]);
-  const fallbackNoMaint = syncVisibleKeysForMode(afterDebtNoMaint, "operating");
-  assert.deepEqual(fallbackNoMaint, ["noi", "otherOps"]);
-
-  // User hid debt in afterDebt mode -> syncing within afterDebt stays idempotent
-  const afterDebtNoDebt = toggleSeriesKey(afterDebtAll, "debt", defaultVisibleKeys("afterDebt"));
-  assert.deepEqual(afterDebtNoDebt, ["afterDebt", "maintenance", "otherOps"]);
-  assert.deepEqual(syncVisibleKeysForMode(afterDebtNoDebt, "afterDebt"), afterDebtNoDebt);
-
-  // User hid both afterDebt and debt -> fallback keeps only expense filters
-  const expensesOnly = ["maintenance", "otherOps"];
-  assert.deepEqual(syncVisibleKeysForMode(expensesOnly, "operating"), ["maintenance", "otherOps"]);
-});
-
-test("series labels omit internal account codes", () => {
-  for (const mode of ["operating", "afterDebt"]) {
-    for (const s of seriesForMode(mode)) {
-      assert.ok(!s.label.includes("5000"), `label should not include account code: ${s.label}`);
-      assert.ok(!s.fullLabel.includes("5000"), `fullLabel should not include account code: ${s.fullLabel}`);
-    }
-  }
-  const rows = buildCashflowRowsFromJournal(
-    [entry("1000", "4000", 3000, "2026-03-01"), entry("5000", "1000", 500, "2026-03-05")],
-    "2026-03",
-  );
-  const maintOnly = summarizeCashflowPeriod(rows.slice(-1), ["maintenance"], "operating");
-  assert.equal(maintOnly.visibleLabel, "Maintenance");
-});
-
-test("omits series with no nonzero bars in current period (eg maintenance $0)", () => {
-  const journal = [
-    entry("1000", "4000", 5000, "2026-02-01"),
-    entry("5100", "1000", 900, "2026-02-05"),
-    entry("1000", "4000", 5200, "2026-03-01"),
-    entry("5100", "1000", 800, "2026-03-05"),
-  ];
-  const rows = buildCashflowRowsFromJournal(journal, "2026-03");
-  const ytd = sliceCashflowPeriod(rows, "Year to date", "2026-03");
-
-  const available = activeSeriesForPeriod(ytd, "operating");
-  assert.deepEqual(
-    available.map((s) => s.key),
-    ["noi", "otherOps"],
-  );
-
-  const visible = resolveVisibleKeys(
-    defaultVisibleKeys("operating"),
-    "operating",
-    available.map((s) => s.key),
-  );
-  assert.deepEqual(visible, ["noi", "otherOps"]);
-
-  const summary = summarizeCashflowPeriod(ytd, visible, "operating");
-  assert.equal(summary.isFullStack, true);
-  assert.equal(summary.visibleLabel, "Revenue");
-  assert.deepEqual(summary.availableKeys, ["noi", "otherOps"]);
-  assert.deepEqual(summary.activeKeys, ["noi", "otherOps"]);
-});
-
-test("preserves series with offsetting positive and negative bars even when period total is $0", () => {
-  const journal = [
-    entry("1000", "4000", 4000, "2026-02-01"),
-    entry("5000", "1000", 500, "2026-02-05", { id: "m-off" }),
-    entry("1000", "4000", 4000, "2026-03-01"),
-    entry("1000", "5000", 500, "2026-03-05", { reversal_of: "m-off" }),
-  ];
-  const rows = buildCashflowRowsFromJournal(journal, "2026-03");
-  const ytd = sliceCashflowPeriod(rows, "Year to date", "2026-03");
-
-  const available = activeSeriesForPeriod(ytd, "operating");
-  assert.deepEqual(
-    available.map((s) => s.key),
-    ["noi", "maintenance"],
-  );
-  const summary = summarizeCashflowPeriod(
-    ytd,
-    defaultVisibleKeys("operating"),
-    "operating",
-  );
-  assert.equal(summary.totals.maintenance, 0);
-  assert.ok(summary.availableKeys.includes("maintenance"));
-});
-
-test("preserves negative-only series and handles empty/all-zero periods safely", () => {
-  const negOnlyJournal = [
-    entry("1000", "5000", 300, "2026-03-02"), // negative maintenance refund only
-  ];
-  const negRows = buildCashflowRowsFromJournal(negOnlyJournal, "2026-03");
-  const marOnly = sliceCashflowPeriod(negRows, "Month", "2026-03");
-  assert.deepEqual(
-    activeSeriesForPeriod(marOnly, "operating").map((s) => s.key),
-    ["noi", "maintenance"],
-  );
-
-  // Empty / all-zero period
-  const emptyRows = buildCashflowRowsFromJournal([], "2026-03");
-  const emptyYtd = sliceCashflowPeriod(emptyRows, "Year to date", "2026-03");
-  assert.deepEqual(activeSeriesForPeriod(emptyYtd, "operating"), []);
-  assert.deepEqual(
-    resolveVisibleKeys(defaultVisibleKeys("operating"), "operating", []),
-    [],
-  );
-  const emptySummary = summarizeCashflowPeriod(emptyYtd, [], "operating");
-  assert.equal(emptySummary.hasActivity, false);
-  assert.equal(emptySummary.isFullStack, true);
-  assert.deepEqual(emptySummary.availableKeys, []);
-  const emptyChart = prepareChartRows(emptyRows, [], "operating", ["2026-03"]);
-  assert.deepEqual(computeStackDomain(emptyChart), [0, 100]);
-});
-
-test("filter guard respects available series and preserves hidden preference across period changes", () => {
-  const all = defaultVisibleKeys("operating");
-  const available = ["noi", "otherOps"]; // maintenance is $0 in this period
-
-  // Hiding otherOps leaves only noi visible
-  const afterHide = toggleSeriesKey(all, "otherOps", all, available);
-  assert.deepEqual(
-    resolveVisibleKeys(afterHide, "operating", available),
-    ["noi"],
-  );
-
-  // Guard prevents hiding the last available series (noi)
-  const guardResult = toggleSeriesKey(afterHide, "noi", all, available);
-  assert.deepEqual(
-    resolveVisibleKeys(guardResult, "operating", available),
-    ["noi"],
-  );
-
-  // Switching to a period where maintenance IS nonzero restores maintenance while keeping otherOps hidden
-  const expandedAvailable = ["noi", "maintenance", "otherOps"];
-  assert.deepEqual(
-    resolveVisibleKeys(guardResult, "operating", expandedAvailable),
-    ["noi", "maintenance"],
-  );
-
-  // Switching to a period where only otherOps is nonzero falls back to available instead of empty
-  assert.deepEqual(
-    resolveVisibleKeys(guardResult, "operating", ["otherOps"]),
-    ["otherOps"],
-  );
-});
-
-test("toggle after range fallback hides clicked series instead of isolating it", () => {
-  const all = defaultVisibleKeys("operating");
-  const onlyMaint = ["maintenance"];
-  const noMaintAvailable = ["noi", "otherOps"];
-
-  // Fallback displays both available series when selected series is absent in period
-  assert.deepEqual(
-    resolveVisibleKeys(onlyMaint, "operating", noMaintAvailable),
-    ["noi", "otherOps"],
-  );
-
-  // Clicking otherOps while NOI + otherOps are displayed must HIDE otherOps, not isolate it
-  const afterHideOther = toggleSeriesKey(
-    onlyMaint,
-    "otherOps",
-    all,
-    noMaintAvailable,
-  );
-  assert.deepEqual(
-    resolveVisibleKeys(afterHideOther, "operating", noMaintAvailable),
-    ["noi"],
-  );
-
-  // Returning to a period with maintenance keeps otherOps hidden and maintenance visible
-  assert.deepEqual(
-    resolveVisibleKeys(afterHideOther, "operating", all),
-    ["noi", "maintenance"],
-  );
-
-  // Clicking otherOps again re-enables it
-  const afterShowOther = toggleSeriesKey(
-    afterHideOther,
-    "otherOps",
-    all,
-    noMaintAvailable,
-  );
-  assert.deepEqual(
-    resolveVisibleKeys(afterShowOther, "operating", noMaintAvailable),
-    ["noi", "otherOps"],
-  );
-
-  // Fallback to a single available series stays locked and preserves prior selection
-  const locked = toggleSeriesKey(onlyMaint, "otherOps", all, ["otherOps"]);
-  assert.deepEqual(locked, onlyMaint);
-  assert.deepEqual(resolveVisibleKeys(locked, "operating", ["otherOps"]), [
-    "otherOps",
-  ]);
-});
-
-test("preparing periodRows only avoids misstating older months with different active series", () => {
-  const journal = [
-    entry("1000", "4000", 5000, "2025-11-01"),
-    entry("5000", "1000", 1200, "2025-11-05"), // older maintenance
-    entry("5100", "1000", 300, "2025-11-08"),
-    entry("1000", "4000", 5000, "2026-03-01"),
-    entry("5100", "1000", 400, "2026-03-08"), // no maintenance in current month
-  ];
-  const history = buildCashflowRowsFromJournal(journal, "2026-03");
-  const monthRows = sliceCashflowPeriod(history, "Month", "2026-03");
-  const monthChart = prepareChartRows(
-    monthRows,
-    defaultVisibleKeys("operating"),
-    "operating",
-  );
-  assert.equal(monthChart.length, 1);
-  assert.equal(monthChart[0].key, "2026-03");
-  assert.equal(monthChart[0].visibleSumCents, monthChart[0].incomeCents);
-
-  // Full 12-month period includes older maintenance so November's bar sums to full revenue
-  const twelveRows = sliceCashflowPeriod(history, "Last 12 months", "2026-03");
-  const twelveChart = prepareChartRows(
-    twelveRows,
-    defaultVisibleKeys("operating"),
-    "operating",
-  );
-  assert.equal(twelveChart.length, 12);
-  const nov = twelveChart.find((r) => r.key === "2025-11");
-  assert.equal(nov.maintenanceCents, 120000);
-  assert.equal(nov.visibleSumCents, nov.incomeCents);
 });

@@ -1,137 +1,124 @@
 import { cashHistory } from "./owner.js";
 
-export const OPERATING_SERIES = [
+export const RETAINED_COLOR = "#627251";
+
+export const DEDUCTION_SERIES = [
   {
-    key: "noi",
-    label: "NOI",
-    fullLabel: "Net operating income",
-    color: "#627251",
+    key: "otherOps",
+    label: "Operation",
+    shortLabel: "operation",
+    color: "#cbbba4",
+    centsKey: "otherOpsCents",
+    group: "operating",
   },
   {
     key: "maintenance",
     label: "Maintenance",
-    fullLabel: "Maintenance",
+    shortLabel: "maintenance",
     color: "#bd633c",
-  },
-  {
-    key: "otherOps",
-    label: "Other operating",
-    fullLabel: "Other operating expenses",
-    color: "#cbbba4",
-  },
-];
-
-export const AFTER_DEBT_SERIES = [
-  {
-    key: "afterDebt",
-    label: "After debt",
-    fullLabel: "Cash after debt service",
-    color: "#627251",
+    centsKey: "maintenanceCents",
+    group: "operating",
   },
   {
     key: "debt",
     label: "Debt service",
-    fullLabel: "Debt service (principal & interest)",
+    shortLabel: "debt",
     color: "#7a6f64",
-  },
-  {
-    key: "maintenance",
-    label: "Maintenance",
-    fullLabel: "Maintenance",
-    color: "#bd633c",
-  },
-  {
-    key: "otherOps",
-    label: "Other operating",
-    fullLabel: "Other operating expenses",
-    color: "#cbbba4",
+    centsKey: "debtCents",
+    group: "debt",
   },
 ];
 
-export function seriesForMode(mode) {
-  return mode === "afterDebt" ? AFTER_DEBT_SERIES : OPERATING_SERIES;
-}
+const DEDUCTION_BY_KEY = Object.fromEntries(
+  DEDUCTION_SERIES.map((d) => [d.key, d]),
+);
 
-export function defaultVisibleKeys(mode) {
-  return seriesForMode(mode).map((s) => s.key);
+// Bottom-to-top bar stack order above retained (sage):
+// debt sits directly above retained so toggling debt splits NOI in place.
+const STACK_DEDUCTION_ORDER = ["debt", "maintenance", "otherOps"];
+
+export function defaultDeductionKeys() {
+  return ["otherOps", "maintenance"];
 }
 
 /**
- * Toggle a single series key while preserving canonical stack order and
- * preventing the user from hiding every series.
+ * Return deduction categories that have at least one nonzero month in the
+ * selected period, preserving offsetting positive/negative reversals.
  */
-export function activeSeriesForPeriod(periodRows, mode) {
-  const series = seriesForMode(mode);
+export function availableDeductionsForPeriod(periodRows) {
   if (!periodRows?.length) return [];
-  return series.filter((s) =>
-    periodRows.some((r) => (r[CENTS_KEY[s.key]] || 0) !== 0),
+  return DEDUCTION_SERIES.filter((d) =>
+    periodRows.some((r) => (r[d.centsKey] || 0) !== 0),
   );
 }
 
-export function resolveVisibleKeys(visibleKeys, mode, availableKeys) {
-  const synced = syncVisibleKeysForMode(visibleKeys, mode);
-  if (!availableKeys?.length) return [];
-  const filtered = availableKeys.filter((k) => synced.includes(k));
-  return filtered.length ? filtered : [...availableKeys];
-}
-
-export function toggleSeriesKey(
-  visibleKeys,
-  key,
-  allKeys,
-  availableKeys = allKeys,
-) {
-  if (!allKeys.includes(key) || !availableKeys.includes(key)) {
-    return visibleKeys;
-  }
-  const current = allKeys.filter((k) => visibleKeys.includes(k));
-  const currentAvailable = availableKeys.filter((k) => current.includes(k));
-  const displayedAvailable = currentAvailable.length
-    ? currentAvailable
-    : [...availableKeys];
-  const base = currentAvailable.length
-    ? current
-    : allKeys.filter(
-        (k) => displayedAvailable.includes(k) || current.includes(k),
-      );
-  if (displayedAvailable.includes(key)) {
-    if (displayedAvailable.length <= 1) return current;
-    return base.filter((k) => k !== key);
-  }
-  return allKeys.filter((k) => k === key || base.includes(k));
-}
-
-export function resetSeriesKeys(allKeys) {
-  return [...allKeys];
+/**
+ * Intersect the user's selected deductions with the period's available
+ * deductions in canonical legend order. May be empty (gross Revenue).
+ */
+export function resolveDeductionKeys(selectedKeys, availableKeys) {
+  if (!availableKeys?.length || !selectedKeys?.length) return [];
+  return availableKeys.filter((k) => selectedKeys.includes(k));
 }
 
 /**
- * Preserve maintenance/other-operating filter state when switching between
- * Operating and After-debt decompositions.
+ * Toggle a single deduction key without preventing all deductions from being
+ * turned off. Preserves canonical order.
  */
-export function syncVisibleKeysForMode(visibleKeys, targetMode) {
-  const targetKeys = defaultVisibleKeys(targetMode);
-  const next = [];
-  if (targetMode === "afterDebt") {
-    if (visibleKeys.includes("noi")) {
-      next.push("afterDebt", "debt");
-    } else {
-      if (visibleKeys.includes("afterDebt")) next.push("afterDebt");
-      if (visibleKeys.includes("debt")) next.push("debt");
-    }
-  } else {
-    if (
-      visibleKeys.includes("noi") ||
-      visibleKeys.includes("afterDebt") ||
-      visibleKeys.includes("debt")
-    ) {
-      next.push("noi");
-    }
+export function toggleDeductionKey(selectedKeys, key) {
+  if (!DEDUCTION_BY_KEY[key]) return selectedKeys;
+  const current = DEDUCTION_SERIES.map((d) => d.key).filter((k) =>
+    selectedKeys.includes(k),
+  );
+  if (current.includes(key)) {
+    return current.filter((k) => k !== key);
   }
-  if (visibleKeys.includes("maintenance")) next.push("maintenance");
-  if (visibleKeys.includes("otherOps")) next.push("otherOps");
-  const ordered = targetKeys.filter((k) => next.includes(k));
-  return ordered.length ? ordered : targetKeys;
+  return DEDUCTION_SERIES.map((d) => d.key).filter(
+    (k) => k === key || current.includes(k),
+  );
+}
+
+/**
+ * Order active deduction descriptors for bottom-to-top bar stacking above
+ * the retained base segment.
+ */
+export function stackDeductions(activeDeductions) {
+  const byKey = new Map(activeDeductions.map((d) => [d.key, d]));
+  return STACK_DEDUCTION_ORDER.map((k) => byKey.get(k)).filter(Boolean);
+}
+
+/**
+ * Return a truthful headline label for the retained figure (Revenue minus
+ * active deductions). Never mislabels a partial operating subset as NOI or
+ * true After debt service.
+ */
+export function headlineLabelForDeductions(activeKeys, availableKeys) {
+  if (!activeKeys?.length) return "Revenue";
+
+  const availOp = availableKeys.filter(
+    (k) => k === "otherOps" || k === "maintenance",
+  );
+  const activeOp = activeKeys.filter(
+    (k) => k === "otherOps" || k === "maintenance",
+  );
+  const hasDebt = activeKeys.includes("debt");
+  const allAvailOpSelected = availOp.length === activeOp.length;
+
+  if (!hasDebt && allAvailOpSelected && activeOp.length > 0) {
+    return "Net operating income";
+  }
+  if (hasDebt && allAvailOpSelected) {
+    return "After debt service";
+  }
+  if (hasDebt && activeOp.length === 0) {
+    return "After debt only";
+  }
+
+  const parts = [];
+  if (activeKeys.includes("otherOps")) parts.push("operation");
+  if (activeKeys.includes("maintenance")) parts.push("maintenance");
+  if (hasDebt) parts.push("debt");
+  return `After ${parts.join(" & ")}`;
 }
 
 /**
@@ -150,9 +137,9 @@ export function sliceCashflowPeriod(history, period, selected) {
 /**
  * Decompose each month from cashHistory(journal, selected) into exact
  * integer-cent components so identities hold without floating-point drift:
- *   Operating:   noi + maintenance + otherOps === income (Revenue)
- *   After debt:  afterDebt + debt + maintenance + otherOps === income (Revenue)
- *   Debt bridge: afterDebt + debt === noi
+ *   retained + sum(activeDeductions) === income (Revenue)
+ *   noi + maintenance + otherOps === income
+ *   afterDebt + debt + maintenance + otherOps === income
  */
 export function buildCashflowRows(history) {
   return history.map((m) => {
@@ -200,55 +187,49 @@ export function buildCashflowRowsFromJournal(journal, selected) {
   return buildCashflowRows(cashHistory(journal, selected));
 }
 
-const CENTS_KEY = {
-  noi: "noiCents",
-  afterDebt: "afterDebtCents",
-  debt: "debtCents",
-  maintenance: "maintenanceCents",
-  otherOps: "otherOpsCents",
-};
-
 /**
- * Enrich rows with per-month visible stack totals, mixed-sign flags, and the
- * true-revenue marker coordinate (only set when all series are visible AND the
- * month contains both positive and negative segments, so column height alone
- * would misrepresent revenue).
+ * Enrich rows with per-month retained amount (Revenue minus active deductions),
+ * positive/negative stack bounds, mixed-sign flags, and the true-revenue tick
+ * marker coordinate when positive and negative segments coexist in a month.
  */
-export function prepareChartRows(rows, visibleKeys, mode, periodKeys) {
+export function prepareChartRows(rows, selectedKeys, periodKeys) {
   const inPeriodSet =
     periodKeys instanceof Set ? periodKeys : new Set(periodKeys || []);
   const periodRows = inPeriodSet.size
     ? rows.filter((r) => inPeriodSet.has(r.key))
     : rows;
-  const availableKeys = activeSeriesForPeriod(periodRows, mode).map(
-    (s) => s.key,
+  const availableKeys = availableDeductionsForPeriod(periodRows).map(
+    (d) => d.key,
   );
-  const activeKeys = resolveVisibleKeys(visibleKeys, mode, availableKeys);
-  const isFullStack =
-    availableKeys.length === 0 || activeKeys.length === availableKeys.length;
+  const activeKeys = resolveDeductionKeys(selectedKeys, availableKeys);
 
   return rows.map((r) => {
-    let posCents = 0;
-    let negCents = 0;
+    let deductedCents = 0;
     for (const k of activeKeys) {
-      const c = r[CENTS_KEY[k]] || 0;
+      deductedCents += r[DEDUCTION_BY_KEY[k].centsKey] || 0;
+    }
+    const retainedCents = r.incomeCents - deductedCents;
+
+    let posCents = retainedCents > 0 ? retainedCents : 0;
+    let negCents = retainedCents < 0 ? retainedCents : 0;
+    for (const k of activeKeys) {
+      const c = r[DEDUCTION_BY_KEY[k].centsKey] || 0;
       if (c > 0) posCents += c;
       else if (c < 0) negCents += c;
     }
-    const visibleSumCents = posCents + negCents;
+
     const hasMixedSigns = posCents > 0 && negCents < 0;
     return {
       ...r,
       inPeriod: inPeriodSet.size ? inPeriodSet.has(r.key) : true,
+      retainedCents,
+      retained: retainedCents / 100,
+      deductedCents,
+      deducted: deductedCents / 100,
       posStack: posCents / 100,
       negStack: negCents / 100,
-      visibleSumCents,
-      visibleSum: visibleSumCents / 100,
       hasMixedSigns,
-      mixedRevenueMarker:
-        isFullStack && hasMixedSigns && visibleSumCents === r.incomeCents
-          ? r.income
-          : null,
+      mixedRevenueMarker: hasMixedSigns ? r.income : null,
     };
   });
 }
@@ -275,7 +256,9 @@ export function computeStackDomain(chartRows) {
   const roughStep = span / 4;
   const mag = 10 ** Math.floor(Math.log10(roughStep));
   const norm = roughStep / mag;
-  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  const step =
+    (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) *
+    mag;
   return [
     rawMin < 0 ? Math.floor(rawMin / step) * step : 0,
     rawMax > 0 ? Math.ceil(rawMax / step) * step : 0,
@@ -283,16 +266,17 @@ export function computeStackDomain(chartRows) {
 }
 
 /**
- * Summarize the active period in exact cents and provide truthful labels so
- * a filtered subset of components is never mislabeled as Revenue.
+ * Summarize the active period in exact cents with a single dynamic headline
+ * total (Revenue minus active deductions) and truthful label.
  */
-export function summarizeCashflowPeriod(periodRows, visibleKeys, mode) {
-  const series = seriesForMode(mode);
-  const availableSeries = activeSeriesForPeriod(periodRows, mode);
-  const availableKeys = availableSeries.map((s) => s.key);
-  const activeKeys = resolveVisibleKeys(visibleKeys, mode, availableKeys);
-  const isFullStack =
-    availableKeys.length === 0 || activeKeys.length === availableKeys.length;
+export function summarizeCashflowPeriod(periodRows, selectedKeys) {
+  const availableDeductions = availableDeductionsForPeriod(periodRows);
+  const availableKeys = availableDeductions.map((d) => d.key);
+  const activeKeys = resolveDeductionKeys(selectedKeys, availableKeys);
+  const activeDeductions = availableDeductions.filter((d) =>
+    activeKeys.includes(d.key),
+  );
+  const headlineLabel = headlineLabelForDeductions(activeKeys, availableKeys);
 
   const totalsCents = {
     income: 0,
@@ -304,7 +288,8 @@ export function summarizeCashflowPeriod(periodRows, visibleKeys, mode) {
     principal: 0,
     debt: 0,
     afterDebt: 0,
-    visibleSum: 0,
+    deducted: 0,
+    retained: 0,
   };
   let entries = 0;
   let hasDebt = false;
@@ -323,25 +308,22 @@ export function summarizeCashflowPeriod(periodRows, visibleKeys, mode) {
     totalsCents.afterDebt += r.afterDebtCents;
     if (r.principalCents !== 0 || r.interestCents !== 0) hasDebt = true;
 
-    let pos = 0;
-    let neg = 0;
+    let rowDeducted = 0;
     for (const k of activeKeys) {
-      const c = r[CENTS_KEY[k]] || 0;
-      totalsCents.visibleSum += c;
+      rowDeducted += r[DEDUCTION_BY_KEY[k].centsKey] || 0;
+    }
+    const rowRetained = r.incomeCents - rowDeducted;
+    totalsCents.deducted += rowDeducted;
+    totalsCents.retained += rowRetained;
+
+    let pos = rowRetained > 0 ? rowRetained : 0;
+    let neg = rowRetained < 0 ? rowRetained : 0;
+    for (const k of activeKeys) {
+      const c = r[DEDUCTION_BY_KEY[k].centsKey] || 0;
       if (c > 0) pos += c;
       else if (c < 0) neg += c;
     }
     if (pos > 0 && neg < 0) anyMixedSigns = true;
-  }
-
-  let visibleLabel;
-  if (isFullStack) {
-    visibleLabel = "Revenue";
-  } else if (activeKeys.length === 1) {
-    const only = series.find((s) => s.key === activeKeys[0]);
-    visibleLabel = only ? only.fullLabel : "Selected component";
-  } else {
-    visibleLabel = "Selected components";
   }
 
   const totals = Object.fromEntries(
@@ -352,12 +334,12 @@ export function summarizeCashflowPeriod(periodRows, visibleKeys, mode) {
     entries,
     hasActivity: entries > 0,
     hasDebt,
-    isFullStack,
     anyMixedSigns,
-    activeKeys,
+    availableDeductions,
     availableKeys,
-    availableSeries,
-    visibleLabel,
+    activeDeductions,
+    activeKeys,
+    headlineLabel,
     totalsCents,
     totals,
   };
