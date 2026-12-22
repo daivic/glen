@@ -1,3 +1,4 @@
+import Reviews from "./Reviews";
 import { Bills } from "./Bills";
 import Reports, { ExpenseAccount } from "./Reports";
 import React, { useState } from "react";
@@ -27,7 +28,14 @@ export default function Books(ctx) {
   return (
     <div className="books">
       <div className="tools">
-        {["Cash book", "Bills", "Reports", "Reconcile", "Activity"].map((t) => (
+        {[
+          "Cash book",
+          "Bills",
+          "Reports",
+          "Reconcile",
+          "Activity",
+          ...(ctx.config.private ? ["Sharing"] : []),
+        ].map((t) => (
           <button
             key={t}
             className={tab === t ? "primary" : "secondary"}
@@ -36,7 +44,7 @@ export default function Books(ctx) {
             {t}
           </button>
         ))}
-        {tab !== "Activity" && tab !== "Bills" && (
+        {tab !== "Sharing" && tab !== "Activity" && tab !== "Bills" && (
           <input
             type="month"
             aria-label="Statement month"
@@ -87,7 +95,9 @@ export default function Books(ctx) {
           </>
         )}
       </div>
-      {tab === "Cash book" ? (
+      {tab === "Sharing" ? (
+        <Reviews {...ctx} />
+      ) : tab === "Cash book" ? (
         <>
           <div className="panel balances">
             {[

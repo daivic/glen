@@ -15,6 +15,7 @@ type validation string
 func (v validation) Error() string { return string(v) }
 
 type action struct {
+	Units                                                                                                                            []string
 	Roll                                                                                                                             []importRow
 	VendorName, Vendor, Document, Repair, Bill, Email                                                                                string
 	Account, Debit, Credit, Request                                                                                                  string
@@ -54,6 +55,8 @@ func change(tx *sql.Tx, q string, args ...any) error {
 }
 func (a action) run(tx *sql.Tx, u, path string, simulate bool) error {
 	switch path {
+	case "grant-review", "revoke-review":
+		return a.reviewAccess(tx, u, path)
 	case "import-roll":
 		return a.importRoll(tx, u)
 	case "bill", "vendor", "approve-bill", "void-bill", "pay-bill":

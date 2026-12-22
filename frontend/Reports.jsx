@@ -90,6 +90,7 @@ export default function Reports(ctx) {
           "Amount",
           "Entry ID",
           "Reversal of",
+          ...(ctx.readOnly ? ["Current bank match"] : []),
         ],
         ...entries.map((e) => [
           e.posted,
@@ -100,6 +101,7 @@ export default function Reports(ctx) {
           e.amount,
           e.id,
           e.reversal_of,
+          ...(ctx.readOnly ? [e.bank_status] : []),
         ]),
       ]
     : table;
@@ -189,13 +191,22 @@ export default function Reports(ctx) {
               Each entry debits the first account and credits the second for the
               same amount.
             </p>
+            {ctx.readOnly && (
+              <p>
+                Current bank matches ·{" "}
+                {entries.filter((e) => e.bank_status === "Unmatched").length}{" "}
+                unmatched cash entries. Opening deposits and manual journals are
+                excluded from matching.
+              </p>
+            )}
             {!entries.length && <Empty>No entries in this range.</Empty>}
             {entries.map((e) => (
               <div className="bookItem" key={e.id}>
                 <span>
-                  {e.memo} · {prop(e).name}
+                  {ctx.readOnly ? prop(e).name : e.memo + " · " + prop(e).name}
                   <small>
                     {date(e.posted)} · {e.kind}
+                    {ctx.readOnly && " · " + e.bank_status}
                     {e.reversal_of ? " · Reversal" : ""}
                   </small>
                   <small>
@@ -203,7 +214,8 @@ export default function Reports(ctx) {
                     <br />
                     Cr {names[e.credit]}
                   </small>
-                  {["Adjustment", "Opening"].includes(e.kind) &&
+                  {!ctx.readOnly &&
+                    ["Adjustment", "Opening"].includes(e.kind) &&
                     !e.reversal_of &&
                     !data.journal.some((x) => x.reversal_of === e.id) && (
                       <Reverse {...{ e, run, busy }} />
@@ -249,35 +261,40 @@ export default function Reports(ctx) {
                 : "Includes recorded balances only. Enter opening balances before relying on these totals."}
         </p>
       </section>
-      <Entry {...{ units, run, busy, data }} />
-      <details className="panel">
-        <summary>
-          Close books ·{" "}
-          {locked ? "Locked through " + date(locked) : "All periods open"}
-        </summary>
-        <p>
-          Applies to all properties. Review outstanding items and close imported
-          statements first. Locking prevents backdated postings and bank edits
-          through the selected month. Unlocking removes the entire accounting
-          lock and keeps statement locks in place.
-        </p>
-        {end < today && (!locked || locked < end) && (
-          <Lock
-            {...{ busy, run }}
-            day={end}
-            text={"Lock through " + label(period, true)}
-          />
-        )}
-        {locked && (
-          <Lock
-            {...{ busy, run }}
-            day={locked}
-            unlock
-            text="Unlock all periods"
-          />
-        )}
-        {end >= today && <p>Select a completed month to lock it.</p>}
-      </details>
+      {!ctx.readOnly && (
+        <>
+          {" "}
+          <Entry {...{ units, run, busy, data }} />
+          <details className="panel">
+            <summary>
+              Close books ·{" "}
+              {locked ? "Locked through " + date(locked) : "All periods open"}
+            </summary>
+            <p>
+              Applies to all properties. Review outstanding items and close
+              imported statements first. Locking prevents backdated postings and
+              bank edits through the selected month. Unlocking removes the
+              entire accounting lock and keeps statement locks in place.
+            </p>
+            {end < today && (!locked || locked < end) && (
+              <Lock
+                {...{ busy, run }}
+                day={end}
+                text={"Lock through " + label(period, true)}
+              />
+            )}
+            {locked && (
+              <Lock
+                {...{ busy, run }}
+                day={locked}
+                unlock
+                text="Unlock all periods"
+              />
+            )}
+            {end >= today && <p>Select a completed month to lock it.</p>}
+          </details>
+        </>
+      )}
     </>
   );
 }

@@ -122,6 +122,10 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Please sign in again", 401)
 		return
 	}
+	if path == "review" {
+		s.review(w, r, u)
+		return
+	}
 	if path == "distribution" {
 		s.distribution(w, r, u)
 		return
@@ -168,6 +172,9 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 	if path == "state" {
 		data := map[string]json.RawMessage{}
 		for key, q := range queries {
+			if key == "reviews" && !Private() {
+				continue
+			}
 			var raw []byte
 			err := s.db.QueryRowContext(r.Context(), "SELECT coalesce(json_agg(t),'[]') FROM ("+q+") t", u).Scan(&raw)
 			if err != nil {
@@ -236,6 +243,7 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 }
 
 var queries = map[string]string{
+	"reviews":     reviewList,
 	"vendors":     "select * from vendors where host_id=$1 order by name",
 	"bills":       "select * from bill_balances where host_id=$1 order by due,created",
 	"chart":       "select code,name,class from gl_accounts where $1::uuid is not null order by code",

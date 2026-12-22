@@ -116,6 +116,9 @@ func ManageAccess(db *sql.DB, args []string, output io.Writer) error {
 		return errors.New("check account email and whether it already exists")
 	}
 	if action == "suspend" {
+		if _, e = tx.Exec("update financial_reviews set revoked=now() where $1 in(host_id,reviewer) and revoked is null", id); e != nil {
+			return e
+		}
 		if _, e = tx.Exec("delete from inventory_keys where host_id=$1", id); e != nil {
 			return e
 		}

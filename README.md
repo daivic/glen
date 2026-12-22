@@ -169,3 +169,7 @@ This is a responsive web MVP. Native store packages, direct bank deposits, trust
 [Original planning documents](docs/archive/README.md)
 
 Proprietary software. All rights reserved.
+
+### Accountant review
+
+In private mode both people must enroll first. In the Host view, open **Books → Sharing**, verify the accountant's exact email, choose the building and final report month and confirm with the owner's password. The accountant opens the same tab in their own Host view. Grants last 30 days. They cover the current unit IDs only, from the first posting through the selected month including corrections. The reader can export income, balance sheet, trial balance and general ledger reports with current bank match status. Free-text memos, bank lines, tenant details and write access are excluded. Revoking prevents new reads. Already downloaded copies remain with the recipient.

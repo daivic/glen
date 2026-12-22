@@ -27,7 +27,7 @@ func TestPrivateAccess(t *testing.T) {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	for _, table := range []string{"private_installation", "private_access", "users", "inventory_keys", "browser_sessions", "access_log"} {
+	for _, table := range []string{"private_installation", "private_access", "users", "inventory_keys", "financial_reviews", "browser_sessions", "access_log"} {
 		if _, err = db.Exec("create temporary table " + table + " (like public." + table + " including defaults including indexes)"); err != nil {
 			t.Fatal(err)
 		}
