@@ -29,7 +29,6 @@ import {
   Plus,
   Menu,
   X,
-  Download,
   Send,
   MapPin,
   House,
@@ -57,12 +56,12 @@ import {
   Empty,
   Row,
   Thumb,
-  download,
   sum,
 } from "./common";
 import Repairs from "./Repairs";
 const Complexes = React.lazy(() => import("./Complexes"));
 const Overview = React.lazy(() => import("./Overview"));
+const SpendingExplorer = React.lazy(() => import("./SpendingExplorer.jsx"));
 import Details from "./Details";
 const params = new URLSearchParams(location.search);
 const invite = params.get("invite");
@@ -358,7 +357,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     [busy, setBusy] = useState(false),
     [toast, setToast] = useState(""),
     [thread, setThread] = useState(null),
-    [period, setPeriod] = useState("All dates");
+    [period, setPeriod] = useState("All dates"),
+    [scrolled, setScrolled] = useState(false);
   const activeComplex =
     host &&
     page === "Properties" &&
@@ -460,6 +460,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     close();
     setThread(null);
     window.scrollTo(0, 0);
+    setScrolled(false);
   }
   function chat(p, to, name) {
     go("Messages");
@@ -517,6 +518,12 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
   async function run(path, body, msg = "Changes saved") {
     if (busy) return;
@@ -660,38 +667,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     return d.toLocaleDateString("sv-SE").slice(0, 7);
   });
   const financial = page === "Expenses";
-  const exportCSV = () =>
-    download(
-      new Blob(
-        [
-          [
-            "Property,Item,Date,Amount USD,Status",
-            ...rows.map(({ p, x, state }) =>
-              [
-                p.name,
-                x.title || x.payment_type,
-                periodKey(x),
-                x.amount,
-                x.incurred ? "Expense" : state,
-              ]
-                .map(
-                  (s) =>
-                    '"' +
-                    String(s)
-                      .replace(/^[=+@-]/, "'$&")
-                      .replaceAll('"', '""') +
-                    '"',
-                )
-                .join(","),
-            ),
-          ].join("\n"),
-        ],
-        { type: "text/csv" },
-      ),
-      page + ".csv",
-    );
   return (
-    <div className="app">
+    <div className={scrolled ? "app scrolled" : "app"}>
       {menu && <div className="shade" onClick={() => setMenu(false)} />}
       <aside className={menu ? "show" : ""}>
         <Logo />
@@ -769,7 +746,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         </div>
       </aside>
       <main>
-        <header>
+        <header className={scrolled ? "scrolled" : ""}>
+          <div className="headerBar">
           <button
             className="mobile"
             aria-label="Menu"
@@ -791,6 +769,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
               {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}
             </kbd>
           </button>
+          </div>
         </header>
         <article>
           {activeComplex && (
@@ -847,12 +826,6 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                     Import rent roll
                   </button>
                 )}
-              {financial && (
-                <button className="secondary" onClick={exportCSV}>
-                  <Download />
-                  Export
-                </button>
-              )}
               {action && (
                 <button
                   className="primary"
@@ -926,6 +899,15 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
               fallback={<div className="empty">Loading portfolio…</div>}
             >
               <Overview {...context} />
+            </React.Suspense>
+          ) : host && (page === "Maintenance" || page === "Expenses") ? (
+            <React.Suspense fallback={<div className="empty">Loading insights…</div>}>
+              <SpendingExplorer
+                key={`global-${page}-${filter}`}
+                mode={page === "Maintenance" ? "maintenance" : "expenses"}
+                ctx={context}
+                initialFilter={filter}
+              />
             </React.Suspense>
           ) : page === "Messages" ? (
             <Inbox

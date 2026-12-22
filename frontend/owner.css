@@ -39,10 +39,11 @@ aside > .logo {
 }
 aside > .logo img,
 aside > .logo svg {
-  width: 124px;
+  width: 98px;
   height: auto;
   aspect-ratio: 1532 / 687;
   max-width: 100%;
+  transition: transform 200ms var(--ease);
 }
 aside .logo svg,
 header .brand-mobile .logo svg {
@@ -130,17 +131,52 @@ aside .bottom .sideSettings {
 aside .bottom .sideSettings svg {
   width: 18px;
 }
+header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: transparent;
+  pointer-events: none;
+}
+header .headerBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  margin-inline: auto;
+  pointer-events: auto;
+  transition:
+    width 200ms var(--ease),
+    transform 200ms var(--ease),
+    background-color 200ms var(--ease),
+    border-color 200ms var(--ease),
+    border-radius 200ms var(--ease),
+    box-shadow 200ms var(--ease),
+    padding 200ms var(--ease);
+}
 header .search {
   flex: 1;
   width: 100%;
   min-width: 0;
+  height: 44px;
   justify-content: flex-start;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 0 15px;
   border-radius: 12px;
   background: #66250e30;
   border: 1px solid #fff3;
-  transition: background 0.18s;
+  color: var(--ivory);
+  transition:
+    background-color 200ms var(--ease),
+    border-color 200ms var(--ease),
+    border-radius 200ms var(--ease),
+    box-shadow 200ms var(--ease),
+    color 200ms var(--ease),
+    padding 200ms var(--ease);
+}
+header .search svg {
+  transition: color 200ms var(--ease);
 }
 header .search span {
   flex: 1;
@@ -153,10 +189,128 @@ header .search span {
 header .search kbd {
   margin-left: auto;
   flex: none;
+  transition:
+    background-color 200ms var(--ease),
+    border-color 200ms var(--ease),
+    color 200ms var(--ease);
 }
 header .search:hover {
   background: #66250e50;
   text-decoration: none;
+}
+header.scrolled .headerBar {
+  width: calc(100% - 24px);
+  transform: translateY(-5px);
+}
+header.scrolled .search {
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--ivory);
+  border-color: #d9cfc2;
+  color: var(--ink);
+  box-shadow:
+    0 6px 20px #2b1a0e1a,
+    0 1px 3px #2b1a0e0f;
+}
+header.scrolled .search svg {
+  color: var(--muted);
+}
+header.scrolled .search kbd {
+  border-color: #d9cfc2;
+  background: var(--surface);
+  color: var(--muted);
+}
+header.scrolled button:hover,
+header.scrolled .search:hover {
+  background: #fff4e4;
+  color: var(--ink);
+  text-decoration: none;
+}
+header.scrolled button:focus-visible,
+header.scrolled .search:focus-visible {
+  outline-color: var(--terracotta);
+}
+@media (min-width: 1021px) {
+  .app.scrolled aside > .logo svg {
+    transform: translateY(-5px);
+  }
+}
+@media (max-width: 1020px) {
+  header {
+    height: 64px;
+  }
+  header .mobile {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--ivory);
+    transition:
+      background-color 200ms var(--ease),
+      color 200ms var(--ease);
+  }
+  header .brand-mobile {
+    flex: none;
+    margin-right: 0;
+  }
+  header .brand-mobile .logo {
+    height: 40px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+  }
+  header .brand-mobile img,
+  header .brand-mobile svg {
+    width: 82px;
+    height: auto;
+    aspect-ratio: 1532 / 687;
+    transition:
+      width 200ms var(--ease),
+      filter 200ms var(--ease);
+  }
+  header .search {
+    height: 40px;
+    padding: 0 12px;
+  }
+  header.scrolled .headerBar {
+    width: calc(100% - 8px);
+    height: 44px;
+    gap: 6px;
+    padding: 0 4px 0 6px;
+    border-radius: var(--r-pill);
+    background: var(--ivory);
+    border: 1px solid #d9cfc2;
+    box-shadow:
+      0 6px 20px #2b1a0e1a,
+      0 1px 3px #2b1a0e0f;
+    transform: translateY(-2px);
+  }
+  header.scrolled .mobile {
+    color: var(--ink);
+  }
+  header.scrolled .mobile:hover {
+    background: #efe6d8;
+  }
+  header.scrolled .brand-mobile .logo {
+    height: 32px;
+  }
+  header.scrolled .brand-mobile svg {
+    width: 64px;
+    filter: blur(0.25px) drop-shadow(0 1px 1.5px #241f1e22);
+  }
+  header.scrolled .search {
+    height: 34px;
+    padding: 0 10px 0 8px;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid #e4dbce;
+    border-radius: 0 var(--r-pill) var(--r-pill) 0;
+    box-shadow: none;
+  }
+  header.scrolled .search:hover {
+    background: #f4eadc;
+  }
 }
 /* Shared transitions & focus polish */
 button.primary,
@@ -994,9 +1148,6 @@ details.scenario[open] > summary .foldChevron {
 }
 
 @media (max-width: 760px) {
-  header .search {
-    padding: 8px 11px;
-  }
   .switcher button {
     padding: 7px 9px;
   }
@@ -1040,6 +1191,14 @@ details.scenario[open] > summary .foldChevron {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  aside > .logo svg,
+  header,
+  header .headerBar,
+  header .search,
+  header .search svg,
+  header .search kbd,
+  header .mobile,
+  header .brand-mobile svg,
   .shade.modal,
   .modal .panel,
   .foldChevron,

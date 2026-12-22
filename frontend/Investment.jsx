@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { Landmark, ArrowUpRight, Trash2 } from "lucide-react";
-import { api, money, date, today, Amount, Field } from "./common";
-import { position, debt } from "./investment";
-import { monthAt } from "./finance";
+import { api, money, date, today, Amount, Field, Disclosure } from "./common";
+import { position } from "./investment";
+import { buildGrowthTimeline } from "./outlook";
+import { GrowthTimelineChart } from "./OutlookCharts.jsx";
 import "./investment.css";
 
 export function PurchaseFields({ record: i }) {
@@ -375,76 +376,63 @@ export function Growth({ records, prop, open, horizon }) {
         flow.
       </p>
     );
-  const end = monthAt(today, horizon + 1) + "-01";
-  const target = new Date(Date.parse(end) - 86400000)
-    .toISOString()
-    .slice(0, 10);
-  const rows = records.map((i) => {
-    const a = position(i, today),
-      future = debt(i, target);
-    const value = a.value * Math.pow(1 + rate / 100, horizon / 12);
-    return {
-      i,
-      a,
-      value,
-      equity:
-        future.balance === null
-          ? null
-          : Math.round((value - future.balance) * 100) / 100,
-    };
-  });
-  const total = (fn) =>
-    money(Math.round(rows.reduce((s, r) => s + fn(r), 0) * 100) / 100);
-  const complete = rows.every((r) => r.equity !== null);
+  const timeline = buildGrowthTimeline(records, today, horizon, rate);
+  const { rows } = timeline;
   return (
     <section className="growth">
-      <div className="between">
-        <h2>Property growth</h2>
-        <b>{date(target)}</b>
+      <GrowthTimelineChart timeline={timeline} horizon={horizon} />
+      <div className="growthScenario">
+        <label>
+          <div className="between">
+            <span>
+              Annual value change · {rate > 0 ? "+" : ""}
+              {rate}%
+            </span>
+            {rate !== 0 && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => setRate(0)}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+          <input
+            aria-label="Annual value change"
+            type="range"
+            min="-15"
+            max="15"
+            step="0.5"
+            value={rate}
+            onChange={(e) => setRate(+e.target.value)}
+          />
+        </label>
       </div>
-      <Stats
-        items={[
-          ["Value today", total((r) => r.a.value)],
-          ["Projected value", total((r) => r.value)],
-          ["Equity today", complete ? total((r) => r.a.equity) : "—"],
-          ["Projected equity", complete ? total((r) => r.equity) : "—"],
-        ]}
-      />
-      <label>
-        Annual value change · {rate}%
-        <input
-          aria-label="Annual value change"
-          type="range"
-          min="-15"
-          max="15"
-          step="0.5"
-          value={rate}
-          onChange={(e) => setRate(+e.target.value)}
-        />
-      </label>
-      <p>
-        Compounds latest values and deducts scheduled loan balances across{" "}
-        {rows.length} saved purchase{rows.length === 1 ? "" : "s"}.
-      </p>
-      {rows.map(({ i, a, equity }) => (
-        <button
-          key={i.property_id}
-          className="sale"
-          onClick={() => open("Property details", prop(i))}
-        >
-          <span>
-            {prop(i).name}
-            <small>
-              {money(a.value)} · {a.asOf ? date(a.asOf) : "Purchase price"} ·{" "}
-              {a.percent === null
-                ? "No revaluation"
-                : a.percent + "% since purchase"}
-            </small>
-          </span>
-          <b>{equity === null ? "Add financing" : money(equity) + " equity"}</b>
-          <ArrowUpRight />
-        </button>
-      ))}
+      <Disclosure
+        summary="Properties in projection"
+        meta={`${rows.length} ${rows.length === 1 ? "property" : "properties"}`}
+      >
+        {rows.map(({ i, a, value, equity }) => (
+          <button
+            key={i.property_id}
+            className="sale"
+            onClick={() => open("Property details", prop(i))}
+          >
+            <span>
+              {prop(i).name}
+              <small>
+                {money(a.value)} today → {money(value)} ·{" "}
+                {a.asOf ? date(a.asOf) : "Purchase price"}
+              </small>
+            </span>
+            <b className={equity !== null && equity < 0 ? "neg" : ""}>
+              {equity === null ? "Add financing" : money(equity) + " equity"}
+            </b>
+            <ArrowUpRight />
+          </button>
+        ))}
+      </Disclosure>
     </section>
   );
 }

@@ -1,17 +1,17 @@
 import { csv } from "./Payments";
 import React, { useEffect, useState } from "react";
+import { MetricTabs } from "./Analytics";
 import {
-  Area,
-  Bar,
-  ComposedChart,
-  CartesianGrid,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { api, date, money, today } from "./common";
+  CollectionsStackedBar,
+  PerformanceTrendChart,
+} from "./CollectionsCharts";
+import {
+  buildMonthSegments,
+  buildPerformanceSeries,
+  filterPerformanceGaps,
+  performanceGapDisplay,
+} from "./collectionsChart";
+import { Disclosure, api, date, money, today } from "./common";
 import { label } from "./finance";
 import "./performance.css";
 
@@ -39,13 +39,17 @@ export function usePerformance(selected, data, complex = "") {
     ? result
     : null;
 }
+
 const percent = (n) =>
   n == null
     ? "—"
     : n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + "%";
+
 export default function Performance({ report, ctx }) {
-  const [view, change] = useState("Vacancy"),
-    [focus, set] = useState("");
+  const [view, setView] = useState("Vacancy");
+  const [focus, setFocus] = useState("");
+  const [segment, setSegment] = useState(null);
+
   if (!report || report.error)
     return (
       <p>
@@ -54,284 +58,276 @@ export default function Performance({ report, ctx }) {
           : "Loading rent history…"}
       </p>
     );
+
   const { months, t12 } = report;
   if (!months.length) return null;
+
   const selected = months.at(-1);
   const current = months.find((x) => x.m === focus) || selected;
-  const gaps = report.gaps.filter((x) => x.m === current.m);
   const vacancy = view === "Vacancy";
-  const plotted = months.map((x) => ({
-    ...x,
-    label: label(x.m.slice(0, 7)),
-    potential: x.unit_days ? x.potential : null,
-    collected: x.unit_days ? x.collected : null,
-  }));
+  const plotted = buildPerformanceSeries(months);
+  const trackedMonths = months.filter((x) => x.unit_days > 0).length;
+  const breakdown = buildMonthSegments(current);
+  const activeSegment =
+    segment &&
+    breakdown.segments.some(
+      (s) => s.key === segment && s.filterable && s.amount > 0,
+    )
+      ? segment
+      : null;
+  const visibleGaps = filterPerformanceGaps(
+    report.gaps,
+    current.m,
+    activeSegment,
+  );
+
+  const selectMonth = (m) => {
+    setFocus(m);
+    setSegment(null);
+  };
+
   return (
     <section className="performance">
-      <div className="history">
+      <div className="perfHeader">
         <div className="between">
           <h2>Trailing 12 months</h2>
-          <div className="periodTabs">
-            {["Vacancy", "Rent"].map((v) => (
-              <button
-                key={v}
-                aria-pressed={view === v}
-                onClick={() => change(v)}
-              >
-                {v}
-              </button>
-            ))}
+          <div className="perfActions">
+            {trackedMonths < months.length && (
+              <span className="perfTracked">
+                {trackedMonths} of {months.length} months tracked
+              </span>
+            )}
+            <button
+              type="button"
+              className="link"
+              onClick={() =>
+                csv("rental-performance-" + report.selected, [
+                  [
+                    "Month",
+                    "Tracked unit-days",
+                    "Vacant days",
+                    "Vacancy (%)",
+                    "Estimated vacancy loss",
+                    "Potential",
+                    "Billed",
+                    "Collected",
+                    "Prepaid",
+                    "Resident due",
+                    "Agency due",
+                    "Pending checks included in agency due",
+                    "Missing rent schedules",
+                  ],
+                  ...[...months, t12].map((x) => [
+                    x.m?.slice(0, 7) || "T12",
+                    x.unit_days,
+                    x.vacant_days,
+                    x.vacancy,
+                    x.vacancy_loss,
+                    x.potential,
+                    x.billed,
+                    x.collected,
+                    x.prepaid,
+                    x.resident_due,
+                    x.agency_due,
+                    x.pending,
+                    x.missing_schedules,
+                  ]),
+                ])
+              }
+            >
+              Export T12
+            </button>
           </div>
         </div>
-        <div className="perfStats">
-          {(vacancy
-            ? [
-                [percent(t12.vacancy), "Vacancy"],
-                [t12.vacant_days, "Vacant unit-days"],
-                [money(t12.vacancy_loss), "Estimated loss"],
-              ]
-            : [
-                [money(t12.collected), "Collected"],
-                [money(t12.potential), "Potential"],
-                [money(t12.prepaid), "Prepaid"],
-              ]
-          ).map(([v, k]) => (
-            <div key={k}>
-              <small>{k}</small>
-              <b>{v}</b>
-            </div>
-          ))}
-        </div>
-        <div style={{ height: 178 }}>
-          <ResponsiveContainer>
-            <ComposedChart
-              data={plotted}
-              margin={{ top: 6, right: 10, bottom: 0, left: -12 }}
-              onClick={(e) => {
-                if (plotted[e?.activeTooltipIndex])
-                  set(plotted[e.activeTooltipIndex].m);
-              }}
-            >
-              <CartesianGrid
-                vertical={false}
-                stroke="#e7dfd6"
-                strokeDasharray="3 4"
-              />
-              <XAxis
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                minTickGap={4}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                width={60}
-                domain={
-                  vacancy
-                    ? [0, (max) => Math.max(4, Math.ceil(max))]
-                    : [0, "auto"]
-                }
-                tickFormatter={(v) =>
-                  vacancy
-                    ? v + "%"
-                    : v >= 1000
-                      ? "$" + v / 1000 + "k"
-                      : money(v)
-                }
-              />
-              <Tooltip
-                formatter={vacancy ? percent : money}
-                contentStyle={{ borderRadius: 10 }}
-              />
-              {vacancy ? (
-                <Area
-                  name="Vacancy"
-                  type="linear"
-                  dataKey="vacancy"
-                  stroke="#b14d28"
-                  strokeWidth={2}
-                  dot={{ r: 3, fill: "#b14d28" }}
-                  fill="#f1d3c1"
-                  isAnimationActive={false}
-                />
+        <MetricTabs
+          tabs={[
+            ["Vacancy", "Vacancy"],
+            ["Rent", "Rent"],
+          ]}
+          value={view}
+          onChange={setView}
+          ariaLabel="Trailing 12 months metric"
+        />
+        <div className="perfHeadline">
+          <strong>
+            {vacancy ? percent(t12.vacancy) : money(t12.collected)}
+          </strong>
+          {vacancy ? (
+            <div className="perfMeta">
+              {t12.vacancy == null ? (
+                <span>No tracked history yet</span>
               ) : (
                 <>
-                  <Bar
-                    name="Collected"
-                    dataKey="collected"
-                    fill="#69775d"
-                    radius={[4, 4, 0, 0]}
-                    maxBarSize={24}
-                    isAnimationActive={false}
-                  />
-                  <Line
-                    name="Potential"
-                    dataKey="potential"
-                    stroke="#b14d28"
-                    strokeWidth={2}
-                    isAnimationActive={false}
-                  />
+                  <span>{t12.vacant_days} vacant unit-days</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{money(t12.vacancy_loss)} estimated loss</span>
                 </>
               )}
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="between">
-          <p>{months.filter((x) => x.unit_days).length} of 12 months tracked</p>
-          <button
-            className="link"
-            onClick={() =>
-              csv("rental-performance-" + report.selected, [
-                [
-                  "Month",
-                  "Tracked unit-days",
-                  "Vacant days",
-                  "Vacancy (%)",
-                  "Estimated vacancy loss",
-                  "Potential",
-                  "Billed",
-                  "Collected",
-                  "Prepaid",
-                  "Resident due",
-                  "Agency due",
-                  "Pending checks included in agency due",
-                  "Missing rent schedules",
-                ],
-                ...[...months, t12].map((x) => [
-                  x.m?.slice(0, 7) || "T12",
-                  x.unit_days,
-                  x.vacant_days,
-                  x.vacancy,
-                  x.vacancy_loss,
-                  x.potential,
-                  x.billed,
-                  x.collected,
-                  x.prepaid,
-                  x.resident_due,
-                  x.agency_due,
-                  x.pending,
-                  x.missing_schedules,
-                ]),
-              ])
-            }
-          >
-            Export T12
-          </button>
+            </div>
+          ) : (
+            <div className="perfMeta">
+              <span className="perfKey">
+                <i className="stackDot" style={{ background: "#627251" }} />
+                <span>Collected</span>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="perfKey">
+                <i className="perfLineMark" />
+                <span>Potential</span>
+                <b>{money(t12.potential)}</b>
+              </span>
+              {t12.prepaid > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{money(t12.prepaid)} prepaid</span>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
-      <div className="rentGap">
-        <div className="between">
-          <h2>Rent breakdown</h2>
-          <select
-            aria-label="Rent breakdown month"
-            value={current.m}
-            onChange={(e) => set(e.target.value)}
-          >
-            {months
-              .slice()
-              .reverse()
-              .map((x) => (
-                <option key={x.m} value={x.m}>
-                  {label(x.m.slice(0, 7), true)}
-                </option>
-              ))}
-          </select>
-        </div>
-        {current.unit_days > 0 && (
-          <h3>
-            {money(current.collected)}{" "}
-            <small>of {money(current.potential)} potential</small>
-          </h3>
-        )}
-        <div className="collectionMeter">
-          {[
-            "collected",
-            "prepaid",
-            "agency_due",
-            "resident_due",
-            "vacancy_loss",
-          ].map((k) => (
-            <i
-              key={k}
-              style={{
-                width:
-                  (current.potential
-                    ? (100 * current[k]) / current.potential
-                    : 0) + "%",
-              }}
-            />
-          ))}
-        </div>
-        <p>
-          {money(current.resident_due)} resident · {money(current.agency_due)}{" "}
-          agency · {money(current.vacancy_loss)} vacancy
-          {current.prepaid > 0 && " · " + money(current.prepaid) + " prepaid"}
-        </p>
-        <div className="gapRows">
-          {gaps.map((x) => {
-            const charge = ctx.charges.find(
-              (c) => c.payment_id === x.payment_id,
-            );
-            const unit = ctx.props.find((p) => p.property_id === x.property_id);
-            return (
+
+      <PerformanceTrendChart
+        data={plotted}
+        mode={view}
+        selectedMonth={current.m}
+        onSelectMonth={selectMonth}
+        ariaLabel={
+          vacancy
+            ? "Trailing 12 months vacancy trend. Select a month to inspect vacancy and rent gaps."
+            : "Trailing 12 months collected versus potential rent. Select a month to inspect rent gaps."
+        }
+      />
+
+      <div className="perfDrill">
+        <div className="between perfDrillHead">
+          <div className="perfMonthPick">
+            <select
+              className="quietSelect perfMonthSelect"
+              aria-label="Rent breakdown month"
+              value={current.m}
+              onChange={(e) => selectMonth(e.target.value)}
+            >
+              {months
+                .slice()
+                .reverse()
+                .map((x) => (
+                  <option key={x.m} value={x.m}>
+                    {label(x.m.slice(0, 7), true)}
+                  </option>
+                ))}
+            </select>
+            {current.m !== selected.m && (
               <button
-                key={x.payment_id || x.property_id}
-                onClick={() =>
-                  ctx.open(
-                    charge ? "Payment details" : "Property details",
-                    charge || unit,
-                  )
-                }
-                disabled={!unit || (!!x.payment_id && !charge)}
+                type="button"
+                className="link"
+                onClick={() => selectMonth(selected.m)}
               >
-                <span>
-                  <b>
-                    {x.name} · {charge ? x.tenant : "Vacant"}
-                  </b>
-                  {!x.payment_id ? (
-                    <small>{x.vacant} vacant days · estimated loss</small>
-                  ) : (
-                    <>
-                      {x.resident_due > 0 && (
-                        <small>
-                          Resident{" "}
-                          {x.payment_date < today
-                            ? "past due"
-                            : "due " + date(x.payment_date)}{" "}
-                          · {money(x.resident_due)}
-                        </small>
-                      )}
-                      {x.agency_due > 0 && (
-                        <small>
-                          {x.authority} · {money(x.agency_due)}
-                          {x.pending_check > 0 &&
-                            " (" + money(x.pending_check) + " pending)"}
-                        </small>
-                      )}
-                    </>
-                  )}
-                </span>
-                <b>
-                  {money(x.payment_id ? x.resident_due + x.agency_due : x.loss)}{" "}
-                  ›
-                </b>
+                Latest
               </button>
-            );
-          })}
+            )}
+          </div>
+          {current.unit_days > 0 && (
+            <span className="perfDrillStat">
+              {vacancy
+                ? `${percent(current.vacancy)} vacancy · ${current.vacant_days} vacant ${current.vacant_days === 1 ? "day" : "days"}`
+                : `${money(current.potential)} potential`}
+            </span>
+          )}
         </div>
-        {!gaps.length && (
-          <p>
+
+        {breakdown.tracked && (
+          <CollectionsStackedBar
+            segments={breakdown.segments}
+            total={breakdown.denominator}
+            activeKey={activeSegment}
+            onSelect={setSegment}
+            ariaLabel={`Rent composition for ${label(current.m.slice(0, 7), true)}. Select a gap segment to filter units.`}
+          />
+        )}
+
+        {current.missing_schedules > 0 && (
+          <p className="perfMissing">
+            {current.missing_schedules} occupied{" "}
+            {current.missing_schedules === 1 ? "unit has" : "units have"} no
+            rent schedule.
+          </p>
+        )}
+
+        {visibleGaps.length > 0 ? (
+          <div className="gapRows">
+            {visibleGaps.map((x) => {
+              const charge = ctx.charges.find(
+                (c) => c.payment_id === x.payment_id,
+              );
+              const unit = ctx.props.find(
+                (p) => p.property_id === x.property_id,
+              );
+              const display = performanceGapDisplay(x, activeSegment);
+              return (
+                <button
+                  type="button"
+                  key={x.payment_id || x.property_id}
+                  onClick={() =>
+                    ctx.open(
+                      charge ? "Payment details" : "Property details",
+                      charge || unit,
+                    )
+                  }
+                  disabled={!unit || (!!x.payment_id && !charge)}
+                >
+                  <span>
+                    <b>
+                      {x.name} · {charge ? x.tenant : "Vacant"}
+                    </b>
+                    {!x.payment_id ? (
+                      <small>
+                        {x.vacant} vacant {x.vacant === 1 ? "day" : "days"} ·
+                        estimated loss
+                      </small>
+                    ) : (
+                      <>
+                        {display.showResident && (
+                          <small>
+                            Resident{" "}
+                            {x.payment_date < today
+                              ? "past due"
+                              : "due " + date(x.payment_date)}
+                            {display.showSplitAmounts &&
+                              ` · ${money(x.resident_due)}`}
+                          </small>
+                        )}
+                        {display.showAgency && (
+                          <small>
+                            {x.authority}
+                            {display.showSplitAmounts &&
+                              ` · ${money(x.agency_due)}`}
+                            {x.pending_check > 0 &&
+                              " (" + money(x.pending_check) + " pending)"}
+                          </small>
+                        )}
+                      </>
+                    )}
+                  </span>
+                  <b>{money(display.amount)} ›</b>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="perfEmpty">
             {!current.unit_days
               ? "No history for this month."
-              : current.missing_schedules
-                ? "Some occupied units have no rent schedule."
-                : "No outstanding installments or vacancy recorded."}
+              : activeSegment
+                ? "No units match this segment."
+                : current.missing_schedules
+                  ? "Some occupied units have no rent schedule."
+                  : "No outstanding installments or vacancy recorded."}
           </p>
         )}
       </div>
-      <details>
-        <summary>How these figures work</summary>
+
+      <Disclosure summary="How these figures work" className="perfDisclosure">
         <p>
           Collections apply to the rent month (unlike Overview cash flow, which
           uses receipt dates). Potential rent adds prorated vacancy loss at
@@ -340,7 +336,7 @@ export default function Performance({ report, ctx }) {
             ? ` ${t12.missing_schedules} occupied unit-months have no scheduled rent.`
             : ""}
         </p>
-      </details>
+      </Disclosure>
     </section>
   );
 }

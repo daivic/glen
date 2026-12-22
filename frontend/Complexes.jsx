@@ -5,6 +5,7 @@ import { Listings } from "./Listings";
 import { Documents } from "./Documents";
 import Performance, { usePerformance } from "./Performance";
 import RentRoll from "./RentRoll";
+import SpendingExplorer from "./SpendingExplorer.jsx";
 import "./complex.css";
 
 const statuses = ["All", "Occupied", "Reserved", "Vacant", "Off market"];
@@ -269,8 +270,7 @@ function Units(ctx) {
 function Landing(ctx) {
   const { complex: c, data, selected, go, open } = ctx;
   const [tab, setTab] = useState("Units");
-  const report = usePerformance(selected, data, c.id),
-    m = report?.months?.at(-1);
+  const report = usePerformance(selected, data, c.id);
   const groups = data.groups.filter((g) => g.complex_id === c.id);
   const ids = new Set(groups.map((g) => g.property_id)),
     within = (x) => ids.has(x.property_id);
@@ -318,36 +318,6 @@ function Landing(ctx) {
       <div className="cxIntro">
         {c.address}, {c.city}, {c.state} {c.zip}
       </div>
-      <div className="cxSummary">
-        <button onClick={() => setTab("Units")}>
-          <small>Occupied today</small>
-          <b>
-            {props.filter((p) => p.occupied).length} of {props.length} units
-          </b>
-        </button>
-        <button onClick={() => setTab("Rent roll")}>
-          <small>Rent collected</small>
-          <b>
-            {m?.unit_days
-              ? money(m.collected) + " of " + money(m.potential) + " potential"
-              : "—"}
-          </b>
-        </button>
-        <button onClick={() => setTab("Rent roll")}>
-          <small>Outstanding rent</small>
-          <b>{money(balance(monthly(scoped)))}</b>
-        </button>
-        <button onClick={() => setTab("Maintenance")}>
-          <small>Open requests</small>
-          <b>{repairs.filter((r) => r.status !== "Resolved").length}</b>
-        </button>
-      </div>
-      {props.some((p) => !p.rent_amount) && (
-        <p>
-          Potential rent excludes units with no asking rent or scheduled
-          charges.
-        </p>
-      )}
       <div className="cxTabs">
         {[
           "Units",
@@ -365,12 +335,21 @@ function Landing(ctx) {
         ))}
       </div>
       {tab === "Units" && <Units {...scoped} />}
-      {tab === "Rent roll" &&
-        (monthly(scoped).length ? (
-          <RentRoll {...scoped} />
-        ) : (
-          <Empty>No scheduled rent for this month</Empty>
-        ))}
+      {tab === "Rent roll" && (
+        <>
+          {props.some((p) => !p.rent_amount) && (
+            <p className="cxIntro">
+              Potential rent excludes units with no asking rent or scheduled
+              charges.
+            </p>
+          )}
+          {monthly(scoped).length ? (
+            <RentRoll {...scoped} />
+          ) : (
+            <Empty>No scheduled rent for this month</Empty>
+          )}
+        </>
+      )}
       {tab === "Listings" && <Listings {...scoped} />}
       {tab === "Leasing" && (
         <>
@@ -389,44 +368,26 @@ function Landing(ctx) {
         </>
       )}
       {tab === "Maintenance" && (
-        <section>
-          <div className="between">
-            <h2>Maintenance</h2>
-            <button
-              className="link"
-              onClick={() =>
-                open("New request", { property_id: props[0].property_id })
-              }
-            >
-              New request
-            </button>
-          </div>
-          {rows(
-            repairs,
-            "Request details",
-            (r) => r.priority + " · " + r.status,
-          )}
-        </section>
+        <SpendingExplorer
+          key={`cx-maint-${c.id}`}
+          mode="maintenance"
+          ctx={scoped}
+          actionLabel="New request"
+          onAction={() =>
+            open("New request", { property_id: props[0]?.property_id })
+          }
+        />
       )}
       {tab === "Expenses" && (
-        <section>
-          <div className="between">
-            <h2>Expenses</h2>
-            <button
-              className="link"
-              onClick={() =>
-                open("Add expense", { property_id: props[0].property_id })
-              }
-            >
-              Add expense
-            </button>
-          </div>
-          {rows(
-            expenses,
-            "Expense",
-            (e) => date(e.incurred) + " · " + money(e.amount),
-          )}
-        </section>
+        <SpendingExplorer
+          key={`cx-exp-${c.id}`}
+          mode="expenses"
+          ctx={scoped}
+          actionLabel="Add expense"
+          onAction={() =>
+            open("Add expense", { property_id: props[0]?.property_id })
+          }
+        />
       )}
       {tab === "Documents" && <Documents {...scoped} />}
       {tab === "Insights" && (
@@ -434,6 +395,12 @@ function Landing(ctx) {
           <button className="link" onClick={() => go("Valuation", c.building)}>
             View property valuation <ChevronRight size={15} />
           </button>
+          {props.some((p) => !p.rent_amount) && (
+            <p className="cxIntro">
+              Potential rent excludes units with no asking rent or scheduled
+              charges.
+            </p>
+          )}
           <Performance key={selected} ctx={scoped} report={report} />
         </>
       )}

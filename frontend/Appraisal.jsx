@@ -4,6 +4,7 @@ import { Plus, ArrowRight, Trash2 } from "lucide-react";
 import { Disclosure, date, money, today, download, Field, Amount, Empty } from "./common";
 import { rentRoll, appraise } from "./appraisal";
 import { monthAt } from "./finance";
+import { ValuationRangeChart } from "./OutlookCharts.jsx";
 import "./multifamily.css";
 const usd = (n) => money(Math.round(n));
 export function Appraisal(ctx) {
@@ -87,6 +88,7 @@ function Analysis(ctx) {
       </section>
     );
   const a = appraise(roll, model, today);
+  const savedA = saved?.model ? appraise(roll, saved.model, today) : null;
   const signature = (m) =>
     JSON.stringify(m, [
       "cost",
@@ -132,30 +134,13 @@ function Analysis(ctx) {
   }
   return (
     <div className="analysis">
-      <section className="estimate">
-        <div>
-          <span>Estimated complex value</span>
-          <strong>{a.value ? usd(a.value) : "—"}</strong>
-          <p>
-            {a.value
-              ? usd(a.low) + " – " + usd(a.high) + " sensitivity range"
-              : !model.cost
-              ? "Enter annual operating costs."
-              : a.noi <= 0
-              ? "A positive NOI is needed."
-              : "Add comparable sales or a market cap rate."}
-          </p>
-        </div>
-        {[
-          ["Annual operating income", usd(a.noi)],
-          ["Cap rate", a.cap ? a.cap.toFixed(2) + "%" : "—"],
-        ].map(([name, val]) => (
-          <div key={name}>
-            <span>{name}</span>
-            <b>{val}</b>
-          </div>
-        ))}
-      </section>
+      <ValuationRangeChart
+        appraisal={a}
+        savedAppraisal={savedA}
+        model={model}
+        saved={saved}
+        dirty={dirty}
+      />
       <form
         className="assumptions"
         onSubmit={(e) => {

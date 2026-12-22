@@ -1,0 +1,81 @@
+# Third-Party Component Licenses & Attribution
+
+This directory includes local React JSX and CSS adaptations of the following open-source, MIT-licensed UI components. No remote runtime or third-party package install is used; only inspected source code was ported and adapted to Glen's design tokens and data model.
+
+---
+
+## 1. Arc UI — `brush-chart`
+
+- **Upstream repository:** `https://github.com/kuratlielia/uiarc`
+- **Upstream paths:**
+  - `registry/components/brush-chart/brush-chart.tsx`
+  - `registry/components/brush-chart/brush-chart.module.css`
+- **Branch inspected:** `main`
+- **Local adapted files:** `frontend/BrushSeriesChart.jsx`, `frontend/spending.css`
+- **Adaptation notes:** Ported the SVG time-series plot, `niceTop` scale calculation, `timeTicks` calendar axis, `linePath` spike-preserving decimation, crosshair/tooltip positioning, and interactive overview brush strip (`start`/`end`/`pan`/`new` pointer gestures and full keyboard handle navigation). Replaced `motion/react` spring calls with zero-dependency React state and CSS transitions, added smooth monotone SVG curve + subtle shaded gradient, added click/tap on a month point to zoom into daily granularity, and styled with Glen's terracotta/ivory/paper tokens.
+
+```text
+MIT License
+
+Copyright (c) 2026 Elia Kuratli
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+---
+
+## 2. Bencho — `BudgetDonut`
+
+- **Upstream repository:** `https://github.com/cabralorenzo/bencho`
+- **Upstream paths:**
+  - `blocks/budget-donut/BudgetDonut.tsx`
+  - `blocks/budget-donut/BudgetDonut.css`
+- **Branch inspected:** `main`
+- **Local adapted files:** `frontend/DonutBreakdown.jsx`, `frontend/spending.css`
+- **Adaptation notes:** Ported the plain-SVG rounded-corner donut slice generator (`outline`), custom requestAnimationFrame spring integrator (`Spring` lift/swell/hover physics), unselected-slice dimming (`data-dim`), center readout, and interactive category legend. Removed the `framer-motion` dependency, kept the crisp flat ring view suited to Glen's editorial aesthetic, generalized slices to accept dynamic grouped datasets (spend or request counts), added sorted legend rows with amounts/percentages/counts, and applied Glen's warm earthy palette.
+
+```text
+MIT License
+
+Copyright (c) 2026 Lorenzo Cabra
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Not covered by this licence: the Bencho name and the goat mark, and the
+photographs shown on bencho.dev (none are included here). Third-party
+material keeps its own licence; see THIRD_PARTY.md.
+```

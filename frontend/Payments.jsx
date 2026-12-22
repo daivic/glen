@@ -1,5 +1,11 @@
 import { daysLate, rentAging } from "./aging";
-import React, { useState } from "react";
+import { CollectionsStackedBar } from "./CollectionsCharts";
+import {
+  buildPaymentSegments,
+  filterPaymentRows,
+  paymentRowSegmentDisplay,
+} from "./collectionsChart";
+import React, { useEffect, useState } from "react";
 import {
   date,
   money,
@@ -83,6 +89,10 @@ export function Payments({
   search,
   setSearch,
 }) {
+  const [segment, setSegment] = useState(null);
+  useEffect(() => {
+    setSegment(null);
+  }, [filter, period, rentOnly]);
   const aging = host && filter === "Rent aging";
   const monthMatch = (d) => period === "All dates" || d.startsWith(period);
   const selected = charges.filter(
@@ -124,6 +134,19 @@ export function Payments({
     );
 
   const total = (fn) => sum(rows.map((p) => ({ amount: fn(p) })));
+  const breakdown =
+    host && filter !== "Collected"
+      ? buildPaymentSegments(rows, { host, aging })
+      : null;
+  const activeSegment =
+    breakdown &&
+    segment &&
+    breakdown.segments.some((s) => s.key === segment && s.amount > 0)
+      ? segment
+      : null;
+  const visibleRows = activeSegment
+    ? filterPaymentRows(rows, activeSegment)
+    : rows;
   return (
     <div className="collections">
       <div className="tools">
@@ -211,41 +234,68 @@ export function Payments({
           Export
         </button>
       </div>
-      <div className="panel balances">
-        {(filter === "Collected"
-          ? [
-              [
-                "Received in period",
-                sum(
-                  events(rows, host).filter(
-                    (e) => e.paid_on && monthMatch(e.paid_on),
-                  ),
-                ),
-              ],
-            ]
-          : host
-            ? [
-                aging
-                  ? ["Total outstanding", total(dueBalance)]
-                  : [
-                      "Collected",
-                      total((p) => p.resident_paid + p.agency_paid),
-                    ],
-                ["Resident due", total((p) => p.resident_due)],
-                ["Agency due", total(agency)],
-              ]
-            : [
-                ["Your share", total((p) => p.amount - p.assistance)],
-                ["You paid", total((p) => p.resident_paid)],
-                ["You owe", total((p) => p.resident_due)],
-              ]
-        ).map(([k, v]) => (
-          <div key={k}>
-            <small>{k}</small>
-            <b>{money(v)}</b>
+      {breakdown ? (
+        <div className="panel payBreakdown">
+          <div className="payBreakdownHead">
+            <div className="payBreakdownLead">
+              <small>{breakdown.headlineLabel}</small>
+              <b>{money(breakdown.headlineValue)}</b>
+            </div>
+            <span className="payBreakdownSub">
+              {aging
+                ? `${rows.length} past due ${rows.length === 1 ? "charge" : "charges"}`
+                : `${rows.length} ${rows.length === 1 ? "charge" : "charges"}`}
+            </span>
           </div>
-        ))}
-      </div>
+          <CollectionsStackedBar
+            segments={breakdown.segments}
+            total={breakdown.totalValue}
+            activeKey={activeSegment}
+            onSelect={setSegment}
+            ariaLabel={
+              aging
+                ? "Past due rent breakdown by payer. Select a segment to filter charges."
+                : "Payment balances breakdown. Select a segment to filter charges."
+            }
+          />
+        </div>
+      ) : (
+        <div className="panel balances">
+          {(filter === "Collected"
+            ? [
+                [
+                  "Received in period",
+                  sum(
+                    events(rows, host).filter(
+                      (e) => e.paid_on && monthMatch(e.paid_on),
+                    ),
+                  ),
+                ],
+              ]
+            : host
+              ? [
+                  aging
+                    ? ["Total outstanding", total(dueBalance)]
+                    : [
+                        "Collected",
+                        total((p) => p.resident_paid + p.agency_paid),
+                      ],
+                  ["Resident due", total((p) => p.resident_due)],
+                  ["Agency due", total(agency)],
+                ]
+              : [
+                  ["Your share", total((p) => p.amount - p.assistance)],
+                  ["You paid", total((p) => p.resident_paid)],
+                  ["You owe", total((p) => p.resident_due)],
+                ]
+          ).map(([k, v]) => (
+            <div key={k}>
+              <small>{k}</small>
+              <b>{money(v)}</b>
+            </div>
+          ))}
+        </div>
+      )}
       {aging && (
         <section className="panel">
           <h3>Rent aging · {date(today)}</h3>
@@ -278,62 +328,100 @@ export function Payments({
         </section>
       )}
       <section className="panel flush">
-        {!rows.length && <Empty>No charges match this view.</Empty>}
-        {rows.map((p) => (
-          <Row
-            key={p.payment_id}
-            title={
-              (host ? byLease(p)?.tenant : prop(p).name) +
-              " · " +
-              (p.carried ? "Prior rent" : p.payment_type) +
-              " · " +
-              money(p.amount)
-            }
-            sub={
-              <>
-                {host && prop(p).name + " · "}
-                {date(p.payment_date)}
-                {aging && " · " + daysLate(p, today) + " days past due"}
-                {!!p.prepaid && <> · {money(p.prepaid)} prepaid</>}
-                {!!p.assistance && (
-                  <>
-                    <br />
-                    {host ? "Resident" : "You"} owe{host ? "s" : ""}{" "}
-                    {money(p.resident_due)} · {p.authority}{" "}
-                    {agency(p) ? money(agency(p)) + " due" : "paid"}
-                    {p.pending_check
-                      ? " (" + money(p.pending_check) + " pending)"
-                      : ""}
-                  </>
-                )}
-              </>
-            }
-            right={
-              <>
-                <b>
-                  {money(
-                    filter === "Collected"
-                      ? sum(
-                          p.receipts.filter(
-                            (r) =>
-                              (host || r.kind !== "Assistance") &&
-                              monthMatch(r.posted),
-                          ),
-                        )
-                      : p.resident_due,
+        {!visibleRows.length && <Empty>No charges match this view.</Empty>}
+        {visibleRows.map((p) => {
+          const segView =
+            host && filter !== "Collected"
+              ? paymentRowSegmentDisplay(p, activeSegment)
+              : null;
+          return (
+            <Row
+              key={p.payment_id}
+              title={
+                (host ? byLease(p)?.tenant : prop(p).name) +
+                " · " +
+                (p.carried ? "Prior rent" : p.payment_type) +
+                " · " +
+                money(p.amount)
+              }
+              sub={
+                <>
+                  {host && prop(p).name + " · "}
+                  {date(p.payment_date)}
+                  {aging && " · " + daysLate(p, today) + " days past due"}
+                  {!!p.prepaid && !segView?.hidePrepaidInSub && (
+                    <> · {money(p.prepaid)} prepaid</>
                   )}
-                  {filter === "Collected"
-                    ? " received"
-                    : host && p.assistance
-                      ? " resident due"
-                      : " due"}
-                </b>
-                <Tag>{paymentState(p, host)}</Tag>
-              </>
-            }
-            onClick={() => open("Payment details", p)}
-          />
-        ))}
+                  {!!p.assistance &&
+                    (segView?.subAssistanceMode === "resident_filtered" ? (
+                      <>
+                        <br />
+                        {p.authority}{" "}
+                        {agency(p) ? money(agency(p)) + " due" : "paid"}
+                        {p.pending_check
+                          ? " (" + money(p.pending_check) + " pending)"
+                          : ""}
+                      </>
+                    ) : segView?.subAssistanceMode === "agency_filtered" ? (
+                      <>
+                        <br />
+                        {p.authority}
+                        {p.pending_check
+                          ? " (" + money(p.pending_check) + " pending)"
+                          : ""}
+                        {p.resident_due > 0 && (
+                          <> · Resident owes {money(p.resident_due)}</>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <br />
+                        {host ? "Resident" : "You"} owe{host ? "s" : ""}{" "}
+                        {money(p.resident_due)} · {p.authority}{" "}
+                        {agency(p) ? money(agency(p)) + " due" : "paid"}
+                        {p.pending_check
+                          ? " (" + money(p.pending_check) + " pending)"
+                          : ""}
+                      </>
+                    ))}
+                </>
+              }
+              right={
+                <>
+                  <b>
+                    {segView ? (
+                      <>
+                        {money(segView.amount)}
+                        {segView.suffix}
+                      </>
+                    ) : (
+                      <>
+                        {money(
+                          filter === "Collected"
+                            ? sum(
+                                p.receipts.filter(
+                                  (r) =>
+                                    (host || r.kind !== "Assistance") &&
+                                    monthMatch(r.posted),
+                                ),
+                              )
+                            : p.resident_due,
+                        )}
+                        {filter === "Collected"
+                          ? " received"
+                          : host && p.assistance
+                            ? " resident due"
+                            : " due"}
+                      </>
+                    )}
+                  </b>
+                  <Tag>{paymentState(p, host)}</Tag>
+                </>
+              }
+              onClick={() => open("Payment details", p)}
+            />
+          );
+        })}
       </section>
     </div>
   );
