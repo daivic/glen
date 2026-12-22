@@ -2,6 +2,10 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## One-time rent ACH sandbox
+
+Migration 019 tracks Stripe destination checkout, delayed confirmation, failures, expiry and full returns. Added tenant checkout and stricter owner readiness. Go tests, disposable PostgreSQL with mocked Stripe, frontend build and unit tests passed. Provider onboarding, actual transfers and payout reconciliation remain unverified.
+
 ## Desktop Overview, calendar scope, Valuation dropdown, and loan projections
 
 - Rebuilt Overview (`frontend/Overview.jsx`, `frontend/Owner.jsx`, `frontend/CashflowStackChart.jsx`, `frontend/cashflowStack.js`, `frontend/cashflowStack.test.js`) around a single `Cash flow` KPI card net of operating expenses and posted mortgage principal (`2300`) + interest (`6000`) alongside equal `Occupancy` and selected-month `Rent collected` cards, pairing the `Cash flow` / `Expenses` / conditional `Debt service` stacked chart with the `Needs attention` action-items queue.

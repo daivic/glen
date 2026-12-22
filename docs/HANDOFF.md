@@ -10,7 +10,7 @@ The private pilot is a nine-unit apartment scenario with synthetic residents and
 
 Read [Rent collection and Glen revenue](Rent%20payments.md) and the [pilot gates](MVP%20Spec.md) before changing checkout or settlement. ACH comes first. Additional methods must preserve USD reconciliation. Provider candidates and hypothetical margins are proposals. No new processing or fees were enabled by this specification.
 
-Apply migration 018. Outside demo, set GLEN_CONNECT_TEST_KEY (Stripe Connect test secret only) and PUBLIC_URL (HTTPS origin). In Properties open a complex, then Units or Rent roll → Rent deposits. Use test details only. GET /api/rent-bank?complex=UUID refreshes masked status; POST creates or resumes hosted onboarding. Returning does not prove readiness. No tenant charge routes here.
+Apply migration 018. Outside demo, set GLEN_CONNECT_TEST_KEY (Stripe Connect test secret only) and PUBLIC_URL (HTTPS origin). In Properties open a complex, then Units or Rent roll → Rent deposits. Use test details only. GET /api/rent-bank?complex=UUID refreshes masked status; POST creates or resumes hosted onboarding. Returning does not prove readiness. For one-time ACH sandbox routing, apply migration 019 and follow [the test runbook](Rent%20payments.md#one-time-ach-sandbox).
 
 ## Owner overview and listing age
 

@@ -64,6 +64,9 @@ func (s server) webhook(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
 		return
 	}
+	if result.Metadata["glen_flow"] == "rent_ach" {
+		return
+	}
 	if event.Type == "checkout.session.expired" {
 		_, e = s.db.Exec("update payments set payment_status='PENDING' where transaction_id=$1 and payment_status='CHECKOUT'", result.ID)
 	} else if event.Type == "checkout.session.completed" && result.PaymentStatus == "paid" && result.Currency == "usd" {

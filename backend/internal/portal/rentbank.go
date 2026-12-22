@@ -39,7 +39,7 @@ func bankStatus(a *stripe.Account) bankView {
 			state := "pending"
 			if b.Status == "errored" || b.Status == "verification_failed" {
 				state = "attention"
-			} else if a.PayoutsEnabled {
+			} else if a.PayoutsEnabled && a.Capabilities != nil && a.Capabilities.Transfers == "active" {
 				state = "linked"
 			}
 			return bankView{State: state, Last4: b.Last4}

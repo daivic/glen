@@ -57,7 +57,7 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	path := strings.TrimPrefix(r.URL.Path, "/api/")
 	demo := os.Getenv("GLEN_DEMO") == "1"
-	if r.Method != "GET" && path != "stripe-hook" && r.Header.Get("X-Glen") != "1" && !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+	if r.Method != "GET" && path != "stripe-hook" && path != "ach-hook" && r.Header.Get("X-Glen") != "1" && !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
 		http.Error(w, "Invalid request", 403)
 		return
 	}
@@ -78,7 +78,7 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if path == "config" {
-		reply(w, map[string]bool{"authenticated": s.identity(r) != "", "demo": demo, "private": Private(), "stripe": stripeEnabled()})
+		reply(w, map[string]bool{"authenticated": s.identity(r) != "", "demo": demo, "private": Private(), "stripe": stripeEnabled(), "ach": achEnabled()})
 		return
 	}
 	if demo && (path == "demo" || path == "renter") && r.Method == "POST" {
@@ -103,6 +103,10 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", http.DetectContentType(b))
 		w.Write(b)
+		return
+	}
+	if path == "ach-hook" {
+		s.achHook(w, r)
 		return
 	}
 	if path == "stripe-hook" && stripeEnabled() {
@@ -224,7 +228,9 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 	var url, complexID string
 	if path == "complex" {
 		complexID, err = a.createComplex(tx, u)
-	} else if path == "checkout" && stripeEnabled() {
+	} else if path == "ach-checkout" {
+		url, err = a.achCheckout(r.Context(), tx, u)
+	} else if path == "checkout" && stripeEnabled() && !achEnabled() {
 		url, err = checkout(tx, u, a.ID)
 	} else {
 		err = a.run(tx, u, path, demo && !stripeEnabled())
@@ -285,7 +291,7 @@ var queries = map[string]string{
  order by created_at desc`,
 	"applications": `select a.*,p.host_id,u.name,u2.email from applications a join properties p using(property_id) join people u on u.user_id=guest_id join users u2 on u2.user_id=guest_id where $1 in(guest_id,host_id) order by submitted_at desc`,
 	"leases":       "select * from lease_terms where $1 in(guest_id,host_id) order by end_date",
-	"payments":     "select p.*,coalesce(p.payment_type='Rent' and p.payment_date<i.first_due,false) as carried from payment_balances p left join imported_units i using(lease_id) where payment_status<>'CANCELLED' and $1 in(guest_id,host_id) order by payment_date desc",
+	"payments":     "select p.*,coalesce((select state from rent_ach where session_id=p.transaction_id and payment_id=p.payment_id),'') as ach_state,coalesce(p.payment_type='Rent' and p.payment_date<i.first_due,false) as carried from payment_balances p left join imported_units i using(lease_id) where payment_status<>'CANCELLED' and $1 in(guest_id,host_id) order by payment_date desc",
 	"expenses":     "select e.* from expenses e join properties using(property_id) where host_id=$1 order by incurred desc",
 	"repairs":      "select r.*,host_id,name from repairs r join properties p using(property_id) join people on user_id=reporter where $1 in(host_id,reporter) order by created desc",
 	"messages":     "select m.*,s.name as sender,t.name as receiver from messages m join people s on sender_id=s.user_id join people t on receiver_id=t.user_id where $1 in(sender_id,receiver_id) order by sent_at",

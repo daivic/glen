@@ -32,3 +32,14 @@ Prioritize familiar tenant methods, then sustainable fee revenue, then additiona
 - Associate each contribution with payer, complex, unit, lease, installment and funding method. Track initiation, pending, settlement, failure, return, refund and dispute separately. Verify provider events, deduplicate retries and reconcile out-of-order updates. Show pending payments separately from settled rent.
 - Trace gross rent, processor cost, Glen compensation, fee waivers, net payout and bank match through a payout batch. Keep Glen revenue outside owner rent income. Record reversals against the original transaction, including the actual fee treatment. Never convert a retained fee into tenant arrears.
 - Related future work includes digital vendor checks, segregated security deposits and bounded recurring wallet authorizations. Each needs separate approval and controls.
+
+## One-time ACH sandbox
+
+Use only a disposable database with synthetic leases: test payments write real ledger entries in that database. Apply through migration 019. Leave demo, private mode and legacy Stripe checkout off. Set PUBLIC_URL to an HTTPS origin. Supply GLEN_CONNECT_TEST_KEY and GLEN_CONNECT_TEST_WEBHOOK_SECRET through the server secret store. Use a dedicated Stripe test platform with Connect and ACH Direct Debit enabled. Configure a platform webhook at `/api/ach-hook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.dispute.created`.
+
+1. Owner: Properties → complex → Units → Rent deposits → Link bank account. Complete Express onboarding with test details. Confirm active transfers, payouts enabled and a default USD bank account. Repeat with another complex to check isolation.
+2. Tenant: Payments → open rent installment → Pay by bank. Stripe collects verification and one-time consent. Cancel and resume or wait for expiry. The server binds the lease, tenant, revision, remaining cents and complex destination. No Glen fee. The platform bears Stripe fees.
+3. Refresh Payments after callbacks. An unpaid completion remains processing. Only signed paid confirmation credits rent. Failed or expired attempts reopen checkout. Full ACH disputes reverse the linked receipt once. Verify the destination transfer in Stripe separately: a paid charge does not prove a bank payout. Review failed webhooks and unmatched returns before retrying.
+4. Before live use: validate with Stripe, reconcile transfer and payout events to bank statements, recover disputed transfers, handle partial refunds, add operational alerts and obtain approval. No live switch, recurring debits or tenant-initiated bank pushes in this flow.
+
+Run `go test ./internal/portal -run TestACHLifecycle -count=1` from backend with GLEN_ACH_TEST_DSN pointing only at a fresh migrated disposable database. The test inserts synthetic data and mocks Stripe.

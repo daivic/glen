@@ -69,7 +69,7 @@ func TestRentBank(t *testing.T) {
 			}
 			fmt.Fprint(w, `{"url":"https://example.org/onboard"}`)
 		case "/v1/accounts/acct_mock":
-			fmt.Fprint(w, `{"id":"acct_mock","payouts_enabled":true,"external_accounts":{"data":[{"object":"bank_account","currency":"usd","default_for_currency":true,"last4":"1234","status":"validated"}]}}`)
+			fmt.Fprint(w, `{"id":"acct_mock","payouts_enabled":true,"capabilities":{"transfers":"active"},"external_accounts":{"data":[{"object":"bank_account","currency":"usd","default_for_currency":true,"last4":"1234","status":"validated"}]}}`)
 		default:
 			t.Error(r.URL.Path)
 			w.WriteHeader(400)

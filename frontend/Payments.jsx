@@ -75,6 +75,7 @@ export function csv(name, rows) {
   );
 }
 export function paymentState(p, host) {
+  if (p.payment_status === "CHECKOUT" && p.ach_state === "processing") return "Processing";
   if (!p.resident_due) return host && agency(p) ? "Agency pending" : "Paid";
   return p.payment_date < today
     ? "Overdue"
@@ -914,8 +915,26 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
               )}
             </details>
           ))}
+      {p.resident_due > 0 && p.payment_status === "PENDING" && (
+        <p role="status">{({
+          failed: "The bank payment failed. The balance is still due.",
+          returned: "The bank returned this payment. The balance is due again.",
+          expired: "Checkout expired. You can start a new payment.",
+        })[p.ach_state]}</p>
+      )}
       {p.resident_due > 0 &&
-        (p.payment_status === "CHECKOUT" ? (
+        (p.payment_status === "CHECKOUT" && p.ach_state === "processing" ? (
+          <p role="status">ACH processing. Confirmation can take several business days. Do not pay again.</p>
+        ) : !owner && config.ach && p.payment_type === "Rent" &&
+          (p.payment_status === "PENDING" || p.ach_state === "open") ? (
+          <>
+            <p>One-time ACH debit · No tenant fee. Authorize with Stripe using test bank details only. No real money moves.</p>
+            <button className="primary" disabled={busy}
+              onClick={() => act("ach-checkout", { id, revision: p.revision })}>
+              {p.ach_state === "open" ? "Resume checkout" : "Pay by bank"} · {money(p.resident_due)}
+            </button>
+          </>
+        ) : p.payment_status === "CHECKOUT" ? (
           <p>Awaiting Stripe confirmation or session expiry.</p>
         ) : owner ? (
           form(
