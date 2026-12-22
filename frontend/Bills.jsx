@@ -11,6 +11,7 @@ import {
   Tag,
   sum,
 } from "./common";
+import { Choice } from "./Choice.jsx";
 import { csv } from "./Payments";
 import { ExpenseAccount } from "./Reports";
 import "./booksWalk.css";
@@ -140,12 +141,11 @@ export function Bills({ data, props, prop, open }) {
               value={q}
               onChange={(e) => search(e.target.value)}
             />
-            <select
-              aria-label="Bill status"
+            <Choice
+              label="Bill status"
               value={status}
-              onChange={(e) => choose(e.target.value)}
-            >
-              {[
+              onChange={choose}
+              options={[
                 "Open",
                 "Pending",
                 "Ready to pay",
@@ -154,22 +154,18 @@ export function Bills({ data, props, prop, open }) {
                 "Paid",
                 "Void",
                 "All",
-              ].map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter vendor"
+              ].map((t) => [t, t])}
+            />
+            <Choice
+              label="Filter vendor"
               value={vendor}
-              onChange={(e) => filter(e.target.value)}
-            >
-              <option value="">All vendors</option>
-              {data.vendors.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
+              onChange={filter}
+              mode="dialog"
+              options={[
+                ["", "All vendors"],
+                ...data.vendors.map((v) => [v.id, v.name]),
+              ]}
+            />
           </div>
         )}
         {rows.length ? (

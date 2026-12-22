@@ -6,6 +6,7 @@ import { BillForm } from "./Bills";
 import { ExpenseAccount } from "./Reports";
 import { PaymentDetails, paymentState } from "./Payments";
 import { ChannelForm } from "./Listings";
+import { ListingIntegration } from "./ListingIntegration.jsx";
 import { PurchaseFields, Investment } from "./Investment.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -84,7 +85,6 @@ function CommandPalette({
           "Listings",
           "Projections",
           "Valuation",
-          "Properties",
           "Tenants",
           "Books",
           "Expenses",
@@ -101,7 +101,10 @@ function CommandPalette({
       "Notifications",
       "Settings",
     ])
-    .filter(match);
+    .filter(
+      (name) =>
+        match(name) || (host && name === "Overview" && match("properties")),
+    );
   const results = term
     ? [
         ...data.properties
@@ -302,6 +305,7 @@ function CommandPalette({
 }
 export default function Details({
   data,
+  refresh,
   props,
   applications,
   leases,
@@ -650,6 +654,7 @@ export default function Details({
               />
             </button>
           </div>
+          {host && <ListingIntegration data={data} refresh={refresh} />}
           {hasSecurity && (
             <>
               <h3 className="opsSectionLabel">Security</h3>

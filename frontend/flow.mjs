@@ -26,6 +26,16 @@ async function save(p, label) {
   await click(p, label);
   await p.locator("[role=dialog]").waitFor({ state: "detached" });
 }
+async function pickChoice(p, label, option) {
+  await p
+    .getByRole("button", { name: new RegExp("^" + label + ":") })
+    .first()
+    .click();
+  const dlg = p.getByRole("dialog", { name: label, exact: true });
+  await dlg.waitFor();
+  await dlg.getByRole("option", { name: option, exact: true }).click();
+  await dlg.waitFor({ state: "detached" });
+}
 const nav = async (p, n) => {
   await p.locator("header").waitFor();
   if (await p.locator(".mobile").isVisible()) await click(p, "Menu");
@@ -70,6 +80,10 @@ try {
   const h = await account("Taylor", "Host"),
     r = await account("River", "Renter"),
     z = await account("Other", "Renter");
+  assert.equal(
+    await h.locator("aside nav button", { hasText: /^Properties$/ }).count(),
+    0,
+  );
   const name = "Test House " + id;
   await click(h, "Add property");
   await click(h, "Single unit or home");
@@ -155,6 +169,10 @@ try {
     .waitFor();
   await click(h, "Close assistant");
   await nav(h, "Listings");
+  assert.equal(
+    await h.locator("main").getByText("Partner inventory feed").count(),
+    0,
+  );
   await click(h, "Track ad");
   await h.locator("[name=status]").selectOption("Live");
   await save(h, "Save ad");
@@ -310,7 +328,10 @@ try {
   assert.equal(+(await h.locator("[name=deposit]").inputValue()), 500);
   await click(h, "Close");
   await nav(h, "Projections");
-  await h.getByLabel("Horizon").selectOption("6");
+  await h
+    .getByRole("group", { name: "Horizon" })
+    .getByRole("button", { name: "6M", exact: true })
+    .click();
   assert.equal(await h.locator("tbody tr").count(), 6);
   await h.getByText("Adjust projection assumptions", {exact:true}).click();
   await h.getByLabel("Renewal likelihood").fill("0");
@@ -357,6 +378,9 @@ try {
   );
   await click(h, "Close");
   await click(h, "Settings");
+  await h
+    .getByRole("button", { name: "Listing integrations", exact: true })
+    .waitFor();
   await click(h, "Recovery code");
   await fill(h, { current: "Example-12345" });
   await click(h, "Generate recovery code");
@@ -666,7 +690,7 @@ try {
   await h.reload();
   await nav(h, "Books");
   await click(h, "Reports");
-  await h.getByLabel("Report", { exact: true }).selectOption("Balance sheet");
+  await pickChoice(h, "Report", "Balance sheet");
   await h.locator(".reportTable").getByText("Total assets").waitFor();
   assert.equal(
     await h
@@ -677,7 +701,7 @@ try {
       .innerText(),
     "$300",
   );
-  await h.getByLabel("Report", { exact: true }).selectOption("Trial balance");
+  await pickChoice(h, "Report", "Trial balance");
   const totals = await h
     .locator(".reportTable tr.subtotal td")
     .allTextContents();
@@ -1042,7 +1066,7 @@ try {
     "Monthly creation, import, continuation, payment protection and move-out passed",
   );
   await nav(h, "Payments");
-  await h.getByLabel("Status", { exact: true }).selectOption("Rent aging");
+  await pickChoice(h, "Status", "Rent aging");
   await h.getByLabel("Filter results", { exact: true }).fill("Prior rent");
   await h.getByText("91+ days", { exact: true }).waitFor();
   assert.equal(await h.locator(".collections .row").count(), 2);
@@ -1154,10 +1178,12 @@ try {
   await click(h, "Insights");
   await h.getByText("Trailing 12 months").waitFor();
   assert(!(await h.locator(".performance").innerText()).includes("Park House"));
-  await click(h, "← All properties");
-  await click(h, "Import");
-  await h.getByRole("menuitem", { name: "Import rent roll", exact: true }).waitFor();
-  await h.getByRole("menuitem", { name: "Migrate from AppFolio", exact: true }).click();
+  await click(h, "← Back to overview");
+  assert.equal(await h.evaluate(() => location.hash), "");
+  await h
+    .getByRole("button", { name: "Import rent roll", exact: true })
+    .waitFor();
+  await click(h, "Migrate from AppFolio");
   await h.getByLabel("Rent roll CSV").waitFor();
   await save(h, "Close");
   await click(h, "Open Garden Court");

@@ -13,6 +13,7 @@ import {
 } from "./collectionsChart";
 import { Disclosure, api, date, money, today } from "./common";
 import { label } from "./finance";
+import { Choice } from "./Choice.jsx";
 import "./performance.css";
 
 export function usePerformance(selected, data, complex = "") {
@@ -206,21 +207,17 @@ export default function Performance({ report, ctx, extraAction }) {
       <div className="perfDrill">
         <div className="between perfDrillHead">
           <div className="perfMonthPick">
-            <select
-              className="quietSelect perfMonthSelect"
-              aria-label="Rent breakdown month"
+            <Choice
+              label="Rent breakdown month"
+              mode="dialog"
+              className="perfMonthChoice"
               value={current.m}
-              onChange={(e) => selectMonth(e.target.value)}
-            >
-              {months
+              onChange={selectMonth}
+              options={months
                 .slice()
                 .reverse()
-                .map((x) => (
-                  <option key={x.m} value={x.m}>
-                    {label(x.m.slice(0, 7), true)}
-                  </option>
-                ))}
-            </select>
+                .map((x) => [x.m, label(x.m.slice(0, 7), true)])}
+            />
             {current.m !== selected.m && (
               <button
                 type="button"

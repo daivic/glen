@@ -3,6 +3,7 @@ import { cashHistory } from "./owner";
 import { money } from "./common";
 import { label } from "./finance";
 import CashflowStackChart from "./CashflowStackChart.jsx";
+import { Choice } from "./Choice.jsx";
 import {
   activeSeriesForPeriod,
   buildCashflowRows,
@@ -106,39 +107,26 @@ export default function Owner({ ctx }) {
         <h2>Cash flow</h2>
         <div className="cfTopControls">
           {hasDebt && (
-            <div
-              className="cfMode"
-              role="group"
-              aria-label="Cash flow basis"
-            >
-              <button
-                type="button"
-                aria-pressed={mode === "operating"}
-                onClick={() => switchMode("operating")}
-              >
-                Operating
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === "afterDebt"}
-                onClick={() => switchMode("afterDebt")}
-              >
-                After debt
-              </button>
-            </div>
+            <Choice
+              label="Cash flow basis"
+              value={mode}
+              onChange={switchMode}
+              options={[
+                ["operating", "Operating"],
+                ["afterDebt", "After debt"],
+              ]}
+            />
           )}
-          <select
-            className="quietSelect"
-            aria-label="Cash flow period"
+          <Choice
+            label="Cash flow period"
             value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-          >
-            {["Month", "Year to date", "Last 12 months"].map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
+            onChange={setPeriod}
+            options={[
+              ["Month", "Month"],
+              ["Year to date", "YTD"],
+              ["Last 12 months", "12M"],
+            ]}
+          />
         </div>
       </div>
 

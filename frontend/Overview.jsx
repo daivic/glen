@@ -302,7 +302,7 @@ export default function Overview(ctx) {
           </section>
         </div>
       </div>
-      <Directory {...ctx} compact />
+      <Directory {...ctx} />
     </>
   );
 }

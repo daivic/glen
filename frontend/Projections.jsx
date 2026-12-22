@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import { Disclosure, money, month, download } from "./common";
 import { forecast, label } from "./finance";
 import { AnalyticsChart, MetricTabs } from "./Analytics.jsx";
+import { Choice } from "./Choice.jsx";
 
 export function Projections(ctx) {
   const [view, change] = useState("signed");
@@ -56,30 +57,28 @@ export function Projections(ctx) {
   return (
     <div className="projection">
       <div className="tools projTools">
-        <select
-          aria-label="Property"
+        <Choice
+          label="Property"
           value={unit}
-          onChange={(e) => select(e.target.value)}
-        >
-          <option value="">All properties</option>
-          {ctx.props.map((p) => (
-            <option key={p.property_id} value={p.property_id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+          onChange={select}
+          options={[
+            ["", "All properties"],
+            ...ctx.props.map((p) => [p.property_id, p.name]),
+          ]}
+        />
         <div className="toolPair">
-          <select
-            aria-label="Horizon"
-            value={scenario.horizon}
-            onChange={(e) => set({ ...scenario, horizon: +e.target.value })}
-          >
-            {[3, 6, 12, 24].map((x) => (
-              <option value={x} key={x}>
-                {x} months
-              </option>
-            ))}
-          </select>
+          <Choice
+            label="Horizon"
+            mode="inline"
+            value={String(scenario.horizon)}
+            onChange={(v) => set({ ...scenario, horizon: +v })}
+            options={[
+              ["3", "3M"],
+              ["6", "6M"],
+              ["12", "12M"],
+              ["24", "24M"],
+            ]}
+          />
           <button type="button" className="secondary" onClick={csv}>
             <Download size={15} />
             Export

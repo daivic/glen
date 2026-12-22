@@ -2,6 +2,15 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Navigation, property gallery, and filter controls pass
+
+- Consolidated host property browsing into Overview (`frontend/main.jsx`, `frontend/Overview.jsx`, `frontend/Complexes.jsx`, `frontend/complex.css`, `frontend/owner.css`): removed the redundant `Properties` sidebar tab (keeping `Overview` active while viewing a complex and returning via `← Back to overview` with scroll restoration), expanded the Overview property directory with search, a collapsible `Filter & sort` panel, and `Show all` / `Show fewer` pagination, and surfaced `Import rent roll` and `Migrate from AppFolio` below the property gallery.
+- Replaced the native reporting-month dropdown with an interactive `MonthPicker` (`frontend/MonthPicker.jsx`, `frontend/monthPickerModel.js`, `frontend/monthPicker.test.js`) supporting previous/next month stepping and a year/month dialog picker on Overview and complex views.
+- Moved `Partner inventory feed` management out of Listings into an inline `Listing integrations` disclosure inside host Settings (`frontend/ListingIntegration.jsx`, `frontend/Details.jsx`, `frontend/Listings.jsx`).
+- Replaced native `<select>` filter and view controls across host and renter workspaces with a shared `Choice` component (`frontend/Choice.jsx`, `frontend/choice.css`) rendering inline segmented controls for short option sets (`Cash flow` basis and `Month`/`YTD`/`12M`, `Projections` `3M`/`6M`/`12M`/`24M` horizon, `Maintenance` status) and accessible searchable dialog pickers for longer lists across `Payments`, `Books`, `Reports`, `Bills`, `Listings`, `Tenants`, `Leases`, `Applications`, `Performance`, `Appraisal`, and `SpendingExplorer`.
+- Updated `frontend/flow.mjs` for the removed `Properties` tab, `← Back to overview` navigation, direct Overview import actions, `Listing integrations` in Settings, inline `Horizon` buttons, and `Choice` dialog pickers on `Reports` and `Payments`.
+- Verification: `node --check frontend/flow.mjs` passed; DB-backed write flows (`flow.mjs`) and deployment have not been run or verified.
+
 ## UI simplification pass
 
 - Simplified Overview and shell chrome: tightened metric tile and attention copy with descriptive labels, removed redundant breakdown rows from single-month cash-flow detail drawers while keeping non-zero debt splits, enlarged the drawer close target, and improved mobile header action wrapping.

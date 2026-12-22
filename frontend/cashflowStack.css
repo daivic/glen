@@ -7,39 +7,6 @@
   flex-wrap: wrap;
 }
 
-.cfMode {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border-radius: var(--r-sm);
-  background: #eee9e1;
-  gap: 2px;
-}
-
-.cfMode button {
-  height: 30px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 550;
-  color: #62544b;
-  transition:
-    background var(--t-fast) var(--ease),
-    color var(--t-fast) var(--ease);
-}
-
-.cfMode button:hover {
-  color: var(--ink);
-}
-
-.cfMode button[aria-pressed="true"] {
-  background: var(--surface);
-  color: #8f3d21;
-  box-shadow: 0 1px 2px #5733161c;
-}
-
 .cfHeadRow {
   display: flex;
   align-items: baseline;
@@ -433,7 +400,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cfMode button,
   .cfMetaBtn,
   .cfChip,
   .cfSwatch,

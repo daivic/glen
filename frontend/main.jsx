@@ -4,7 +4,8 @@ import Books from "./Books";
 import { BookOpen } from "lucide-react";
 import { Appraisal } from "./Appraisal.jsx";
 import { Listings } from "./Listings";
-import React, { useEffect, useState } from "react";
+import { Choice } from "./Choice.jsx";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Calculator,
@@ -13,7 +14,6 @@ import {
   ChartSpline,
   Feather,
   LayoutDashboard,
-  Building2,
   Users,
   Files,
   FileText,
@@ -25,7 +25,6 @@ import {
   Search,
   Bell,
   ChevronDown,
-  CalendarDays,
   Plus,
   Menu,
   X,
@@ -64,7 +63,9 @@ const Complexes = React.lazy(() => import("./Complexes"));
 const Overview = React.lazy(() => import("./Overview"));
 const SpendingExplorer = React.lazy(() => import("./SpendingExplorer.jsx"));
 import Details from "./Details";
-import { PeopleViews, ImportMenu } from "./PeopleViews.jsx";
+import { PeopleViews } from "./PeopleViews.jsx";
+import MonthPicker from "./MonthPicker.jsx";
+import { STATUSES } from "./portfolioModel.js";
 const params = new URLSearchParams(location.search);
 const invite = params.get("invite");
 const listing = params.get("listing");
@@ -74,7 +75,6 @@ const icons = {
   Valuation: Calculator,
   Documents: FolderOpen,
   Projections: ChartSpline,
-  Properties: Building2,
   "Find a home": House,
   Tenants: Users,
   Applications: Files,
@@ -89,7 +89,6 @@ const icons = {
 const create = {
   Tenants: "Invite tenant",
   Overview: "Add property",
-  Properties: "Add property",
   Listings: "Add property",
   Maintenance: "New request",
   Expenses: "Add expense",
@@ -97,7 +96,6 @@ const create = {
   Messages: "New message",
 };
 const filters = {
-  Properties: ["Occupied", "Vacant", "Reserved", "Off market"],
   Applications: ["Pending", "Approved", "Rejected", "Withdrawn"],
   Payments: ["Unpaid", "Paid", "Overdue", "Scheduled"],
   Maintenance: ["Open", "Resolved"],
@@ -361,6 +359,15 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     [thread, setThread] = useState(null),
     [period, setPeriod] = useState("All dates"),
     [scrolled, setScrolled] = useState(false);
+  const [gallery, setGallery] = useState({
+    query: "",
+    filter: "All",
+    sort: "attention",
+    expanded: false,
+    filterOpen: false,
+  });
+  const overviewScrollRef = useRef(null);
+  const pendingScrollRef = useRef(null);
   const activeComplex =
     host &&
     page === "Properties" &&
@@ -372,6 +379,48 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
       "/" + (activeComplex ? "#complex=" + activeComplex.id : ""),
     );
   }, [activeComplex?.id]);
+  useEffect(() => {
+    if (host && page === "Properties" && !activeComplex) {
+      setPage("Overview");
+      setFilter("All");
+    }
+  }, [host, page, activeComplex]);
+  useEffect(() => {
+    if (!host) return;
+    const syncHash = () => {
+      const target = data.complexes?.find(
+        (c) => location.hash === "#complex=" + c.id,
+      );
+      if (target) {
+        overviewScrollRef.current = null;
+        setPage("Properties");
+        setFilter(target.id);
+        window.scrollTo(0, 0);
+      } else if (location.hash.startsWith("#complex=")) {
+        setPage("Overview");
+        setFilter("All");
+      }
+    };
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, [host, data.complexes]);
+  useEffect(() => {
+    if (page !== "Overview" || !pendingScrollRef.current) return;
+    const req = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+    requestAnimationFrame(() => {
+      if (req.type === "restore") {
+        window.scrollTo(0, req.y || 0);
+      } else if (req.type === "gallery") {
+        const el = document.getElementById("overview-properties");
+        const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)")
+          .matches
+          ? "auto"
+          : "smooth";
+        if (el) el.scrollIntoView({ behavior, block: "start" });
+      }
+    });
+  }, [page, gallery.filter]);
   const mine = (x) => (host ? x.host_id === user : x.guest_id === user);
   const props = data.properties.filter((p) =>
     host
@@ -433,8 +482,67 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         d.querySelector("button").focus();
     }
   }, [modal]);
+  function returnToOverview() {
+    showAssistant(false);
+    pendingScrollRef.current =
+      overviewScrollRef.current !== null
+        ? { type: "restore", y: overviewScrollRef.current }
+        : { type: "gallery" };
+    overviewScrollRef.current = null;
+    setPage("Overview");
+    setFilter("All");
+    setMenu(false);
+    setSearch("");
+    close();
+    setThread(null);
+  }
   function go(p, f = "All") {
     showAssistant(false);
+    if (host && p === "Properties") {
+      const targetComplex = data.complexes?.find((c) => c.id === f);
+      if (targetComplex) {
+        overviewScrollRef.current = page === "Overview" ? window.scrollY : null;
+        setRentOnly(false);
+        setPeriod("All dates");
+        setPage("Properties");
+        setFilter(targetComplex.id);
+        setMenu(false);
+        setSearch("");
+        close();
+        setThread(null);
+        window.scrollTo(0, 0);
+        setScrolled(false);
+        return;
+      }
+      const nextStatus = STATUSES.includes(f) ? f : "All";
+      setGallery((g) => ({
+        ...g,
+        query: "",
+        filter: nextStatus,
+        filterOpen: nextStatus !== "All" ? true : g.filterOpen,
+      }));
+      setRentOnly(false);
+      setPeriod("All dates");
+      setPage("Overview");
+      setFilter("All");
+      setMenu(false);
+      setSearch("");
+      close();
+      setThread(null);
+      if (page === "Overview") {
+        requestAnimationFrame(() => {
+          const el = document.getElementById("overview-properties");
+          const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)")
+            .matches
+            ? "auto"
+            : "smooth";
+          if (el) el.scrollIntoView({ behavior, block: "start" });
+        });
+      } else {
+        pendingScrollRef.current = { type: "gallery" };
+      }
+      return;
+    }
     setRentOnly(
       page === "Overview" &&
         p === "Payments" &&
@@ -565,7 +673,6 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     ? [
         [
           "Overview",
-          "Properties",
           "Listings",
           "Tenants",
           "Applications",
@@ -616,6 +723,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     toast: setToast,
     askGlen,
     openNotifications,
+    gallery,
+    setGallery,
   };
   const periodKey = (x) => x.incurred || x.paid_on || x.payment_date;
   const rows = (
@@ -663,11 +772,6 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           (filter === "Unpaid" && !x.paid_on)) &&
         (period === "All dates" || periodKey(x)?.startsWith(period)),
     );
-  const dates = Array.from({ length: 12 }, (_, i) => {
-    let d = new Date(month + "-01T12:00");
-    d.setMonth(d.getMonth() - i);
-    return d.toLocaleDateString("sv-SE").slice(0, 7);
-  });
   const financial = page === "Expenses";
   return (
     <div className={scrolled ? "app scrolled" : "app"}>
@@ -698,7 +802,9 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                   <button
                     key={key}
                     className={
-                      page === key || (key === "Notifications" && modal?.title === "Notifications")
+                      page === key ||
+                      (key === "Overview" && Boolean(activeComplex)) ||
+                      (key === "Notifications" && modal?.title === "Notifications")
                         ? "active"
                         : ""
                     }
@@ -776,11 +882,12 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         <article>
           {activeComplex && (
             <button
+              type="button"
               className="link"
               style={{ marginBottom: 12 }}
-              onClick={() => go("Properties")}
+              onClick={returnToOverview}
             >
-              ← All properties
+              ← Back to overview
             </button>
           )}
           <div className="heading">
@@ -791,27 +898,11 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             </h1>
             <div className="flex">
               {(page === "Overview" || activeComplex) && props.length > 0 && (
-                <div className="picker calendar">
-                  <CalendarDays />
-                  <select
-                    aria-label="Reporting month"
-                    value={selected}
-                    onChange={(e) => setSelected(e.target.value)}
-                  >
-                    {dates.map((d) => (
-                      <option key={d} value={d}>
-                        {new Date(d + "-01T12:00").toLocaleDateString("en-US", {
-                          month: "long",
-                          year: "numeric",
-                        })}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown />
-                </div>
-              )}
-              {host && page === "Properties" && !activeComplex && (
-                <ImportMenu open={open} />
+                <MonthPicker
+                  value={selected}
+                  onChange={setSelected}
+                  maxMonth={month}
+                />
               )}
               {host && !activeComplex && page === "Tenants" && (
                 <button
@@ -881,15 +972,15 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             <Documents {...context} />
           ) : page === "Projections" ? (
             <Projections {...context} />
-          ) : page === "Properties" && host ? (
+          ) : page === "Properties" && host && activeComplex ? (
             <React.Suspense fallback={<p>Loading properties…</p>}>
               <Complexes
-                key={activeComplex?.id || filter}
+                key={activeComplex.id}
                 {...context}
                 complex={activeComplex}
               />
             </React.Suspense>
-          ) : page === "Overview" ? (
+          ) : page === "Overview" || (page === "Properties" && host) ? (
             <React.Suspense
               fallback={<div className="empty">Loading portfolio…</div>}
             >
@@ -938,15 +1029,12 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                   onChange={(e) => setSearch(e.target.value)}
                 />
                 {filters[page] && (
-                  <select
-                    aria-label="Status"
+                  <Choice
+                    label="Status"
                     value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                  >
-                    {["All", ...filters[page]].map((f) => (
-                      <option key={f}>{f}</option>
-                    ))}
-                  </select>
+                    onChange={setFilter}
+                    options={["All", ...filters[page]].map((f) => [f, f])}
+                  />
                 )}
                 {financial && (
                   <>
@@ -978,7 +1066,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                       : "No records yet"}
                   </Empty>
                 </div>
-              ) : page === "Properties" || page === "Find a home" ? (
+              ) : page === "Find a home" ? (
                 <div className="grid">
                   {rows.map(({ p }) => (
                     <button

@@ -155,6 +155,19 @@
   min-height: 30px;
 }
 
+.lsIntegration {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.lsIntegrationBtn {
+  font-size: 13px;
+  padding: 6px 12px;
+  min-height: 32px;
+}
+
 .lsFeedBody {
   display: flex;
   flex-direction: column;

@@ -135,7 +135,7 @@ async function answer(question, ctx) {
     if (!records.length)
       return {
         body: "Add a purchase price and date in Edit property → Purchase & loan. Record a current value to measure appreciation.",
-        page: "Properties",
+        page: "Overview",
       };
     const rows = records.map((i) => ({ i, a: position(i, today) }));
     const total = (f) =>
@@ -405,7 +405,7 @@ async function answer(question, ctx) {
                   props.filter((p) => !p.booked && p.is_available),
                   (x) => x.name + " · vacant",
                 )),
-          "Properties",
+          "Overview",
         );
       }
       case "renters":

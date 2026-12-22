@@ -1,7 +1,6 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronUp,
   Download,
@@ -39,6 +38,7 @@ import {
 } from "./spending";
 import BrushSeriesChart from "./BrushSeriesChart.jsx";
 import DonutBreakdown from "./DonutBreakdown.jsx";
+import { Choice } from "./Choice.jsx";
 import "./spending.css";
 
 const DEFAULT_VISIBLE_RECORDS = 5;
@@ -56,131 +56,6 @@ function requestIcon(title) {
     return Droplets;
   if (/ac\b|cool|heat|hvac|furnace|thermostat/i.test(title || "")) return Wind;
   return Hammer;
-}
-
-function GroupByMenu({ dimensions, value, onChange }) {
-  const [open, setOpen] = useState(false);
-  const menuId = useId();
-  const wrapRef = useRef(null);
-  const triggerRef = useRef(null);
-  const itemRefs = useRef([]);
-
-  const active =
-    dimensions.find((d) => d.key === value) || dimensions[0] || null;
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocDown = (e) => {
-      if (!wrapRef.current?.contains(e.target)) setOpen(false);
-    };
-    const onDocKey = (e) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onDocDown);
-    document.addEventListener("keydown", onDocKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDocDown);
-      document.removeEventListener("keydown", onDocKey);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const idx = Math.max(
-      0,
-      dimensions.findIndex((d) => d.key === value),
-    );
-    itemRefs.current[idx]?.focus();
-  }, [open, dimensions, value]);
-
-  if (!active) return null;
-
-  if (dimensions.length <= 1) {
-    return (
-      <span className="spGroupStatic">
-        By {active.label.toLowerCase()}
-      </span>
-    );
-  }
-
-  const onMenuKeyDown = (e) => {
-    const count = dimensions.length;
-    const cur = itemRefs.current.findIndex((el) => el === document.activeElement);
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      itemRefs.current[(cur + 1 + count) % count]?.focus();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      itemRefs.current[(cur - 1 + count) % count]?.focus();
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      itemRefs.current[0]?.focus();
-    } else if (e.key === "End") {
-      e.preventDefault();
-      itemRefs.current[count - 1]?.focus();
-    } else if (e.key === "Tab") {
-      setOpen(false);
-    }
-  };
-
-  return (
-    <div className="spGroupMenu" ref={wrapRef}>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="spMenuTrigger"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={menuId}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="spMenuPrefix">Group by</span>
-        <span className="spMenuValue">{active.label}</span>
-        <ChevronDown
-          size={14}
-          className={open ? "spChevronOpen" : undefined}
-          aria-hidden="true"
-        />
-      </button>
-
-      {open && (
-        <div
-          id={menuId}
-          className="spMenuPopover"
-          role="menu"
-          aria-label="Group breakdown by"
-          onKeyDown={onMenuKeyDown}
-        >
-          {dimensions.map((d, idx) => {
-            const checked = d.key === active.key;
-            return (
-              <button
-                key={d.key}
-                ref={(el) => {
-                  itemRefs.current[idx] = el;
-                }}
-                type="button"
-                role="menuitemradio"
-                aria-checked={checked}
-                className="spMenuItem"
-                onClick={() => {
-                  onChange(d.key);
-                  setOpen(false);
-                  triggerRef.current?.focus();
-                }}
-              >
-                <span>{d.label}</span>
-                {checked && <Check size={14} aria-hidden="true" />}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export default function SpendingExplorer({
@@ -780,11 +655,21 @@ export default function SpendingExplorer({
             {hasBreakdownContent && (
               <div className="spBreakdownPane">
                 <div className="spBreakdownHead">
-                  <GroupByMenu
-                    dimensions={availableDims}
-                    value={activeDim}
-                    onChange={handleDimChange}
-                  />
+                  {availableDims.length === 1 ? (
+                    <span className="spGroupStatic">
+                      By {availableDims[0].label.toLowerCase()}
+                    </span>
+                  ) : availableDims.length > 1 ? (
+                    <Choice
+                      label="Group by"
+                      prefix="Group by"
+                      mode="dialog"
+                      className="spGroupChoice"
+                      value={activeDim}
+                      onChange={handleDimChange}
+                      options={availableDims.map((d) => [d.key, d.label])}
+                    />
+                  ) : null}
                   {activeDrill && (
                     <button
                       type="button"
@@ -953,15 +838,16 @@ export default function SpendingExplorer({
               onChange={(e) => setQuery(e.target.value)}
             />
             {mode === "maintenance" && (
-              <select
-                aria-label="Status"
+              <Choice
+                label="Status"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="All">All statuses</option>
-                <option value="Open">Open</option>
-                <option value="Resolved">Resolved</option>
-              </select>
+                onChange={setStatusFilter}
+                options={[
+                  ["All", "All"],
+                  ["Open", "Open"],
+                  ["Resolved", "Resolved"],
+                ]}
+              />
             )}
             {showingAllRecords && (
               <button

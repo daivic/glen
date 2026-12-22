@@ -1,7 +1,8 @@
 import { externalLiveLabel, inListingsQueue, listingAlert, uniformCheckedDate } from "./owner";
 import React, { useEffect, useState } from "react";
 import { ArrowUpRight, Copy, Download, Plus } from "lucide-react";
-import { Disclosure, Field, Thumb, download, money, date, Empty, status } from "./common";
+import { Field, Thumb, download, money, date, Empty, status } from "./common";
+import { Choice } from "./Choice.jsx";
 import "./listings.css";
 const providers = [
   "Zillow",
@@ -112,14 +113,11 @@ export function Listings({
   run,
   busy,
   toast,
-  refresh,
 }) {
   const [q, search] = useState(""),
     [filter, choose] = useState(
       initial === "Vacant" ? "Vacant" : "Open & exceptions",
-    ),
-    [token, setToken] = useState(""),
-    [message, show] = useState("");
+    );
   useEffect(() => {
     if (initial === "Vacant") choose("Vacant");
   }, [initial]);
@@ -156,21 +154,6 @@ export function Listings({
     );
   const allChannels = all.flatMap((r) => r.channels);
   const commonChecked = uniformCheckedDate(allChannels);
-  async function key(method) {
-    show("");
-    try {
-      const res = await fetch("/api/distribution", {
-        method,
-        headers: { "X-Glen": "1" },
-      });
-      if (!res.ok) throw Error(await res.text());
-      const result = await res.json();
-      setToken(result.key || "");
-      await refresh();
-    } catch (e) {
-      show(e.message);
-    }
-  }
   return (
     <>
       <div className="tools listingsTools">
@@ -181,22 +164,19 @@ export function Listings({
           onChange={(e) => search(e.target.value)}
         />
         <div className="toolPair">
-          <select
-            aria-label="Listings filter"
+          <Choice
+            label="Listings filter"
             value={filter}
-            onChange={(e) => choose(e.target.value)}
-          >
-            {[
+            onChange={choose}
+            options={[
               "Open & exceptions",
               "All units",
               "Vacant",
               "Available",
               "Glen live",
               "Needs action",
-            ].map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>
+            ].map((k) => [k, k])}
+          />
           <button type="button" className="secondary" onClick={() => exportRows(rows)}>
             <Download size={15} />
             Export CSV
@@ -386,47 +366,6 @@ export function Listings({
           );
         })}
       </div>
-      {!complex && (
-        <Disclosure summary="Partner inventory feed" className="feed">
-          <div className="lsFeedBody">
-            <div className="lsFeedEndpoint">
-              <code>GET {location.origin}/api/inventory</code>
-              <span className="lsFeedNote">Bearer key required</span>
-            </div>
-            <p className="lsFeedNote">
-              Read-only pull feed. Excludes drafts; booked, paused, or removed ads
-              request withdrawal. Glen does not push to external platforms.
-            </p>
-            <div className="lsFeedRow">
-              {data.distribution.length ? (
-                <>
-                  <small>
-                    Active since {date(data.distribution[0].created)} · Revoking stops future access.
-                  </small>
-                  <button type="button" className="link" onClick={() => key("DELETE")}>
-                    Revoke feed key
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="link" onClick={() => key("POST")}>
-                  Create read-only feed key
-                </button>
-              )}
-            </div>
-            {token && (
-              <label>
-                Copy this private key now. It appears only once.
-                <input
-                  readOnly
-                  value={token}
-                  onFocus={(e) => e.target.select()}
-                />
-              </label>
-            )}
-            {message && <p role="alert">{message}</p>}
-          </div>
-        </Disclosure>
-      )}
     </>
   );
 }

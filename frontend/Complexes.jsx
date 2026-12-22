@@ -7,6 +7,7 @@ import {
   CreditCard,
   Home,
   X,
+  SlidersHorizontal,
 } from "lucide-react";
 import { money, date, today, Row, Empty, Tag } from "./common";
 import { Listings } from "./Listings";
@@ -91,12 +92,18 @@ function OccupancyBar({ counts }) {
 }
 
 export function Directory(ctx) {
-  const { data, props, open, go, compact } = ctx;
-  const [query, search] = useState("");
-  const [filter, change] = useState(
-    STATUSES.includes(ctx.filter) ? ctx.filter : "All",
-  );
-  const [sort, setSort] = useState("attention");
+  const { data, props, open, go } = ctx;
+  const [localGallery, setLocalGallery] = useState({
+    query: "",
+    filter: STATUSES.includes(ctx.filter) ? ctx.filter : "All",
+    sort: "attention",
+    expanded: false,
+    filterOpen: false,
+  });
+  const gallery = ctx.gallery || localGallery;
+  const setGallery = ctx.setGallery || setLocalGallery;
+  const { query, filter, sort, expanded, filterOpen } = gallery;
+  const patchGallery = (patch) => setGallery((g) => ({ ...g, ...patch }));
 
   const groups = useMemo(
     () => new Map((data.groups || []).map((g) => [g.property_id, g])),
@@ -110,119 +117,212 @@ export function Directory(ctx) {
     ctx.selected,
   ]);
 
-  const { items: visible, totalCount, hiddenCount } = useMemo(
+  const { items: allItems } = useMemo(
     () =>
       filterAndSortEntries(entries, {
         query,
         filter,
         sort,
-        compact,
-        maxCompact: MAX_COMPACT_PROPERTIES,
+        compact: false,
         groups,
       }),
-    [entries, query, filter, sort, compact, groups],
+    [entries, query, filter, sort, groups],
   );
 
-  const count =
-    visible.length + (visible.length === 1 ? " property" : " properties");
+  const canCollapse = allItems.length > MAX_COMPACT_PROPERTIES;
+  const hasMore = !expanded && canCollapse;
+  const visible = hasMore ? allItems.slice(0, MAX_COMPACT_PROPERTIES) : allItems;
+  const hiddenCount = hasMore ? allItems.length - MAX_COMPACT_PROPERTIES : 0;
+  const activeFilterCount =
+    (filter !== "All" ? 1 : 0) + (sort !== "attention" ? 1 : 0);
+  const sortLabel =
+    SORT_OPTIONS.find(([v]) => v === sort)?.[1] || "Needs attention";
+  const hasAnyFilter = Boolean(query.trim()) || activeFilterCount > 0;
+  const countText =
+    hiddenCount > 0
+      ? `${visible.length} of ${allItems.length}`
+      : allItems.length !== entries.length
+        ? `${allItems.length} of ${entries.length}`
+        : `${allItems.length}`;
 
   return (
-    <section className="cxDirectory">
+    <section id="overview-properties" className="cxDirectory">
       <div className="between cxDirHead">
-        {compact ? <h2>Properties</h2> : <p className="cxCount">{count}</p>}
-        {compact ? (
-          <button className="link" onClick={() => go("Properties")}>
-            {hiddenCount > 0 ? `View all ${totalCount}` : "View all"}{" "}
-            <ChevronRight size={15} />
-          </button>
-        ) : (
-          <div className="cxSearch">
-            <input
-              type="search"
-              aria-label="Search properties or units"
-              placeholder="Search properties or units"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-            <select
-              aria-label="Unit status"
-              value={filter}
-              onChange={(e) => change(e.target.value)}
+        <h2 className="cxDirHeading">
+          Properties <span className="cxCount">({countText})</span>
+        </h2>
+      </div>
+
+      <div className="cxDirTools">
+        <div className="cxDirSearch">
+          <input
+            type="search"
+            aria-label="Search properties or units"
+            placeholder="Search properties or units"
+            value={query}
+            onChange={(e) => patchGallery({ query: e.target.value })}
+          />
+        </div>
+        <button
+          type="button"
+          className="cxFilterToggle"
+          aria-expanded={filterOpen}
+          aria-controls="cx-gallery-filters"
+          data-active={activeFilterCount > 0 ? "true" : undefined}
+          onClick={() => patchGallery({ filterOpen: !filterOpen })}
+        >
+          <SlidersHorizontal size={14} aria-hidden="true" />
+          <span>Filter &amp; sort</span>
+          {activeFilterCount > 0 && (
+            <span className="cxFilterBadge">{activeFilterCount}</span>
+          )}
+        </button>
+        {!filterOpen && activeFilterCount > 0 && (
+          <div className="cxActiveFilters">
+            {filter !== "All" && (
+              <span className="cxActiveNote">Status: {filter}</span>
+            )}
+            {sort !== "attention" && (
+              <span className="cxActiveNote">Sort: {sortLabel}</span>
+            )}
+            <button
+              type="button"
+              className="link cxFilterReset"
+              onClick={() =>
+                patchGallery({ query: "", filter: "All", sort: "attention" })
+              }
             >
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s === "All" ? "All statuses" : s}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Sort properties"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-            >
-              {SORT_OPTIONS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              Reset
+            </button>
           </div>
         )}
       </div>
 
-      {visible.length > 0 ? (
-        <div
-          className={`cxGallery${compact ? " cxGallery--compact" : ""}`}
-          data-count={visible.length}
-        >
-          {visible.map((c) => {
-            const location = [c.address, c.city].filter(Boolean).join(", ");
-            return (
+      {filterOpen && (
+        <div id="cx-gallery-filters" className="cxFilterPanel">
+          <div className="cxFilterRow">
+            <span className="cxFilterLabel">Unit status</span>
+            <div className="cxChoiceGroup" role="group" aria-label="Unit status">
+              {STATUSES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="cxChoice"
+                  aria-pressed={filter === s}
+                  onClick={() => patchGallery({ filter: s })}
+                >
+                  {s === "All" ? "All statuses" : s}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="cxFilterRow">
+            <span className="cxFilterLabel">Sort by</span>
+            <div className="cxChoiceGroup" role="group" aria-label="Sort properties">
+              {SORT_OPTIONS.map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="cxChoice"
+                  aria-pressed={sort === value}
+                  onClick={() => patchGallery({ sort: value })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {hasAnyFilter && (
+            <div className="cxFilterFoot">
               <button
                 type="button"
-                className="cxCard cxBuilding"
-                key={c.key}
-                aria-label={"Open " + c.building}
+                className="link cxFilterReset"
                 onClick={() =>
-                  c.id
-                    ? go("Properties", c.id)
-                    : open("Property details", c.units[0])
+                  patchGallery({ query: "", filter: "All", sort: "attention" })
                 }
               >
-                <div className="cxMedia">
-                  {c.heroPhoto ? (
-                    <img src={c.heroPhoto} alt="" decoding="async" />
-                  ) : (
-                    <ArchitecturalFallback tone={c.tone} />
-                  )}
-                </div>
-
-                <div className="cxBody">
-                  <div className="cxTitleRow">
-                    <h3 className="cxName">{c.building}</h3>
-                    <span className="cxOccNum">
-                      {c.counts.occupied}/{c.counts.total} occupied
-                    </span>
-                  </div>
-                  {location && <p className="cxLocation">{location}</p>}
-                  <OccupancyBar counts={c.counts} />
-                  {c.exceptions.length > 0 && (
-                    <div className="cxSignals">
-                      {c.exceptions.map((ex) => (
-                        <span
-                          key={ex.kind}
-                          className={`cxSignal cxSignal--${ex.kind}`}
-                        >
-                          {ex.label}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                Reset filters
               </button>
-            );
-          })}
+            </div>
+          )}
         </div>
+      )}
+
+      {visible.length > 0 ? (
+        <>
+          <div className="cxGallery" data-count={visible.length}>
+            {visible.map((c) => {
+              const location = [c.address, c.city].filter(Boolean).join(", ");
+              return (
+                <button
+                  type="button"
+                  className="cxCard cxBuilding"
+                  key={c.key}
+                  aria-label={"Open " + c.building}
+                  onClick={() =>
+                    c.id
+                      ? go("Properties", c.id)
+                      : open("Property details", c.units[0])
+                  }
+                >
+                  <div className="cxMedia">
+                    {c.heroPhoto ? (
+                      <img src={c.heroPhoto} alt="" decoding="async" />
+                    ) : (
+                      <ArchitecturalFallback tone={c.tone} />
+                    )}
+                  </div>
+
+                  <div className="cxBody">
+                    <div className="cxTitleRow">
+                      <h3 className="cxName">{c.building}</h3>
+                      <span className="cxOccNum">
+                        {c.counts.occupied}/{c.counts.total} occupied
+                      </span>
+                    </div>
+                    {location && <p className="cxLocation">{location}</p>}
+                    <OccupancyBar counts={c.counts} />
+                    {c.exceptions.length > 0 && (
+                      <div className="cxSignals">
+                        {c.exceptions.map((ex) => (
+                          <span
+                            key={ex.kind}
+                            className={`cxSignal cxSignal--${ex.kind}`}
+                          >
+                            {ex.label}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {canCollapse && (
+            <div className="cxShowAllRow">
+              {hiddenCount > 0 ? (
+                <button
+                  type="button"
+                  className="secondary cxShowAll"
+                  aria-expanded="false"
+                  onClick={() => patchGallery({ expanded: true })}
+                >
+                  Show all {allItems.length} properties
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="link cxShowAll"
+                  aria-expanded="true"
+                  onClick={() => patchGallery({ expanded: false })}
+                >
+                  Show fewer properties
+                </button>
+              )}
+            </div>
+          )}
+        </>
       ) : (
         <Empty>
           {props.length
@@ -230,6 +330,23 @@ export function Directory(ctx) {
             : "Add a complex or import a rent roll to begin."}
         </Empty>
       )}
+      <div className="cxImportLinks" role="group" aria-label="Import properties">
+        <button
+          type="button"
+          className="link cxImportLink"
+          onClick={() => open("Import rent roll")}
+        >
+          Import rent roll
+        </button>
+        <span className="cxImportSep" aria-hidden="true">·</span>
+        <button
+          type="button"
+          className="link cxImportLink"
+          onClick={() => open("Migrate from AppFolio")}
+        >
+          Migrate from AppFolio
+        </button>
+      </div>
     </section>
   );
 }
@@ -440,7 +557,7 @@ function ComplexUnits({ scoped, model }) {
       .filter((s) => model.counts[s] > 0)
       .map((s) => ({ key: s, label: s, count: model.counts[s], status: s })),
     ...(model.attentionCount > 0
-      ? [{ key: "Attention", label: "Needs attention", count: model.attentionCount }]
+      ? [{ key: "Attention", label: "Attention", count: model.attentionCount }]
       : []),
   ];
 
@@ -505,12 +622,12 @@ function ComplexUnits({ scoped, model }) {
   return (
     <section className="cxUnits">
       <div className="cxUnitBar">
-        <div className="cxFilterPills" role="group" aria-label="Filter units by status">
+        <div className="cxFilterChoices" role="group" aria-label="Filter units by status">
           {statusPills.map((pill) => (
             <button
               key={pill.key}
               type="button"
-              className="cxPill"
+              className="cxUnitChoice"
               data-status={pill.status}
               aria-pressed={filter === pill.key}
               onClick={() => setFilter(pill.key)}
@@ -518,7 +635,8 @@ function ComplexUnits({ scoped, model }) {
               {pill.status && (
                 <span className="cxStatusDot" data-status={pill.status} aria-hidden="true" />
               )}
-              {pill.label} ({pill.count})
+              <span>{pill.label}</span>
+              <span className="cxUnitChoiceCount">{pill.count}</span>
             </button>
           ))}
         </div>
@@ -531,18 +649,6 @@ function ComplexUnits({ scoped, model }) {
             onChange={(e) => search(e.target.value)}
           />
         </div>
-        <select
-          className="cxFilterSelect"
-          aria-label="Filter units by status"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          {statusPills.map((pill) => (
-            <option key={pill.key} value={pill.key}>
-              {pill.label} ({pill.count})
-            </option>
-          ))}
-        </select>
       </div>
 
       {visible.length > 0 ? (

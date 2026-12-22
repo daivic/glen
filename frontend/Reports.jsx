@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { date, money, Field, Amount, today, Empty } from "./common";
+import { Choice } from "./Choice.jsx";
 import { csv } from "./Payments";
 import { balances, periodEnd } from "./ledger";
 import { label, monthAt } from "./finance";
@@ -117,61 +118,52 @@ export default function Reports(ctx) {
   return (
     <>
       <div className="tools">
-        <select
-          aria-label="Report"
+        <Choice
+          label="Report"
           value={report}
-          onChange={(e) => choose(e.target.value)}
-        >
-          {[
+          onChange={choose}
+          options={[
             "Income statement",
             "Balance sheet",
             "Trial balance",
             "General ledger",
-          ].map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Report property"
+          ].map((t) => [t, t])}
+        />
+        <Choice
+          label="Report property"
           value={scope}
-          onChange={(e) => filter(e.target.value)}
-        >
-          <option value="">All units</option>
-          {[...new Set(data.groups.map((g) => g.building))].map((g) => (
-            <option key={g} value={"group:" + g}>
-              {g}
-            </option>
-          ))}
-          {units.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
+          onChange={filter}
+          mode="dialog"
+          options={[
+            ["", "All units"],
+            ...[...new Set(data.groups.map((g) => g.building))].map((g) => [
+              "group:" + g,
+              g,
+            ]),
+            ...units,
+          ]}
+        />
         {(pnl || journal) && (
-          <select
-            aria-label="Report period"
+          <Choice
+            label="Report period"
             value={span}
-            onChange={(e) => range(e.target.value)}
-          >
-            {["Month", "Year to date", "Trailing 12 months"].map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+            onChange={range}
+            options={["Month", "Year to date", "Trailing 12 months"].map(
+              (t) => [t, t],
+            )}
+          />
         )}
         {journal && (
-          <select
-            aria-label="Ledger account"
+          <Choice
+            label="Ledger account"
             value={account}
-            onChange={(e) => select(e.target.value)}
-          >
-            <option value="">All accounts</option>
-            {data.chart.map((a) => (
-              <option key={a.code} value={a.code}>
-                {names[a.code]}
-              </option>
-            ))}
-          </select>
+            onChange={select}
+            mode="dialog"
+            options={[
+              ["", "All accounts"],
+              ...data.chart.map((a) => [a.code, names[a.code]]),
+            ]}
+          />
         )}
         <button
           className="secondary"

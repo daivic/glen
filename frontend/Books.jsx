@@ -28,6 +28,7 @@ import {
   summarizeBooksCashFlow,
 } from "./booksChart";
 import { date, month, money, Field, sum, Empty, Row, Tag } from "./common";
+import { Choice } from "./Choice.jsx";
 import { csv } from "./Payments";
 import { parseBank } from "./statement";
 import "./books.css";
@@ -188,18 +189,16 @@ export default function Books(ctx) {
         )}
         {tab === "Cash book" && (
           <>
-            <select
-              aria-label="Unit"
+            <Choice
+              label="Unit"
               value={unit}
-              onChange={(e) => scope(e.target.value)}
-            >
-              <option value="">All units</option>
-              {props.map((p) => (
-                <option key={p.property_id} value={p.property_id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+              onChange={scope}
+              mode="dialog"
+              options={[
+                ["", "All units"],
+                ...props.map((p) => [p.property_id, p.name]),
+              ]}
+            />
             <button
               type="button"
               className="secondary"
@@ -271,33 +270,26 @@ export default function Books(ctx) {
                   </div>
                   {summaryGroups.length > 1 && (
                     <div className="booksGroupControl">
-                      <select
-                        className="booksGroupSelect"
-                        aria-label={
+                      <Choice
+                        label={
                           byComplex
                             ? "Filter ledger by property"
                             : "Filter ledger by category"
                         }
                         value={activeGroup}
-                        onChange={(e) => {
-                          setGroupFilter(e.target.value);
+                        onChange={(val) => {
+                          setGroupFilter(val);
                           setExpanded(false);
                         }}
-                      >
-                        <option value="">
-                          {byComplex ? "All properties" : "All categories"}
-                        </option>
-                        {summaryGroups.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.label}
-                          </option>
-                        ))}
-                        {otherGroup && (
-                          <option value={otherGroup.id}>
-                            {otherGroup.label}
-                          </option>
-                        )}
-                      </select>
+                        mode="dialog"
+                        options={[
+                          ["", byComplex ? "All properties" : "All categories"],
+                          ...summaryGroups.map((g) => [g.id, g.label]),
+                          ...(otherGroup
+                            ? [[otherGroup.id, otherGroup.label]]
+                            : []),
+                        ]}
+                      />
                     </div>
                   )}
                 </div>

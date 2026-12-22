@@ -21,6 +21,7 @@ import {
   download,
   sum,
 } from "./common";
+import { Choice } from "./Choice.jsx";
 import "./booksWalk.css";
 
 const round = (n) => Math.round(n * 100) / 100;
@@ -174,12 +175,11 @@ export function Payments({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select
-          aria-label="Status"
+        <Choice
+          label="Status"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          {[
+          onChange={setFilter}
+          options={[
             "All",
             "Unpaid",
             "Overdue",
@@ -187,10 +187,8 @@ export function Payments({
             "Scheduled",
             "Collected",
             ...(host ? ["Assisted", "Agency due", "Rent aging"] : []),
-          ].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
+          ].map((s) => [s, s])}
+        />
         {rentOnly && (
           <button onClick={() => setRentOnly(false)}>Rent only ×</button>
         )}

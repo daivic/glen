@@ -5,6 +5,7 @@ import { Disclosure, date, money, today, download, Field, Amount, Empty } from "
 import { rentRoll, appraise } from "./appraisal";
 import { monthAt } from "./finance";
 import { ValuationRangeChart } from "./OutlookCharts.jsx";
+import { Choice } from "./Choice.jsx";
 import "./multifamily.css";
 const usd = (n) => money(Math.round(n));
 export function Appraisal(ctx) {
@@ -26,15 +27,12 @@ export function Appraisal(ctx) {
   return (
     <>
       <div className="between model-select">
-        <select
-          aria-label="Complex"
+        <Choice
+          label="Complex"
           value={building}
-          onChange={(e) => set(e.target.value)}
-        >
-          {names.map((n) => (
-            <option key={n}>{n}</option>
-          ))}
-        </select>
+          onChange={set}
+          options={names.map((n) => [n, n])}
+        />
       </div>
       <Analysis key={building} {...ctx} building={building} />
     </>

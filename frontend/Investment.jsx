@@ -370,7 +370,7 @@ export function Growth({ records, prop, open, horizon }) {
   if (!records.length)
     return (
       <p className="explain">
-        Add purchase details in Properties to project equity.
+        Add purchase details on a property in Overview to project equity.
       </p>
     );
   const timeline = buildGrowthTimeline(records, today, horizon, rate);

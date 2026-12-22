@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import {
   Bar,
@@ -13,6 +13,7 @@ import {
 import { useCompactChart } from "./Analytics";
 import { getBarOpacity } from "./collectionsChart";
 import { Empty, Row, Tag, date, initial, money, today } from "./common";
+import { Choice } from "./Choice.jsx";
 import {
   avatarTone,
   buildApplicationGroups,
@@ -340,30 +341,26 @@ function TenantsView({
           onChange={(e) => setSearch(e.target.value)}
         />
         {directory.allPropertyOptions.length > 1 && (
-          <select
-            aria-label="Property"
+          <Choice
+            label="Property"
             value={propertyKey}
-            onChange={(e) => setPropertyKey(e.target.value)}
-          >
-            <option value="">All properties</option>
-            {directory.allPropertyOptions.map((opt) => (
-              <option key={opt.key} value={opt.key}>
-                {opt.name} ({opt.count})
-              </option>
-            ))}
-          </select>
+            onChange={setPropertyKey}
+            mode="dialog"
+            options={[
+              ["", "All properties"],
+              ...directory.allPropertyOptions.map((opt) => [
+                opt.key,
+                `${opt.name} (${opt.count})`,
+              ]),
+            ]}
+          />
         )}
-        <select
-          aria-label="Status"
+        <Choice
+          label="Status"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          {TENANT_FILTERS.map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </select>
+          onChange={setFilter}
+          options={TENANT_FILTERS.map((f) => [f.value, f.label])}
+        />
       </div>
 
       {!directory.groups.length ? (
@@ -543,24 +540,26 @@ function LeasesView({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select
-          aria-label="Status"
+        <Choice
+          label="Status"
           value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value);
+          onChange={(val) => {
+            setFilter(val);
             setSelectedMonth("");
           }}
-        >
-          <option value="All">Current leases</option>
-          <option value="Expiring">Ending in 30 days</option>
-          <option value="Active">Active</option>
-          <option value="Upcoming">Upcoming</option>
-          <option value="Expired">
-            {calendar.expiredCount > 0
-              ? `Expired (${calendar.expiredCount})`
-              : "Expired"}
-          </option>
-        </select>
+          options={[
+            ["All", "Current leases"],
+            ["Expiring", "Ending in 30 days"],
+            ["Active", "Active"],
+            ["Upcoming", "Upcoming"],
+            [
+              "Expired",
+              calendar.expiredCount > 0
+                ? `Expired (${calendar.expiredCount})`
+                : "Expired",
+            ],
+          ]}
+        />
       </div>
 
       <section className="pvCalendar" aria-label="Renewal calendar">
@@ -618,23 +617,22 @@ function LeasesView({
           </div>
           <div className="pvDrillActions">
             {filter !== "Expired" && monthsWithExpiries.length > 0 && (
-              <select
-                className="pvMonthSelect"
-                aria-label="Filter by expiry month"
+              <Choice
+                label="Filter by expiry month"
                 value={selectedMonth}
-                onChange={(e) => {
-                  const val = e.target.value;
+                onChange={(val) => {
                   setSelectedMonth(val);
                   if (val && filter !== "All") setFilter("All");
                 }}
-              >
-                <option value="">All expiry months</option>
-                {monthsWithExpiries.map((b) => (
-                  <option key={b.key} value={b.key}>
-                    {b.fullLabel} ({b.count})
-                  </option>
-                ))}
-              </select>
+                mode="dialog"
+                options={[
+                  ["", "All expiry months"],
+                  ...monthsWithExpiries.map((b) => [
+                    b.key,
+                    `${b.fullLabel} (${b.count})`,
+                  ]),
+                ]}
+              />
             )}
             {filter === "All" &&
               !selectedMonth &&
@@ -773,17 +771,12 @@ function ApplicationsView({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select
-          aria-label="Status"
+        <Choice
+          label="Status"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          {APPLICATION_FILTERS.map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </select>
+          onChange={setFilter}
+          options={APPLICATION_FILTERS.map((f) => [f.value, f.label])}
+        />
       </div>
 
       {!queue.groups.length ? (
@@ -843,102 +836,6 @@ function ApplicationsView({
               </section>
             );
           })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function ImportMenu({ open }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const wrapRef = useRef(null);
-  const triggerRef = useRef(null);
-  const itemRefs = useRef([]);
-  const menuId = useId();
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    };
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") {
-        setMenuOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
-
-  const items = [
-    { label: "Import rent roll", action: () => open("Import rent roll") },
-    { label: "Migrate from AppFolio", action: () => open("Migrate from AppFolio") },
-  ];
-
-  const onMenuKeyDown = (e, idx) => {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      itemRefs.current[(idx + 1) % items.length]?.focus();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      itemRefs.current[(idx - 1 + items.length) % items.length]?.focus();
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      itemRefs.current[0]?.focus();
-    } else if (e.key === "End") {
-      e.preventDefault();
-      itemRefs.current[items.length - 1]?.focus();
-    }
-  };
-
-  return (
-    <div className="pvMenuWrap" ref={wrapRef}>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="secondary pvMenuTrigger"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-controls={menuId}
-        onClick={() => setMenuOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown") {
-            e.preventDefault();
-            setMenuOpen(true);
-            requestAnimationFrame(() => itemRefs.current[0]?.focus());
-          }
-        }}
-      >
-        Import
-        <ChevronDown aria-hidden="true" />
-      </button>
-      {menuOpen && (
-        <div id={menuId} className="pvMenu" role="menu" aria-label="Import options">
-          {items.map((item, idx) => (
-            <button
-              key={item.label}
-              ref={(el) => {
-                itemRefs.current[idx] = el;
-              }}
-              type="button"
-              role="menuitem"
-              className="pvMenuItem"
-              onKeyDown={(e) => onMenuKeyDown(e, idx)}
-              onClick={() => {
-                setMenuOpen(false);
-                item.action();
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
         </div>
       )}
     </div>

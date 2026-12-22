@@ -183,11 +183,6 @@
   min-height: 34px;
 }
 
-.books .billsFilterBar select {
-  flex: 0 1 auto;
-  min-height: 34px;
-}
-
 .books .billsFilterBar + .row {
   border-top: 0;
 }
@@ -369,7 +364,7 @@
     flex-basis: 100%;
   }
 
-  .books .booksGroupSelect {
+  .books .booksGroupControl .choiceTrigger {
     width: 100%;
     max-width: 100%;
   }

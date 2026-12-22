@@ -1058,6 +1058,189 @@ details.scenario[open] > summary .foldChevron {
   }
 }
 
+/* Reporting month picker (compact prev/next + accessible year/month grid dialog) */
+.monthPicker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.monthStep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #5c5045;
+  cursor: pointer;
+}
+.monthStep:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.monthStep:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.monthTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.monthTrigger:hover,
+.monthTrigger[aria-expanded="true"] {
+  background: var(--surface-hover);
+}
+.monthTrigger svg {
+  color: #7c6f62;
+  flex: none;
+}
+.monthLabelShort {
+  display: none;
+}
+.monthDialogLayer {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+}
+.monthDialog {
+  width: 280px;
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 14px 36px rgba(43, 26, 14, 0.16), 0 1px 3px rgba(43, 26, 14, 0.08);
+}
+.monthDialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.monthYearNav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.monthYearTitle {
+  margin: 0;
+  min-width: 48px;
+  text-align: center;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 550;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.monthYearBtn,
+.monthCloseBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5c5045;
+  cursor: pointer;
+}
+.monthYearBtn:hover:not(:disabled),
+.monthCloseBtn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.monthYearBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.monthGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.monthCell {
+  min-height: 36px;
+  padding: 6px 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 540;
+  justify-content: center;
+  cursor: pointer;
+}
+.monthCell:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: #d7ccbe;
+}
+.monthCell[aria-pressed="true"] {
+  background: var(--terracotta);
+  color: #fffaf2;
+  font-weight: 600;
+}
+.monthCell:disabled {
+  opacity: 0.35;
+  background: transparent;
+  cursor: default;
+}
+.monthDialogFoot {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.monthJumpNow {
+  font-size: 12.5px;
+}
+@media (max-width: 600px) {
+  .monthLabelLong {
+    display: none;
+  }
+  .monthLabelShort {
+    display: inline;
+  }
+  .monthDialogLayer {
+    position: fixed;
+    inset: 0;
+    top: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(44, 35, 28, 0.32);
+  }
+  .monthDialog {
+    width: min(320px, 100%);
+  }
+}
+
 /* Progressive disclosures (Lucide rotating chevron, zero native triangles) */
 .fold {
   border-top: 1px solid var(--line);
