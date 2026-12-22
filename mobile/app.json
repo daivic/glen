@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Glen",
+    "slug": "glen-mobile",
+    "version": "1.0.0",
+    "platforms": ["ios", "android"],
+    "userInterfaceStyle": "light",
+    "ios": { "bundleIdentifier": "app.glen.mobile", "supportsTablet": true },
+    "android": {
+      "package": "app.glen.mobile",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    }
+  }
+}

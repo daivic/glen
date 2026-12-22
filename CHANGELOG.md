@@ -2,6 +2,11 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Glen mobile — first native client
+
+- Added an Expo React Native app under `mobile/` with Glen branding, Stayer and Lister navigation, sign-in and registration, role-scoped inbox, account notifications and foreground refresh. Stayers can browse, apply, review leases, request repairs and open hosted checkout. Listers can manage complexes, units, applications, leases, repairs, collections, assistance checks, bills and expenses, and view books. The Go portal remains authoritative. No API or migration changes.
+- Restricted images to Glen and checkout to Stripe, guarded blank payment amounts, capped year-to-date results at the business date, and added setup and verification instructions. Includes strict TypeScript checks, synthetic client and render tests, and iOS/Android JS export checks. No simulator, live PostgreSQL, device, Stripe or deployment validation; see mobile README for gaps.
+
 ## Listings pricing removal
 
 - Removed the "Would a lower rent pay off?" (`Pricing`) disclosure component and its invocation from `frontend/Listings.jsx` (affecting both global and property Listings views), along with the unused `leaseTradeoff` import and `.pricing` styles in `frontend/owner.css`, while preserving `leaseTradeoff` in `frontend/owner.js` and its unit tests in `frontend/owner.test.js`.

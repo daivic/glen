@@ -1,5 +1,9 @@
 # Glen engineering handoff
 
+## Native app
+
+See [mobile setup and device checklist](../mobile/README.md). The Expo client uses the existing portal API, not the legacy gateway. The view switch keeps the same account. Sign out between demo identities. Test against a disposable demo instance before pilot use. Native builds, session behavior on devices, Stripe checkout, and end-to-end writes are not verified. Keep using web for advanced accounting, enrollment and imports.
+
 ## Current state
 
 The feature branch contains the MVP. Its source and the deployment are separate. Check `git status -sb`, `git log -5 --oneline` and `git ls-remote origin refs/heads/feat/glen-property-mvp` when resuming. See [CHANGELOG](../CHANGELOG.md), [backlog](BACKLOG.md), [operations](../DOCKER.md) and [strategy](vision/README.md). Main is older until the feature branch is merged.
