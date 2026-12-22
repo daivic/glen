@@ -41,6 +41,7 @@ import {
   readElementRect,
 } from "./propertyTransition.js";
 import "./complex.css";
+import { formatUnitName } from "./displayUnitName.js";
 
 const FALLBACK_PALETTES = [
   { sky: "#efe5d8", wall: "#d7b59a", shadow: "#b87450", arch: "#7c3f26", accent: "#f8f1e6" },
@@ -368,7 +369,7 @@ export function Directory(ctx) {
                   type="button"
                   className="cxCard cxBuilding"
                   key={c.key}
-                  aria-label={"Open " + c.building}
+                  aria-label={"Open " + formatUnitName(c.building)}
                   onClick={(e) => {
                     if (c.id) {
                       capturePropertyMedia({
@@ -392,7 +393,7 @@ export function Directory(ctx) {
 
                   <div className="cxBody">
                     <div className="cxTitleRow">
-                      <h3 className="cxName">{c.building}</h3>
+                      <h3 className="cxName">{formatUnitName(c.building)}</h3>
                       <span className="cxOccNum">
                         {c.counts.occupied}/{c.counts.total} occupied
                       </span>
@@ -447,7 +448,12 @@ export function Directory(ctx) {
             : "Add a complex or import a rent roll to begin."}
         </Empty>
       )}
-      <div className="cxImportLinks" role="group" aria-label="Import properties">
+      <div
+        className="cxImportLinks"
+        role="group"
+        aria-label="Import properties"
+        style={{ columnGap: 20 }}
+      >
         <button
           type="button"
           className="link cxImportLink"
@@ -455,7 +461,6 @@ export function Directory(ctx) {
         >
           Import rent roll
         </button>
-        <span className="cxImportSep" aria-hidden="true">·</span>
         <button
           type="button"
           className="link cxImportLink"
@@ -471,7 +476,7 @@ export function Directory(ctx) {
 function formatLayout(p) {
   if (p.bedrooms == null) return "Layout unset";
   const beds = p.bedrooms === 0 ? "Studio" : `${p.bedrooms} bd`;
-  return p.bathrooms != null ? `${beds} · ${p.bathrooms} ba` : beds;
+  return p.bathrooms != null ? `${beds}, ${p.bathrooms} ba` : beds;
 }
 
 function UnitInspector({ unit, open, onClose }) {
@@ -961,7 +966,7 @@ function Landing(ctx) {
     items.length ? (
       items.map((x) => {
         const unitNo = unitMap.get(x.property_id);
-        const place = unitNo ? `Unit ${unitNo}` : ctx.prop(x).name;
+        const place = unitNo ? `Unit ${unitNo}` : formatUnitName(ctx.prop(x).name);
         return (
           <Row
             key={
@@ -972,7 +977,7 @@ function Landing(ctx) {
               x.expense_id
             }
             title={x.title || x.tenant || x.name}
-            sub={place + " · " + info(x)}
+            sub={[place, info(x)].filter(Boolean).join(", ")}
             onClick={() => open(title, x)}
           />
         );

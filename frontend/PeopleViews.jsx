@@ -62,17 +62,10 @@ function SubLine({ parts }) {
   if (!parts.length) return null;
   return (
     <span className="pvSub">
-      {parts.map((part, idx) => (
-        <React.Fragment key={part.key}>
-          {idx > 0 && (
-            <span className="pvDot" aria-hidden="true">
-              ·
-            </span>
-          )}
-          <span className={part.urgent ? "pvUrgent" : undefined}>
-            {part.text}
-          </span>
-        </React.Fragment>
+      {parts.map((part) => (
+        <span key={part.key} className={part.urgent ? "pvUrgent" : undefined}>
+          {part.text}
+        </span>
       ))}
     </span>
   );
@@ -691,7 +684,7 @@ function LeasesView({
           <div className="pvList">
             {items.map(({ lease, p, state, ctx, expiringSoon, daysLeft }) => {
               const place = ctx.unitLabel
-                ? `${ctx.buildingName} · Unit ${ctx.unitLabel}`
+                ? `${ctx.buildingName}, Unit ${ctx.unitLabel}`
                 : p.name || ctx.buildingName;
               const urgencyText =
                 expiringSoon && daysLeft != null
@@ -804,21 +797,28 @@ function ApplicationsView({
       ) : (
         <div className="pvGroups">
           {queue.groups.map((group) => {
-            const unitSpecs = [
-              group.p.rent_amount ? `${money(group.p.rent_amount)}/mo` : "",
+            const layout = [
               group.p.bedrooms != null ? `${group.p.bedrooms} bd` : "",
               group.p.bathrooms != null ? `${group.p.bathrooms} ba` : "",
-            ].filter(Boolean);
-            const countText =
-              group.items.length > 1 ? `${group.items.length} applicants` : "";
-            const metaText = [...unitSpecs, countText]
+            ]
               .filter(Boolean)
-              .join(" · ");
+              .join(", ");
+            const metaParts = [
+              group.p.rent_amount ? `${money(group.p.rent_amount)}/mo` : "",
+              layout,
+              group.items.length > 1 ? `${group.items.length} applicants` : "",
+            ].filter(Boolean);
             return (
               <section className="pvGroup" key={group.propertyId}>
                 <div className="pvGroupHead">
                   <span className="pvGroupTitle">{group.title}</span>
-                  {metaText && <span className="pvGroupMeta">{metaText}</span>}
+                  {metaParts.length > 0 && (
+                    <span className="pvGroupMeta">
+                      {metaParts.map((part) => (
+                        <span key={part}>{part}</span>
+                      ))}
+                    </span>
+                  )}
                 </div>
                 <div className="pvList">
                   {group.items.map(({ app }) => {

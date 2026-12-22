@@ -241,10 +241,10 @@ test("applications view groups by unit with pending units first and no redundant
 
   assert.equal(queue.totalCount, 3);
   assert.equal(queue.groups.length, 2);
-  assert.equal(queue.groups[0].title, "Cypress Court · Unit 302");
+  assert.equal(queue.groups[0].title, "Cypress Court, Unit 302");
   assert.equal(queue.groups[0].items.length, 2);
   assert.equal(queue.groups[0].items[0].app.name, "Mia Davis");
-  assert.equal(queue.groups[1].title, "The Meridian · Unit 202");
+  assert.equal(queue.groups[1].title, "The Meridian, Unit 202");
 });
 test("status tags only show for non-active exceptions and contact details only surface when searched directly", () => {
   assert.equal(shouldShowLeaseTag("Active"), false);

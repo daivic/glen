@@ -268,7 +268,7 @@ export function SelectedDayTimeline({
                   const preview = summary.groups
                     .slice(0, 2)
                     .map((g) => g.label)
-                    .join(" · ");
+                    .join(", ");
                   return (
                     <button
                       key={group.date}

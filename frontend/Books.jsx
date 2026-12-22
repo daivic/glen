@@ -35,7 +35,7 @@ import {
   isChartBarSelected,
   summarizeBooksCashFlow,
 } from "./booksChart";
-import { date, month, money, Field, sum, Empty, Row, Tag } from "./common";
+import { date, month, money, Field, sum, Empty, Row, Tag, Parts, formatUnitName } from "./common";
 import { Choice } from "./Choice.jsx";
 import { csv } from "./Payments";
 import { parseBank } from "./statement";
@@ -74,7 +74,7 @@ function BooksChartTooltip({ active, payload, hasInflow, hasOutflow }) {
   ];
   return (
     <ChartTooltip
-      title={row.label}
+      title={formatUnitName(row.label)}
       badge={`${row.count} ${row.count === 1 ? "entry" : "entries"}`}
       rows={rows}
     />
@@ -239,7 +239,7 @@ export default function Books(ctx) {
               mode="dialog"
               options={[
                 ["", "All units"],
-                ...props.map((p) => [p.property_id, p.name]),
+                ...props.map((p) => [p.property_id, formatUnitName(p.name)]),
               ]}
             />
             <button
@@ -327,7 +327,7 @@ export default function Books(ctx) {
                         mode="dialog"
                         options={[
                           ["", byComplex ? "All properties" : "All categories"],
-                          ...summaryGroups.map((g) => [g.id, g.label]),
+                          ...summaryGroups.map((g) => [g.id, formatUnitName(g.label)]),
                           ...(otherGroup
                             ? [[otherGroup.id, otherGroup.label]]
                             : []),
@@ -473,8 +473,10 @@ export default function Books(ctx) {
                   </small>
                   {activeGroup && (
                     <span className="booksActiveFilter">
-                      {summaryGroups.find((g) => g.id === activeGroup)?.label ||
-                        otherGroup?.label}
+                      {formatUnitName(
+                        summaryGroups.find((g) => g.id === activeGroup)?.label ||
+                          otherGroup?.label,
+                      )}
                       <button
                         type="button"
                         aria-label="Clear property filter"
@@ -520,14 +522,19 @@ export default function Books(ctx) {
             {shownRows.map((e) => (
               <div className="bookItem" key={e.id}>
                 <span>
-                  {prop(e).name} · {e.kind}
+                  <Parts items={[formatUnitName(prop(e).name), e.kind]} />
                   <small>
-                    {date(e.posted)} · {e.memo} ·{" "}
-                    {e.opening
-                      ? "Carried forward"
-                      : e.line_id
-                        ? "Matched"
-                        : "Unmatched"}
+                    <Parts
+                      items={[
+                        date(e.posted),
+                        e.memo,
+                        e.opening
+                          ? "Carried forward"
+                          : e.line_id
+                            ? "Matched"
+                            : "Unmatched",
+                      ]}
+                    />
                   </small>
                 </span>
                 <b className={e.amount < 0 ? "neg" : ""}>{money(e.amount)}</b>
@@ -558,7 +565,7 @@ export default function Books(ctx) {
           {data.audit.map((a) => (
             <div className="bookItem" key={a.id}>
               <span>
-                {a.action} · {new Date(a.created).toLocaleString()}
+                <Parts items={[a.action, new Date(a.created).toLocaleString()]} />
                 <small>{a.detail}</small>
               </span>
             </div>
@@ -681,7 +688,7 @@ function Statement({ data, bank, period, run, busy, prop, props, config }) {
               <div className="entries">
                 {preview.map((r, i) => (
                   <div className="bookItem" key={i}>
-                    {r.date} · {r.description} <b>{money(+r.amount)}</b>
+                    <Parts items={[r.date, r.description]} /> <b>{money(+r.amount)}</b>
                   </div>
                 ))}
               </div>
@@ -692,7 +699,7 @@ function Statement({ data, bank, period, run, busy, prop, props, config }) {
                   if (await call("bank-import", { lines: preview })) set([]);
                 }}
               >
-                Import {preview.length} lines · {money(sum(preview))} net
+                Import {preview.length} lines ({money(sum(preview))} net)
               </button>
             </>
           )}
@@ -702,14 +709,22 @@ function Statement({ data, bank, period, run, busy, prop, props, config }) {
         <>
           <section className="panel">
             <h3>
-              {closed ? "Closed statement" : remaining.length + " unmatched"} ·{" "}
-              {money(sum(lines))} net movement
+              <Parts
+                items={[
+                  closed ? "Closed statement" : remaining.length + " unmatched",
+                  money(sum(lines)) + " net movement",
+                ]}
+              />
             </h3>
             {closed ? (
               <>
                 <p>
-                  {money(closed.opening)} opening · {money(closed.ending)}{" "}
-                  ending
+                  <Parts
+                    items={[
+                      money(closed.opening) + " opening",
+                      money(closed.ending) + " ending",
+                    ]}
+                  />
                 </p>
                 <details>
                   <summary>Reopen statement</summary>
@@ -753,7 +768,7 @@ function Statement({ data, bank, period, run, busy, prop, props, config }) {
                     />
                   </div>
                   <p>
-                    {opening && ending ? money(diff) + " difference · " : ""}
+                    {opening && ending ? money(diff) + " difference. " : ""}
                     Closing locks this statement’s matches; unmatched entries
                     carry forward.
                   </p>
@@ -877,12 +892,19 @@ function Statement({ data, bank, period, run, busy, prop, props, config }) {
       )}
       <details className="panel">
         <summary>
-          {book.length} unmatched book entries through {period} · all accounts
+          {book.length} unmatched book entries through {period} (all accounts)
         </summary>
         <div className="entries">
           {book.map((e) => (
             <div className="bookItem" key={e.id}>
-              {date(e.posted)} · {label(e, prop)}
+              <Parts
+                items={[
+                  date(e.posted),
+                  formatUnitName(prop(e).name),
+                  e.kind,
+                  e.memo,
+                ]}
+              />
               <b>{money(e.amount)}</b>
             </div>
           ))}
@@ -905,7 +927,14 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
             .filter((e) => e.line_id === l.id)
             .map((e) => (
               <p key={e.id}>
-                {label(e, prop)} · {money(e.amount)}
+                <Parts
+                  items={[
+                    formatUnitName(prop(e).name),
+                    e.kind,
+                    e.memo,
+                    money(e.amount),
+                  ]}
+                />
               </p>
             ))}
           {!closed && (
@@ -930,10 +959,10 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
               .map((b) => (
                 <div key={b.id} className="matchSuggestion">
                   <b>
-                    {b.vendor} · {b.invoice}
+                    {b.vendor} — {b.invoice}
                   </b>
                   <p>
-                    {prop(b).name} · {b.title}. Confirm this withdrawal paid the
+                    {formatUnitName(prop(b).name)} — {b.title}. Confirm this withdrawal paid the
                     invoice before posting.
                   </p>
                   <button
@@ -960,15 +989,15 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
             .map((c) => (
               <div key={c.id} className="matchSuggestion">
                 <strong>
-                  {
+                  {formatUnitName(
                     prop(
                       data.payments.find((p) => p.payment_id === c.payment_id),
-                    ).name
-                  }{" "}
-                  · {c.authority} #{c.reference}
+                    ).name,
+                  )}{" "}
+                  — {c.authority} #{c.reference}
                 </strong>
                 <p>
-                  Deposit {c.deposit_ref} · {date(c.deposited)}. Posts{" "}
+                  Deposit {c.deposit_ref} on {date(c.deposited)}. Posts{" "}
                   {money(c.amount)} on {date(l.posted)} and credits the agency
                   share.
                 </p>
@@ -1010,7 +1039,9 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
                     }
                   />
                   <span>
-                    {label(e, prop)}
+                    <Parts
+                      items={[formatUnitName(prop(e).name), e.kind, e.memo]}
+                    />
                     <small>{date(e.posted)}</small>
                   </span>
                   <b>{money(e.amount)}</b>
@@ -1042,7 +1073,7 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
                 label="Unit"
                 options={[
                   ["", "Choose a unit"],
-                  ...props.map((p) => [p.property_id, p.name]),
+                  ...props.map((p) => [p.property_id, formatUnitName(p.name)]),
                 ]}
               />
               {l.amount < 0 && <ExpenseAccount data={data} />}

@@ -1,7 +1,7 @@
 import { Growth } from "./Investment.jsx";
 import React, { useState } from "react";
 import { Download } from "lucide-react";
-import { Disclosure, money, month, download } from "./common";
+import { Disclosure, money, month, download, Parts } from "./common";
 import { forecast, label } from "./finance";
 import { AnalyticsChart, MetricTabs } from "./Analytics.jsx";
 import { Choice } from "./Choice.jsx";
@@ -98,7 +98,7 @@ export function Projections(ctx) {
           />
           <strong>{money(totals(view))}</strong>
           <p>
-            {rangeText} · {basisText}
+            <Parts items={[rangeText, basisText]} />
           </p>
           <AnalyticsChart
             data={rows}

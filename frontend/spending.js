@@ -54,17 +54,31 @@ export function defaultDateWindow(todayIso, allDates = []) {
   };
 }
 
+function isValidIsoDay(iso) {
+  if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const ms = parseUtcDay(iso);
+  return Number.isFinite(ms) && formatUtcDay(ms) === iso;
+}
+
 export function defaultExplorerRange({
   mode = "maintenance",
   initialFilter = "All",
   fullRange,
   defaultRange,
 }) {
-  if (typeof initialFilter === "string" && /^\d{4}-\d{2}$/.test(initialFilter)) {
-    const [mStart, mEnd] = monthBounds(initialFilter);
-    const clampedStart = mStart < fullRange[0] ? fullRange[0] : mStart;
-    const clampedEnd = mEnd > fullRange[1] ? fullRange[1] : mEnd;
-    if (clampedStart <= clampedEnd) return [clampedStart, clampedEnd];
+  if (typeof initialFilter === "string") {
+    if (/^\d{4}-\d{2}$/.test(initialFilter)) {
+      const [mStart, mEnd] = monthBounds(initialFilter);
+      const end = mEnd > fullRange[1] ? fullRange[1] : mEnd;
+      if (mStart <= end) return [mStart, end];
+    }
+    const rangeMatch = initialFilter.match(/^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/);
+    if (rangeMatch && isValidIsoDay(rangeMatch[1]) && isValidIsoDay(rangeMatch[2])) {
+      const rawStart = rangeMatch[1];
+      const rawEnd = rangeMatch[2];
+      const end = rawEnd > fullRange[1] ? fullRange[1] : rawEnd;
+      if (rawStart <= end) return [rawStart, end];
+    }
   }
   if (mode === "maintenance" && initialFilter === "Open") {
     return fullRange;

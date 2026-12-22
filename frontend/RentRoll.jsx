@@ -50,7 +50,7 @@ export default function RentRoll({
   return (
     <section className="rentroll">
       <div className="between">
-        <h2>Rent roll · {label(selected, true)}</h2>
+        <h2>Rent roll — {label(selected, true)}</h2>
         <button
           className="link"
           onClick={() =>
@@ -99,7 +99,7 @@ export default function RentRoll({
               >
                 <td>
                   <button className="link">
-                    {multiple ? l.building + " · " : ""}
+                    {multiple ? l.building + ", " : ""}
                     {l.name}
                   </button>
                 </td>

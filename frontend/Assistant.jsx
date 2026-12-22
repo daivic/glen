@@ -48,11 +48,11 @@ async function answer(question, ctx) {
     const answers = (match ? [match] : names).map((b) => {
       const m = ctx.data.models.find((x) => x.building === b)?.model;
       if (!m)
-        return b + " · Add operating costs and comparable sales in Valuation.";
+        return b + ": Add operating costs and comparable sales in Valuation.";
       const a = appraise(rentRoll(ctx, b, today), m, today);
       return (
         b +
-        " · " +
+        ": " +
         (a.value
           ? money(Math.round(a.value)) +
             " estimated value from " +
@@ -99,7 +99,7 @@ async function answer(question, ctx) {
     return {
       body: [
         (property?.name || match || "All properties") +
-          " · " +
+          ": " +
           total(list) +
           " " +
           description +
@@ -110,11 +110,11 @@ async function answer(question, ctx) {
           .map(
             (b) =>
               b.vendor +
-              " · " +
+              " (" +
               b.invoice +
-              " · " +
+              "), " +
               prop(b).name +
-              " · " +
+              " — " +
               money(b.balance) +
               " due " +
               date(b.due),
@@ -173,7 +173,7 @@ async function answer(question, ctx) {
             : "Add financing to estimate equity.";
       return (
         prop(i).name +
-        " · Bought " +
+        ": Bought " +
         date(i.purchased) +
         " for " +
         money(i.price) +
@@ -291,9 +291,9 @@ async function answer(question, ctx) {
                   late,
                   (p) =>
                     byLease(p)?.tenant +
-                    " · " +
+                    ", " +
                     prop(p).name +
-                    " · " +
+                    " — " +
                     money(p.amount) +
                     " due " +
                     date(p.payment_date),
@@ -312,7 +312,7 @@ async function answer(question, ctx) {
         return result(
           p
             ? prop(p).name +
-                " · " +
+                ": " +
                 p.payment_type +
                 " of " +
                 money(p.amount) +
@@ -326,7 +326,7 @@ async function answer(question, ctx) {
       case "collected":
         return result(
           label(target, true) +
-            " · " +
+            ": " +
             money(detail.income) +
             " in rent " +
             (host ? "collected" : "paid") +
@@ -343,7 +343,7 @@ async function answer(question, ctx) {
                 list(
                   l,
                   (x) =>
-                    date(x.end_date) + " · " + prop(x).name + " · " + x.tenant,
+                    date(x.end_date) + " — " + prop(x).name + ", " + x.tenant,
                 )
             : "No upcoming lease expirations.",
           "Leases",
@@ -357,7 +357,7 @@ async function answer(question, ctx) {
             ? "Unresolved requests\n" +
                 list(
                   r,
-                  (x) => x.title + " · " + prop(x).name + " · " + x.priority,
+                  (x) => x.title + " — " + prop(x).name + " (" + x.priority + ")",
                 )
             : "No matching open repairs.",
           "Maintenance",
@@ -370,7 +370,7 @@ async function answer(question, ctx) {
         return result(
           a.length +
             " pending applications.\n" +
-            list(a, (x) => x.name + " · " + prop(x).name),
+            list(a, (x) => x.name + " — " + prop(x).name),
           "Applications",
         );
       }
@@ -379,7 +379,7 @@ async function answer(question, ctx) {
         return result(
           files.length +
             " private files.\n" +
-            list(files, (f) => f.name + " · " + f.category),
+            list(files, (f) => f.name + " (" + f.category + ")"),
           "Documents",
         );
       }
@@ -403,7 +403,7 @@ async function answer(question, ctx) {
                 "."
               : list(
                   props.filter((p) => !p.booked && p.is_available),
-                  (x) => x.name + " · vacant",
+                  (x) => x.name + " (vacant)",
                 )),
           "Overview",
         );
@@ -412,7 +412,7 @@ async function answer(question, ctx) {
         return result(
           list(
             leases.filter((l) => l.start_date <= today && l.end_date >= today),
-            (x) => x.tenant + " · " + prop(x).name,
+            (x) => x.tenant + " — " + prop(x).name,
           ) || "No current tenants.",
           "Tenants",
         );
@@ -420,7 +420,7 @@ async function answer(question, ctx) {
       case "profit":
         return result(
           label(target, true) +
-            " · " +
+            ": " +
             money(detail.income) +
             " collected less " +
             money(detail.spent) +

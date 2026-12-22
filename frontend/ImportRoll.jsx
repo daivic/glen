@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { api, readFile, Field, today, money, date, sum } from "./common";
+import { api, readFile, Field, today, money, date, sum, Parts } from "./common";
 import { csv } from "./Payments";
 import {
   attachBalances,
@@ -162,7 +162,7 @@ export default function ImportRoll({
     >
       {appfolio ? (
         <div className="migrationIntro">
-          <b>1 · Export your Rent Roll</b>
+          <b>1. Export your Rent Roll</b>
           <p>
             In AppFolio, open Reports → Rent Roll. Include unit, tenant, lease
             dates, rent and deposits held. Export as CSV. Glen separates
@@ -173,7 +173,7 @@ export default function ImportRoll({
             building at a time. Existing units stay unchanged. No invitations or
             payments are sent.
           </p>
-          {draft.units && <p>Memorandum · {draft.units} units expected</p>}
+          {draft.units && <p>Memorandum: {draft.units} units expected</p>}
         </div>
       ) : (
         <p>
@@ -250,7 +250,7 @@ export default function ImportRoll({
       {loading && <p role="status">Reading units and lease terms…</p>}
       {batch && (
         <>
-          <b>2 · Review a property</b>
+          <b>2. Review a property</b>
           <label>
             Property in file
             <select
@@ -259,8 +259,8 @@ export default function ImportRoll({
             >
               {batch.groups.map((g, i) => (
                 <option key={i} value={i}>
-                  {g.Building || "Rent roll"} · {g.Rows}{" "}
-                  {g.Rows === 1 ? "row" : "rows"}
+                  {g.Building || "Rent roll"} ({g.Rows}{" "}
+                  {g.Rows === 1 ? "row" : "rows"})
                 </option>
               ))}
             </select>
@@ -386,18 +386,22 @@ export default function ImportRoll({
             <p>
               <strong>{prior.length} prior rent balances</strong>
               <br />
-              {money(sum(prior.map((b) => ({ amount: +b.residentDue }))))}{" "}
-              resident due ·{" "}
-              {money(sum(prior.map((b) => ({ amount: +b.agencyDue }))))} agency
-              due
+              <Parts
+                items={[
+                  money(sum(prior.map((b) => ({ amount: +b.residentDue })))) +
+                    " resident due",
+                  money(sum(prior.map((b) => ({ amount: +b.agencyDue })))) +
+                    " agency due",
+                ]}
+              />
             </p>
           )}
           <h3>
-            {fresh.length} new · {comparison.length} existing
+            {fresh.length} new, {comparison.length} existing
           </h3>
           {missing.length > 0 && (
             <p>
-              In Glen but absent from the file ·{" "}
+              In Glen but absent from the file:{" "}
               {missing.map((g) => g.unit).join(", ")}. These units stay
               unchanged.
             </p>
@@ -475,35 +479,43 @@ export default function ImportRoll({
               }) => (
                 <div key={index}>
                   <b>
-                    {r.unit || "Row " + index} ·{" "}
-                    {r.vacant ? "Vacant" : r.resident} ·{" "}
-                    {Number.isFinite(+r.rent) ? money(+r.rent) : "Check rent"}
+                    <Parts
+                      items={[
+                        r.unit || "Row " + index,
+                        r.vacant ? "Vacant" : r.resident,
+                        Number.isFinite(+r.rent) ? money(+r.rent) : "Check rent",
+                      ]}
+                    />
                   </b>
                   {g ? (
                     <small>
-                      Existing · skipped ·{" "}
-                      {Number.isFinite(delta)
-                        ? money(Math.round(delta * 100) / 100) +
-                          " rent difference"
-                        : "Check rent"}
-                      {r.vacant === !!lease ? " · occupancy differs" : ""}
-                      {lease &&
-                      r.end &&
-                      (r.monthly ? "9999-12-31" : r.end) !== lease.end_date
-                        ? " · Glen lease ends " + date(lease.end_date)
-                        : ""}
-                      {due && +r.assistance !== due.assistance
-                        ? " · Glen assistance " + money(due.assistance)
-                        : ""}
+                      <Parts
+                        items={[
+                          "Existing (skipped)",
+                          Number.isFinite(delta)
+                            ? money(Math.round(delta * 100) / 100) +
+                              " rent difference"
+                            : "Check rent",
+                          r.vacant === !!lease && "occupancy differs",
+                          lease &&
+                            r.end &&
+                            (r.monthly ? "9999-12-31" : r.end) !==
+                              lease.end_date &&
+                            "Glen lease ends " + date(lease.end_date),
+                          due &&
+                            +r.assistance !== due.assistance &&
+                            "Glen assistance " + money(due.assistance),
+                        ]}
+                      />
                     </small>
                   ) : (
                     !r.vacant && (
                       <small>
                         {date(r.start)} –{" "}
-                        {r.monthly ? "Month-to-month" : date(r.end)} · first
+                        {r.monthly ? "Month-to-month" : date(r.end)}, first
                         full rent due {date(r.firstDue)}
                         <br />
-                        Held {money(+r.held)} · Assistance{" "}
+                        Held {money(+r.held)}, Assistance{" "}
                         {money(+r.assistance)} {r.authority}
                         {allocation && (
                           <span>
@@ -518,10 +530,10 @@ export default function ImportRoll({
                         {r.arrears?.map((b) => (
                           <span key={b.due}>
                             <br />
-                            {date(b.due)} · Resident owes{" "}
+                            {date(b.due)}: Resident owes{" "}
                             {money(+b.residentDue)}
                             {+b.agencyDue > 0
-                              ? " · " +
+                              ? ", " +
                                 b.authority +
                                 " owes " +
                                 money(+b.agencyDue)
@@ -566,7 +578,7 @@ export default function ImportRoll({
                     </details>
                   )}
                   {problems.length > 0 && (
-                    <small role="alert">{problems.join(" · ")}</small>
+                    <small role="alert">{problems.join("; ")}</small>
                   )}
                 </div>
               ),
@@ -574,7 +586,7 @@ export default function ImportRoll({
           </div>
           {!!fresh.length && (
             <>
-              {appfolio && <b>3 · Confirm the address and opening amounts</b>}
+              {appfolio && <b>3. Confirm the address and opening amounts</b>}
               <Field
                 key={"a" + activeGroup}
                 value={address.address}
@@ -612,8 +624,8 @@ export default function ImportRoll({
               ) : (
                 <>
                   <p>
-                    {money(total("rent"))} monthly leased rent ·{" "}
-                    {money(total("assistance"))} housing assistance ·{" "}
+                    {money(total("rent"))} monthly leased rent,{" "}
+                    {money(total("assistance"))} housing assistance,{" "}
                     {money(total("held"))} deposits already held. Exclude these
                     deposits from any additional opening cash entry.
                   </p>

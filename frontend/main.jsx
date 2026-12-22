@@ -69,6 +69,8 @@ import {
   Row,
   Thumb,
   sum,
+  Parts,
+  formatUnitName,
 } from "./common";
 import Repairs from "./Repairs";
 const Complexes = React.lazy(() => import("./Complexes"));
@@ -1152,7 +1154,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             <details className="scenario" key={page}>
               <summary>
                 <span>
-                  {scenario.preview.split("\n")[0]} · View assumptions
+                  {scenario.preview.split("\n")[0]} — View assumptions
                 </span>
                 <ChevronDown className="foldChevron" size={14} aria-hidden="true" />
               </summary>
@@ -1317,7 +1319,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                         <div className="between">
                           <b>{money(p.rent_amount)} / mo</b>
                           <small>
-                            {p.bedrooms} bed · {p.bathrooms} bath
+                            {p.bedrooms} bed, {p.bathrooms} bath
                           </small>
                         </div>
                       </div>
@@ -1344,7 +1346,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                           left={<Thumb p={p} />}
                           sub={
                             p.name +
-                            " · " +
+                            " — " +
                             (app
                               ? date(x.submitted_at)
                               : financial
@@ -1555,7 +1557,9 @@ function Inbox({
                 title={
                   <span className="inboxTitle">
                     <span className="inboxName">{x.name}</span>
-                    <span className="inboxPlace">{prop(x).name}</span>
+                    <span className="inboxPlace">
+                      {formatUnitName(prop(x).name)}
+                    </span>
                   </span>
                 }
                 sub={x.notes}
@@ -1577,7 +1581,7 @@ function Inbox({
               ← Messages
             </button>
             <b>
-              {thread.name} · {prop(thread).name}
+              {thread.name} — {formatUnitName(prop(thread).name)}
             </b>
           </div>
           <div className="stream">
@@ -1588,8 +1592,12 @@ function Inbox({
               >
                 {m.content}
                 <small>
-                  {new Date(m.sent_at).toLocaleString()}
-                  {m.sender_id === user && (m.is_read ? " · Read" : " · Sent")}
+                  <Parts
+                    items={[
+                      new Date(m.sent_at).toLocaleString(),
+                      m.sender_id === user && (m.is_read ? "Read" : "Sent"),
+                    ]}
+                  />
                 </small>
               </div>
             ))}

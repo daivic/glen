@@ -1,3 +1,5 @@
+import { formatUnitName } from "./displayUnitName.js";
+
 const DAY_MS = 86400000;
 const MONTH_TO_MONTH_SENTINEL = "9999-12-31";
 
@@ -98,7 +100,7 @@ function joinParts(...parts) {
   return parts
     .map((p) => (p == null ? "" : String(p).trim()))
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 }
 
 function makeEvent({
@@ -381,9 +383,9 @@ function buildScope(ctx) {
     if (complex && group?.unit) {
       return `Unit ${group.unit}`;
     }
-    if (prop?.name) return prop.name;
+    if (prop?.name) return formatUnitName(prop.name);
     if (group?.building && group?.unit) {
-      return `${group.building} · Unit ${group.unit}`;
+      return `${group.building}, Unit ${group.unit}`;
     }
     return group?.unit ? `Unit ${group.unit}` : "";
   }

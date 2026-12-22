@@ -107,7 +107,7 @@ export default function Overview(ctx) {
           id: "vacant",
           Icon: DoorOpen,
           title: "Vacant units",
-          detail: vacantParts.length ? vacantParts.join(" · ") : "",
+          detail: vacantParts.length ? vacantParts.join(", ") : "",
           value: vacant.length,
           tone: "normal",
           page: "Listings",
@@ -234,15 +234,15 @@ export default function Overview(ctx) {
               <span className="cmdTileSub">
                 {unpaidTotal > 0 ? (
                   <>
-                    <b className="isAlert">{money(unpaidTotal)}</b> unpaid ·{" "}
+                    <b className="isAlert">{money(unpaidTotal)}</b> unpaid,{" "}
                     {label(selected)}
                   </>
                 ) : billedTotal > 0 ? (
                   <>
-                    <b>{money(collectedTotal)}</b> · {label(selected)}
+                    <b>{money(collectedTotal)}</b> in {label(selected)}
                   </>
                 ) : (
-                  `No rent billed · ${label(selected)}`
+                  `No rent billed in ${label(selected)}`
                 )}
               </span>
             </button>

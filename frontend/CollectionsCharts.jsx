@@ -2,7 +2,6 @@ import React, { useEffect, useId, useState } from "react";
 import {
   Area,
   Bar,
-  BarChart,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -411,26 +410,31 @@ export function PerformanceTrendChart({
 
 
 /**
- * Interactive horizontal stacked composition bar adapted from EvilCharts
- * EvilBarChart (MIT, legions-developer/evilcharts @
- * 4c2dd7c9bae780703244265c9a4b509d40c055ad).
+ * Interactive horizontal stacked composition bar with fixed direct labels in
+ * aligned open space. Hovering or focusing a bar segment or label reveals its
+ * amount, count, and pending agency balance without shifting layout or changing
+ * the primary headline total.
  */
 export function CollectionsStackedBar({
   segments = [],
   total = 0,
   activeKey = null,
   onSelect,
+  countLabel = "record",
   ariaLabel,
 }) {
   const [hoveredKey, setHoveredKey] = useState(null);
+  const [focusedKey, setFocusedKey] = useState(null);
   const visible = segments.filter((s) => s.amount > 0);
   const domainMax =
     total > 0 ? total : visible.reduce((acc, s) => acc + s.amount, 0);
 
   if (!visible.length || domainMax <= 0) return null;
 
-  const row = { name: "Breakdown" };
-  for (const s of visible) row[s.key] = s.amount;
+  const inspectedKey = hoveredKey || focusedKey || activeKey || null;
+  const inspected = inspectedKey
+    ? visible.find((s) => s.key === inspectedKey) || null
+    : null;
 
   const toggle = (seg) => {
     if (!seg.filterable || !onSelect) return;
@@ -439,125 +443,115 @@ export function CollectionsStackedBar({
 
   return (
     <div className="stackWrap">
-      <div className="stackBar" role="img" aria-label={ariaLabel}>
-        <ResponsiveContainer width="100%" height={20}>
-          <BarChart
-            layout="vertical"
-            data={[row]}
-            margin={{ top: 2, right: 0, bottom: 2, left: 0 }}
-            barCategoryGap={0}
-            onMouseLeave={() => setHoveredKey(null)}
-          >
-            <XAxis type="number" domain={[0, domainMax]} hide />
-            <YAxis type="category" dataKey="name" hide />
-            {visible.map((seg, i) => {
-              const isFirst = i === 0;
-              const isLast = i === visible.length - 1;
-              const radius = [
-                isFirst ? 5 : 0,
-                isLast ? 5 : 0,
-                isLast ? 5 : 0,
-                isFirst ? 5 : 0,
-              ];
-              return (
-                <Bar
-                  key={seg.key}
-                  dataKey={seg.key}
-                  name={seg.label}
-                  stackId="collections-stack"
-                  barSize={14}
-                  isAnimationActive={false}
-                  shape={(props) => {
-                    const { x, y, width, height } = props;
-                    if (width <= 0 || height <= 0) return null;
-                    const baseOpacity = getBarOpacity({
-                      isClickable: true,
-                      selectedKey: activeKey,
-                      key: seg.key,
-                    });
-                    const hoverScale =
-                      hoveredKey && hoveredKey !== seg.key ? 0.5 : 1;
-                    const opacity = baseOpacity * hoverScale;
-                    const gap = i > 0 ? 1.5 : 0;
-                    const drawX = x + gap;
-                    const drawW = Math.max(2, width - gap);
-                    return (
-                      <g
-                        style={{
-                          cursor: seg.filterable ? "pointer" : "default",
-                        }}
-                        onMouseEnter={() => setHoveredKey(seg.key)}
-                        onMouseLeave={() => setHoveredKey(null)}
-                        onClick={() => toggle(seg)}
-                      >
-                        <Rectangle
-                          x={drawX}
-                          y={y}
-                          width={drawW}
-                          height={height}
-                          radius={radius}
-                          fill={seg.color}
-                          fillOpacity={opacity}
-                          className="chartBarCell"
-                        />
-                      </g>
-                    );
-                  }}
-                />
-              );
-            })}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      <div className="stackLegend" role="group" aria-label={ariaLabel}>
-        {visible.map((seg) => {
-          const isSelected = activeKey === seg.key;
-          const isDimmed =
-            (activeKey !== null && !isSelected) ||
-            (hoveredKey !== null && hoveredKey !== seg.key);
-          const content = (
-            <>
-              <i className="stackDot" style={{ background: seg.color }} />
-              <span className="stackName">{seg.label}</span>
-              <b className="stackAmt">{money(seg.amount)}</b>
-              {seg.pending > 0 && (
-                <small className="stackNote">
-                  ({money(seg.pending)} pending)
-                </small>
-              )}
-            </>
-          );
-          if (!seg.filterable || !onSelect) {
+      <div
+        className="stackBar"
+        aria-hidden="true"
+        onMouseLeave={() => setHoveredKey(null)}
+      >
+        <div className="stackBarTrack">
+          {visible.map((seg) => {
+            const isSelected = activeKey === seg.key;
+            const isInspected = inspectedKey === seg.key;
+            const isDimmed = inspectedKey !== null && !isInspected;
+            const clickable = Boolean(seg.filterable && onSelect);
+            const widthPct = Math.max(0, (seg.amount / domainMax) * 100);
             return (
-              <span
+              <div
                 key={seg.key}
-                className={`stackChip static${isDimmed ? " muted" : ""}`}
+                data-segment={seg.key}
+                className={`stackSeg${clickable ? " is-clickable" : ""}${isSelected ? " is-active" : ""}${isInspected ? " is-inspected" : ""}${isDimmed ? " is-dimmed" : ""}`}
+                style={{ width: `${widthPct}%`, backgroundColor: seg.color }}
+                onMouseEnter={() => setHoveredKey(seg.key)}
+                onClick={clickable ? () => toggle(seg) : undefined}
+              />
+            );
+          })}
+        </div>
+      </div>
+      <div className="stackFooter">
+        <div className="stackLabels" role="group" aria-label={ariaLabel}>
+          {visible.map((seg) => {
+            const isSelected = activeKey === seg.key;
+            const isInspected = inspectedKey === seg.key;
+            const isDimmed = inspectedKey !== null && !isInspected;
+            const clickable = Boolean(seg.filterable && onSelect);
+            const content = (
+              <>
+                <i
+                  className="stackSwatch"
+                  style={{ backgroundColor: seg.color }}
+                  aria-hidden="true"
+                />
+                <span className="stackLabelText">{seg.label}</span>
+              </>
+            );
+            if (!clickable) {
+              return (
+                <span
+                  key={seg.key}
+                  tabIndex={0}
+                  data-segment-label={seg.key}
+                  className={`stackLabel is-static${isInspected ? " is-inspected" : ""}${isDimmed ? " is-dimmed" : ""}`}
+                  onMouseEnter={() => setHoveredKey(seg.key)}
+                  onMouseLeave={() => setHoveredKey(null)}
+                  onFocus={() => setFocusedKey(seg.key)}
+                  onBlur={() => setFocusedKey(null)}
+                >
+                  {content}
+                </span>
+              );
+            }
+            return (
+              <button
+                key={seg.key}
+                type="button"
+                data-segment-label={seg.key}
+                className={`stackLabel is-filterable${isSelected ? " is-active" : ""}${isInspected ? " is-inspected" : ""}${isDimmed ? " is-dimmed" : ""}`}
+                aria-pressed={isSelected}
+                onMouseEnter={() => setHoveredKey(seg.key)}
+                onMouseLeave={() => setHoveredKey(null)}
+                onFocus={() => setFocusedKey(seg.key)}
+                onBlur={() => setFocusedKey(null)}
+                onClick={() => toggle(seg)}
               >
                 {content}
-              </span>
+              </button>
             );
-          }
-          return (
-            <button
-              key={seg.key}
-              type="button"
-              className={`stackChip${isSelected ? " active" : ""}${isDimmed ? " muted" : ""}`}
-              aria-pressed={isSelected}
-              onClick={() => toggle(seg)}
-            >
-              {content}
-            </button>
-          );
-        })}
-        {activeKey && onSelect && (
-          <button
-            type="button"
-            className="stackClear"
-            onClick={() => onSelect(null)}
+          })}
+        </div>
+        <div className="stackAside">
+          <div
+            className={`stackReadout${inspected ? " is-visible" : ""}`}
+            data-segment-readout={inspected ? inspected.key : ""}
+            aria-live="polite"
           >
-            Show all
-          </button>
-        )}
+            {inspected && (
+              <>
+                <b className="stackReadoutAmt">{money(inspected.amount)}</b>
+                {typeof inspected.count === "number" && inspected.count > 0 && (
+                  <span className="stackReadoutMeta">
+                    {inspected.count}{" "}
+                    {inspected.count === 1 ? countLabel : `${countLabel}s`}
+                  </span>
+                )}
+                {inspected.pending > 0 && (
+                  <span className="stackReadoutPending">
+                    {money(inspected.pending)} pending
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+          {activeKey && onSelect && (
+            <button
+              type="button"
+              className="stackClear"
+              onClick={() => onSelect(null)}
+            >
+              Clear filter
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

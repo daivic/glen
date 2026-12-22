@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { MapPin, FileUp, ArrowRight } from "lucide-react";
-import { api, readFile, money } from "./common";
+import { api, readFile, money, Parts } from "./common";
 import { ThresholdMark } from "./ArchitecturalMotifs";
 import "./impressions.css";
 
@@ -160,7 +160,7 @@ export default function PropertyStart({
         </button>
       </div>
       <small>
-        PDF, photo or text · 8 MB max. Parsed on this server without saving the
+        PDF, photo or text (8 MB max). Parsed on this server without saving the
         file.
       </small>
       {busy && <p role="status">Looking for property details…</p>}
@@ -174,17 +174,17 @@ export default function PropertyStart({
               .join(", ") || "Property details"}
           </b>
           <p>
-            {[
-              d.units && d.units + " units",
-              d.rent && money(+d.rent) + " monthly rent",
-              d.asking && money(+d.asking) + " asking price",
-              d.noi && money(+d.noi) + " NOI",
-              d.beds && d.beds + " bedrooms",
-              d.baths && d.baths + " baths",
-              d.area && d.area + " sq ft",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            <Parts
+              items={[
+                d.units && d.units + " units",
+                d.rent && money(+d.rent) + " monthly rent",
+                d.asking && money(+d.asking) + " asking price",
+                d.noi && money(+d.noi) + " NOI",
+                d.beds && d.beds + " bedrooms",
+                d.baths && d.baths + " baths",
+                d.area && d.area + " sq ft",
+              ]}
+            />
           </p>
           {d.asking && <small>Asking price and NOI are for review only.</small>}
           <div className="startActions">

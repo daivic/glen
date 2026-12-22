@@ -73,54 +73,26 @@
 
 .collections .payBreakdownLead small {
   margin: 0;
-  font-size: 12.5px;
-  font-weight: 480;
-  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  color: #4a4036;
 }
 
 .collections .payBreakdownLead b {
-  font: 540 26px / 1.15 var(--serif);
+  font: 540 28px / 1.12 var(--serif);
   letter-spacing: -0.02em;
   color: var(--ink);
   font-variant-numeric: tabular-nums lining-nums;
 }
 
 .collections .payBreakdownSub {
-  font-size: 12.5px;
-  color: var(--muted);
+  font-size: 13px;
+  color: #4a4036;
   font-variant-numeric: tabular-nums;
 }
 
 .collections .payBreakdown .stackWrap {
   gap: 14px;
-}
-
-.collections .payBreakdown .stackBar {
-  height: 20px;
-}
-
-.collections .payBreakdown .stackLegend {
-  gap: 8px 10px;
-}
-
-.collections .payBreakdown .stackChip {
-  padding: 6px 12px;
-  gap: 7px;
-  font-size: 12.5px;
-  line-height: 1.25;
-  border-color: #e8e0d5;
-  background: var(--surface, #fffdf9);
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-.collections .payBreakdown .stackChip.static {
-  background: var(--paper, #f6f2eb);
-  border-color: transparent;
-}
-
-.collections .payBreakdown .stackNote {
-  font-size: 11.5px;
-  color: var(--muted);
 }
 
 /* Balances summary panel (Collected / Renter views) */
@@ -139,8 +111,8 @@
   display: block;
   margin: 0;
   font-size: 12.5px;
-  font-weight: 480;
-  color: var(--muted);
+  font-weight: 500;
+  color: #4a4036;
 }
 
 .collections .payBalances b {
@@ -162,15 +134,30 @@
   gap: 4px 16px;
 }
 
+.collections .payAgingPanel .agingTitle {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
 .collections .payAgingPanel .agingHead h3 {
   font: 550 15px / 1.3 var(--serif);
   color: var(--ink);
+  margin: 0;
+}
+
+.collections .payAgingPanel .agingDate {
+  font-size: 13px;
+  font-weight: 480;
+  color: #4a4036;
+  font-variant-numeric: tabular-nums;
 }
 
 .collections .payAgingPanel .agingHead small {
   margin: 0;
   font-size: 12.5px;
-  color: var(--muted);
+  color: #4a4036;
 }
 
 .collections .payAgingPanel table th,
@@ -216,11 +203,23 @@
   overflow-wrap: break-word;
 }
 
+.collections .payRowTitle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.collections .payRowKind {
+  font-weight: 480;
+  color: #4a4036;
+}
+
 .collections .panel.flush > .row .grow > small {
   margin-top: 0;
   font-size: 12.5px;
   line-height: 1.5;
-  color: var(--muted);
+  color: #4a4036;
   white-space: normal;
   overflow-wrap: break-word;
 }
@@ -228,20 +227,15 @@
 .collections .paySub {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .collections .paySubLine {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 6px;
-  row-gap: 2px;
-}
-
-.collections .paySubSep {
-  color: #b7aca0;
-  user-select: none;
+  column-gap: 16px;
+  row-gap: 3px;
 }
 
 .collections .paySubItem {
@@ -249,6 +243,8 @@
 }
 
 .collections .paySubAuth {
+  font-weight: 540;
+  color: #3a3129;
   white-space: normal;
   overflow-wrap: break-word;
 }
@@ -283,7 +279,7 @@
   font-size: 11.5px;
   font-weight: 460;
   line-height: 1.2;
-  color: var(--muted);
+  color: #4a4036;
   white-space: nowrap;
 }
 
@@ -295,7 +291,7 @@
 
 .collections .panel.flush > .row > .lucide {
   flex: none;
-  color: #a89d91;
+  color: #6b5e51;
   margin-left: -2px;
 }
 
@@ -305,6 +301,38 @@
 
 .collections .empty {
   padding: 56px 24px;
+}
+
+/* Payment details modal spacing (no middle-dot separators) */
+.payDetailTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.payDetailMeta {
+  font-size: 13.5px;
+  font-weight: 460;
+  color: #4a4036;
+}
+
+.payCheckLine,
+.payReceiptLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  color: #4a4036;
+  font-variant-numeric: tabular-nums;
+}
+
+.payCheckSummary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Mobile & narrow tablet layout */
@@ -357,16 +385,6 @@
     gap: 12px;
   }
 
-  .collections .payBreakdown .stackLegend {
-    gap: 8px;
-  }
-
-  .collections .payBreakdown .stackChip {
-    padding: 6px 10px;
-    font-size: 12px;
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
 
   .collections .payBalances {
     padding: 16px 18px;

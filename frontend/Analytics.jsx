@@ -192,7 +192,7 @@ export function AnalyticsChart({
         <div className="glenTouchReadout" role="status" aria-live="polite">
           <div className="glenTouchReadoutMain">
             <span>{label(selectedRow.key, true)}</span>
-            {metricLabel ? <span>· {metricLabel}</span> : null}
+            {metricLabel ? <span>{metricLabel}</span> : null}
             <b>{money(Number(selectedRow[dataKey] ?? 0))}</b>
           </div>
           <button

@@ -43,6 +43,7 @@ import {
   api,
   download,
   readFile,
+  Parts,
   money,
   status,
   initial,
@@ -134,7 +135,7 @@ function CommandPalette({
           .map((a) => [
             a,
             a.name,
-            "Application · " + prop(a).name,
+            "Application — " + prop(a).name,
             "Application",
           ]),
       ]
@@ -484,7 +485,7 @@ export default function Details({
                   ["", "Choose account"],
                   ...approved
                     .filter((a) => a.property_id === property)
-                    .map((a) => [a.application_id, a.name + " · " + a.email]),
+                    .map((a) => [a.application_id, a.name + " (" + a.email + ")"]),
                 ]}
               />
               <Field
@@ -707,7 +708,7 @@ export default function Details({
               <span className="grow">
                 Account
                 <span className="opsRowSub">
-                  {me.name} · {me.email}
+                  <Parts items={[me.name, me.email]} />
                 </span>
               </span>
               <ChevronRight
@@ -842,7 +843,7 @@ export default function Details({
                         </span>
                       }
                       title={prop(l).name}
-                      sub={l.tenant + " · Ends " + date(l.end_date)}
+                      sub={l.tenant + " — Ends " + date(l.end_date)}
                       onClick={() => open("Lease details", l)}
                     />
                   ))}
@@ -867,7 +868,7 @@ export default function Details({
                     title={n.body}
                     sub={
                       n.page +
-                      " · " +
+                      " — " +
                       new Date(n.created).toLocaleString(undefined, {
                         dateStyle: "medium",
                         timeStyle: "short",
@@ -944,7 +945,7 @@ export default function Details({
         <>
           {x.source ? (
             <p>
-              {x.source} · Review before saving. This unit starts off market.
+              {x.source}. Review before saving. This unit starts off market.
             </p>
           ) : (
             !unitMode && !x.property_id && <PropertyStart open={open} />
@@ -1116,11 +1117,17 @@ export default function Details({
           </p>
           <b>{money(p.rent_amount)} / month</b>
           <p>
-            {p.property_type} · {p.bedrooms} bed · {p.bathrooms} bath{" "}
-            {p.square_footage ? " · " + p.square_footage + " sq ft" : ""}
+            <Parts
+              items={[
+                p.property_type,
+                p.bedrooms + " bed",
+                p.bathrooms + " bath",
+                p.square_footage && p.square_footage + " sq ft",
+              ]}
+            />
           </p>
           {p.description}
-          <small>{p.amenities?.join(" · ")}</small>
+          <small>{p.amenities?.join(", ")}</small>
           {mine.map((l) => (
             <Row
               key={l.lease_id}
@@ -1242,7 +1249,7 @@ export default function Details({
         <>
           {preview}
           <p>
-            {me.name} · {me.email}
+            <Parts items={[me.name, me.email]} />
           </p>
           <Field name="phone" label="Phone" type="tel" />
           <Field
@@ -1394,7 +1401,7 @@ export default function Details({
       return (
         <div className="draft">
           <h2>Residential rental agreement</h2>
-          <p>Draft for review · {date(today)}</p>
+          <p>Draft for review — {date(today)}</p>
           <p>
             {p.owner} (landlord) agrees to rent {p.address_line1}, {p.city},{" "}
             {p.state} {p.zip_code} to {x.tenant} (tenant) from{" "}
@@ -1503,7 +1510,7 @@ export default function Details({
           {owner && x.offline ? (
             <>
               <p>
-                Offline resident · No account has access yet. First imported
+                Offline resident. No account has access yet. First imported
                 rent due {date(x.first_due)}.
               </p>
               <button
@@ -1533,7 +1540,7 @@ export default function Details({
             .map((a) => (
               <Row
                 key={a.payment_id}
-                title={a.payment_type + " · " + money(a.amount)}
+                title={a.payment_type + " — " + money(a.amount)}
                 sub={date(a.payment_date)}
                 right={<Tag>{paymentState(a, host)}</Tag>}
                 onClick={() => open("Payment details", a)}
@@ -1663,7 +1670,7 @@ export default function Details({
                 .map((b) => (
                   <Row
                     key={b.id}
-                    title={b.vendor + " · " + b.invoice}
+                    title={b.vendor + " — " + b.invoice}
                     sub={b.status}
                     onClick={() => open("Bill details", b)}
                   />

@@ -9,6 +9,9 @@ import {
   buildMonthSegments,
   buildPerformanceSeries,
   filterPerformanceGaps,
+  formatAgencyDueText,
+  formatAgencyLabel,
+  formatPropertyLabel,
   performanceGapDisplay,
 } from "./collectionsChart";
 import { Disclosure, api, date, money, today } from "./common";
@@ -69,6 +72,14 @@ export default function Performance({ report, ctx, extraAction }) {
   const plotted = buildPerformanceSeries(months);
   const trackedMonths = months.filter((x) => x.unit_days > 0).length;
   const breakdown = buildMonthSegments(current);
+  const segmentsWithCounts = breakdown.segments.map((seg) =>
+    seg.filterable
+      ? {
+          ...seg,
+          count: filterPerformanceGaps(report.gaps, current.m, seg.key).length,
+        }
+      : seg,
+  );
   const activeSegment =
     segment &&
     breakdown.segments.some(
@@ -164,7 +175,6 @@ export default function Performance({ report, ctx, extraAction }) {
                     {t12.vacant_days} vacant{" "}
                     {t12.vacant_days === 1 ? "unit-day" : "unit-days"}
                   </span>
-                  <span aria-hidden="true">·</span>
                   <span>{money(t12.vacancy_loss)} estimated loss</span>
                 </>
               )}
@@ -175,7 +185,6 @@ export default function Performance({ report, ctx, extraAction }) {
                 <i className="stackDot" style={{ background: "#627251" }} />
                 <span>Collected</span>
               </span>
-              <span aria-hidden="true">·</span>
               <span className="perfKey">
                 <i className="perfLineMark" />
                 <span>Potential</span>
@@ -183,7 +192,6 @@ export default function Performance({ report, ctx, extraAction }) {
               </span>
               {t12.prepaid > 0 && (
                 <>
-                  <span aria-hidden="true">·</span>
                   <span>{money(t12.prepaid)} prepaid</span>
                 </>
               )}
@@ -230,19 +238,32 @@ export default function Performance({ report, ctx, extraAction }) {
           </div>
           {current.unit_days > 0 && (
             <span className="perfDrillStat">
-              {vacancy
-                ? `${percent(current.vacancy)} vacancy · ${current.vacant_days} vacant ${current.vacant_days === 1 ? "day" : "days"}`
-                : `${money(current.potential)} potential`}
+              {vacancy ? (
+                <>
+                  <b className="perfDrillPrimary">{percent(current.vacancy)}</b>
+                  <span>vacancy</span>
+                  <span className="perfDrillSecondary">
+                    {current.vacant_days} vacant{" "}
+                    {current.vacant_days === 1 ? "day" : "days"}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <b className="perfDrillPrimary">{money(current.potential)}</b>
+                  <span>potential</span>
+                </>
+              )}
             </span>
           )}
         </div>
 
         {breakdown.tracked && (
           <CollectionsStackedBar
-            segments={breakdown.segments}
+            segments={segmentsWithCounts}
             total={breakdown.denominator}
             activeKey={activeSegment}
             onSelect={setSegment}
+            countLabel="unit"
             ariaLabel={`Rent composition for ${label(current.m.slice(0, 7), true)}. Select a gap segment to filter units.`}
           />
         )}
@@ -278,33 +299,54 @@ export default function Performance({ report, ctx, extraAction }) {
                   disabled={!unit || (!!x.payment_id && !charge)}
                 >
                   <span>
-                    <b>
-                      {x.name} · {charge ? x.tenant : "Vacant"}
+                    <b className="gapRowTitle">
+                      <span>{formatPropertyLabel(x.name)}</span>
+                      <span className="gapRowParty">
+                        {charge ? x.tenant : "Vacant"}
+                      </span>
                     </b>
                     {!x.payment_id ? (
-                      <small>
-                        {x.vacant} vacant {x.vacant === 1 ? "day" : "days"} ·
-                        estimated loss
+                      <small className="gapRowMeta">
+                        <span>
+                          {x.vacant} vacant {x.vacant === 1 ? "day" : "days"}
+                        </span>
+                        <span>Estimated loss</span>
                       </small>
                     ) : (
                       <>
                         {display.showResident && (
-                          <small>
-                            Resident{" "}
-                            {x.payment_date < today
-                              ? "past due"
-                              : "due " + date(x.payment_date)}
-                            {display.showSplitAmounts &&
-                              ` · ${money(x.resident_due)}`}
+                          <small className="gapRowMeta">
+                            <span>
+                              Resident{" "}
+                              {x.payment_date < today
+                                ? "past due"
+                                : "due " + date(x.payment_date)}
+                            </span>
+                            {display.showSplitAmounts && (
+                              <span className="gapRowAmt">
+                                {money(x.resident_due)}
+                              </span>
+                            )}
                           </small>
                         )}
                         {display.showAgency && (
-                          <small>
-                            {x.authority}
-                            {display.showSplitAmounts &&
-                              ` · ${money(x.agency_due)}`}
-                            {x.pending_check > 0 &&
-                              " (" + money(x.pending_check) + " pending)"}
+                          <small className="gapRowMeta">
+                            <span>{formatAgencyLabel(x.authority)}</span>
+                            {display.showSplitAmounts ? (
+                              <span className="gapRowAmt">
+                                {formatAgencyDueText(
+                                  x.agency_due,
+                                  x.pending_check,
+                                  money,
+                                )}
+                              </span>
+                            ) : x.pending_check > 0 ? (
+                              <span>
+                                {x.pending_check >= x.agency_due
+                                  ? "Check pending"
+                                  : `includes ${money(x.pending_check)} pending`}
+                              </span>
+                            ) : null}
                           </small>
                         )}
                       </>

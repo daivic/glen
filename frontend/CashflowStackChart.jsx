@@ -15,7 +15,6 @@ import { chartTicks, formatAxisCurrency } from "./owner";
 import {
   CHART_PALETTE,
   chartAnimationProps,
-  chartAxisTick,
   chartGridProps,
   chartTooltipProps,
   resolveTooltipIndex,
@@ -25,33 +24,34 @@ import ChartTooltip from "./ChartTooltip.jsx";
 import { money } from "./common";
 import { label } from "./finance";
 import {
-  RETAINED_COLOR,
-  computeStackDomain,
-  stackDeductions,
+  CASHFLOW_COLOR,
+  EXPENSES_COLOR,
+  REVENUE_COLOR,
+  computeStackAxis,
 } from "./cashflowStack";
 import "./cashflowStack.css";
 import "./charts.css";
 
-/**
- * Adapted from EvilCharts (MIT, legions-developer/evilcharts
- * src/registry/charts/recharts-bar-chart.tsx):
- * - Full-height transparent hit Rectangle keeps each column easy to hover/tap
- * - Subtle inter-segment separation gap
- * - Coordinated hover-highlight and period-focus opacity
- * Extended for Recharts stackOffset="sign" negative bar geometry normalization.
- */
-function getSegmentOpacity({ inPeriod, activeIndex, index }) {
-  if (activeIndex !== null) {
-    if (activeIndex === index) return 1;
-    return inPeriod ? 0.54 : 0.2;
-  }
-  return inPeriod ? 1 : 0.3;
-}
+const AXIS_TICK_INK = "#4f4338";
 
-function formatSignedDeduction(cents) {
-  if (cents > 0) return `−${money(cents / 100)}`;
-  if (cents < 0) return `+${money(Math.abs(cents) / 100)}`;
-  return money(0);
+function getSegmentOpacity({
+  seriesKey,
+  inPeriod,
+  activeIndex,
+  index,
+  highlightedSeries,
+}) {
+  let base = inPeriod ? 1 : 0.3;
+  if (activeIndex !== null) {
+    base = activeIndex === index ? 1 : inPeriod ? 0.48 : 0.2;
+  }
+  if (highlightedSeries === "cashflow") {
+    return seriesKey === "cashflow" ? base : base * 0.24;
+  }
+  if (highlightedSeries === "expenses") {
+    return seriesKey === "expenses" ? base : base * 0.24;
+  }
+  return base;
 }
 
 function CustomStackSegment({
@@ -62,8 +62,11 @@ function CustomStackSegment({
   fill,
   index = -1,
   payload,
+  seriesKey,
   activeIndex,
+  highlightedSeries,
   onSelectRow,
+  onHoverSegment,
 }) {
   if (!width || !height) return null;
   const isNeg = height < 0;
@@ -76,16 +79,25 @@ function CustomStackSegment({
   const paintH = Math.max(1, rawH - gap);
   const radius = isNeg ? [2, 2, 4, 4] : [4, 4, 2, 2];
   const opacity = getSegmentOpacity({
+    seriesKey,
     inPeriod: payload?.inPeriod ?? true,
     activeIndex,
     index,
+    highlightedSeries,
   });
 
   return (
     <g
       className="cfSegment"
       data-month={payload?.key}
+      data-series={seriesKey}
       style={{ cursor: "pointer" }}
+      onMouseEnter={() => {
+        if (payload && onHoverSegment) onHoverSegment(index, seriesKey);
+      }}
+      onMouseLeave={() => {
+        if (onHoverSegment) onHoverSegment(index, null);
+      }}
       onClick={(e) => {
         e.stopPropagation();
         if (payload) onSelectRow(payload.key);
@@ -112,7 +124,14 @@ function CustomStackSegment({
   );
 }
 
-function RevenueMarkerDot({ cx, cy, value, payload, halfWidth = 12 }) {
+function RevenueMarkerDot({
+  cx,
+  cy,
+  value,
+  payload,
+  halfWidth = 12,
+  highlightedSeries,
+}) {
   if (
     value === null ||
     value === undefined ||
@@ -121,16 +140,35 @@ function RevenueMarkerDot({ cx, cy, value, payload, halfWidth = 12 }) {
   ) {
     return null;
   }
-  const opacity = payload?.inPeriod ? 0.92 : 0.4;
+  const showForRevenueHover = highlightedSeries === "revenue";
+  const showForMixed = Boolean(payload?.hasMixedSigns);
+  if (!showForRevenueHover && !showForMixed) return null;
+
+  const opacity =
+    highlightedSeries === "cashflow" || highlightedSeries === "expenses"
+      ? 0.35
+      : payload?.inPeriod
+        ? 0.96
+        : 0.4;
+  const strokeWidth = showForRevenueHover ? 2.5 : 2;
+  const haloWidth = showForRevenueHover ? 4.5 : 4;
+
   return (
-    <g key={`rev-${payload?.key}`} opacity={opacity} pointerEvents="none">
+    <g
+      key={`rev-${payload?.key}`}
+      className="cfRevenueMarker"
+      data-month={payload?.key}
+      data-mode={showForRevenueHover ? "revenue-edge" : "mixed-sign"}
+      opacity={opacity}
+      pointerEvents="none"
+    >
       <line
         x1={cx - halfWidth}
         x2={cx + halfWidth}
         y1={cy}
         y2={cy}
         stroke="#fffdf9"
-        strokeWidth={4}
+        strokeWidth={haloWidth}
         strokeLinecap="round"
       />
       <line
@@ -138,60 +176,41 @@ function RevenueMarkerDot({ cx, cy, value, payload, halfWidth = 12 }) {
         x2={cx + (halfWidth - 1)}
         y1={cy}
         y2={cy}
-        stroke="#322921"
-        strokeWidth={2}
+        stroke={REVENUE_COLOR}
+        strokeWidth={strokeWidth}
         strokeLinecap="round"
       />
     </g>
   );
 }
 
-function CashflowTooltip({
-  active,
-  payload,
-  activeDeductions,
-  headlineLabel,
-  hidden,
-}) {
+function CashflowTooltip({ active, payload, hidden }) {
   if (hidden || !active || !payload?.length) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
 
-  const monthDeductions = activeDeductions.filter(
-    (d) => (row[d.centsKey] || 0) !== 0,
-  );
+  const rows = [
+    {
+      key: "revenue",
+      label: "Revenue",
+      value: money(row.income),
+    },
+    {
+      key: "expenses",
+      label: "Expenses",
+      value: money(row.expenses),
+      color: EXPENSES_COLOR,
+    },
+  ];
 
-  const rows =
-    monthDeductions.length === 0
-      ? [
-          {
-            key: "revenue",
-            label: "Revenue",
-            value: money(row.income),
-            color: RETAINED_COLOR,
-          },
-        ]
-      : [
-          { key: "revenue", label: "Revenue", value: money(row.income) },
-          ...monthDeductions.map((d) => ({
-            key: d.key,
-            label: d.label,
-            value: formatSignedDeduction(row[d.centsKey]),
-            color: d.color,
-          })),
-        ];
-
-  const summaryRows =
-    monthDeductions.length > 0
-      ? [
-          {
-            key: "retained",
-            label: headlineLabel,
-            value: money(row.retained),
-            color: RETAINED_COLOR,
-          },
-        ]
-      : [];
+  const summaryRows = [
+    {
+      key: "cashflow",
+      label: "Cash flow",
+      value: money(row.cashflow),
+      color: CASHFLOW_COLOR,
+    },
+  ];
 
   return (
     <ChartTooltip
@@ -206,27 +225,19 @@ function CashflowTooltip({
 
 export default function CashflowStackChart({
   rows,
-  summary,
   ariaLabel,
-  onToggleDeduction,
+  highlightedSeries = null,
+  onHoverBar,
   onNavigate,
   compact: compactProp,
 }) {
   const { compact, allowHover, reducedMotion } = useChartInput(compactProp);
   const [hoveredIdx, setHoveredIdx] = useState(null);
+  const [hoveredSegment, setHoveredSegment] = useState(null);
   const [pinnedKey, setPinnedKey] = useState(null);
 
-  const availableDeductions = summary?.availableDeductions ?? [];
-  const activeDeductions = summary?.activeDeductions ?? [];
-  const activeKeys = summary?.activeKeys ?? [];
-  const headlineLabel = summary?.headlineLabel ?? "Revenue";
-
-  const stackedDeductions = useMemo(
-    () => stackDeductions(activeDeductions),
-    [activeDeductions],
-  );
   const ticks = useMemo(() => chartTicks(rows, compact), [rows, compact]);
-  const domain = useMemo(() => computeStackDomain(rows), [rows]);
+  const axis = useMemo(() => computeStackAxis(rows), [rows]);
   const maxBarSize =
     rows.length === 1
       ? compact
@@ -237,10 +248,15 @@ export default function CashflowStackChart({
           ? 42
           : 52
         : 36;
-  const markerHalf = rows.length === 1 ? (compact ? 22 : 28) : 12;
+  const markerHalf = rows.length === 1 ? (compact ? 22 : 28) : 14;
+  const axisTick = useMemo(
+    () => ({ fontSize: compact ? 11 : 11.5, fill: AXIS_TICK_INK }),
+    [compact],
+  );
 
   useEffect(() => {
     setHoveredIdx(null);
+    setHoveredSegment(null);
     setPinnedKey((prev) =>
       prev && rows.some((r) => r.key === prev) ? prev : null,
     );
@@ -254,30 +270,77 @@ export default function CashflowStackChart({
   const activeIndex =
     pinnedIndex >= 0 ? pinnedIndex : allowHover ? hoveredIdx : null;
 
+  useEffect(() => {
+    if (!onHoverBar) return;
+    if (allowHover && hoveredIdx !== null && !pinnedRow && rows[hoveredIdx]) {
+      onHoverBar({ row: rows[hoveredIdx], segment: hoveredSegment });
+    } else {
+      onHoverBar(null);
+    }
+  }, [onHoverBar, allowHover, hoveredIdx, hoveredSegment, pinnedRow, rows]);
+
   const togglePin = useCallback((key) => {
     setHoveredIdx(null);
+    setHoveredSegment(null);
     setPinnedKey((prev) => (prev === key ? null : key));
   }, []);
 
   const clearPin = useCallback(() => {
     setHoveredIdx(null);
+    setHoveredSegment(null);
     setPinnedKey(null);
   }, []);
 
-  const renderSegment = useCallback(
+  const handleHoverSegment = useCallback(
+    (idx, seg) => {
+      if (!allowHover || pinnedRow) return;
+      if (seg) {
+        setHoveredIdx(idx);
+        setHoveredSegment(seg);
+      } else {
+        setHoveredSegment((prev) => (prev ? null : prev));
+      }
+    },
+    [allowHover, pinnedRow],
+  );
+
+  const renderCashflowSegment = useCallback(
     (props) => (
       <CustomStackSegment
         {...props}
+        seriesKey="cashflow"
         activeIndex={activeIndex}
+        highlightedSeries={highlightedSeries}
         onSelectRow={togglePin}
+        onHoverSegment={handleHoverSegment}
       />
     ),
-    [activeIndex, togglePin],
+    [activeIndex, highlightedSeries, togglePin, handleHoverSegment],
+  );
+
+  const renderExpensesSegment = useCallback(
+    (props) => (
+      <CustomStackSegment
+        {...props}
+        seriesKey="expenses"
+        activeIndex={activeIndex}
+        highlightedSeries={highlightedSeries}
+        onSelectRow={togglePin}
+        onHoverSegment={handleHoverSegment}
+      />
+    ),
+    [activeIndex, highlightedSeries, togglePin, handleHoverSegment],
   );
 
   const renderRevenueMarker = useCallback(
-    (props) => <RevenueMarkerDot {...props} halfWidth={markerHalf} />,
-    [markerHalf],
+    (props) => (
+      <RevenueMarkerDot
+        {...props}
+        halfWidth={markerHalf}
+        highlightedSeries={highlightedSeries}
+      />
+    ),
+    [markerHalf, highlightedSeries],
   );
 
   const handleKeyDown = (e) => {
@@ -310,46 +373,16 @@ export default function CashflowStackChart({
         nextIdx = Math.min(rows.length - 1, pinnedIndex + 1);
       else nextIdx = Math.max(0, pinnedIndex - 1);
       setHoveredIdx(null);
+      setHoveredSegment(null);
       setPinnedKey(rows[nextIdx].key);
     }
   };
 
   return (
-    <div className="cfModule">
-      {availableDeductions.length > 0 && (
-        <div
-          className="cfLegend"
-          role="group"
-          aria-label="Toggle cash flow deductions"
-        >
-          {availableDeductions.map((d) => {
-            const isDeducted = activeKeys.includes(d.key);
-            return (
-              <button
-                key={d.key}
-                type="button"
-                className="cfChip"
-                aria-pressed={isDeducted}
-                title={
-                  isDeducted
-                    ? `Remove ${d.label.toLowerCase()} deduction`
-                    : `Deduct ${d.label.toLowerCase()}`
-                }
-                style={{ "--swatch-color": d.color }}
-                onClick={() => onToggleDeduction(d.key)}
-              >
-                <span
-                  className="cfSwatch"
-                  style={{ background: d.color }}
-                  aria-hidden="true"
-                />
-                <span>{d.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
+    <div
+      className="cfModule"
+      data-highlight={highlightedSeries || ""}
+    >
       <div
         className="cfChartWrap"
         tabIndex={0}
@@ -361,12 +394,20 @@ export default function CashflowStackChart({
         }
         onKeyDown={handleKeyDown}
       >
+        <div className="cfAxisHeader" aria-hidden="true">
+          <span
+            className={`cfAxisLabel${highlightedSeries === "revenue" ? " isEmphasized" : ""}`}
+          >
+            Revenue
+          </span>
+        </div>
+
         <div className="cfChart glenChartFrame">
           <ResponsiveContainer>
             <ComposedChart
               data={rows}
               stackOffset="sign"
-              margin={{ left: 0, right: 6, top: 10, bottom: 0 }}
+              margin={{ left: 0, right: 6, top: 8, bottom: 0 }}
               onMouseMove={
                 allowHover
                   ? (state) => {
@@ -381,7 +422,12 @@ export default function CashflowStackChart({
               }
               onMouseLeave={
                 allowHover
-                  ? () => setHoveredIdx((prev) => (prev === null ? prev : null))
+                  ? () => {
+                      setHoveredIdx((prev) => (prev === null ? prev : null));
+                      setHoveredSegment((prev) =>
+                        prev === null ? prev : null,
+                      );
+                    }
                   : undefined
               }
               onClick={(state) => {
@@ -396,16 +442,17 @@ export default function CashflowStackChart({
                 ticks={ticks}
                 interval={0}
                 tickFormatter={(k) => label(k, rows.length === 1)}
-                tick={chartAxisTick(compact)}
+                tick={axisTick}
                 tickLine={false}
                 axisLine={false}
                 dy={5}
               />
               <YAxis
                 width={compact ? 46 : 54}
-                domain={domain}
+                domain={axis.domain}
+                ticks={axis.ticks}
                 allowDataOverflow={false}
-                tick={chartAxisTick(compact)}
+                tick={axisTick}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={formatAxisCurrency}
@@ -420,13 +467,7 @@ export default function CashflowStackChart({
                     strokeWidth: 1,
                   },
                 })}
-                content={
-                  <CashflowTooltip
-                    activeDeductions={activeDeductions}
-                    headlineLabel={headlineLabel}
-                    hidden={Boolean(pinnedRow)}
-                  />
-                }
+                content={<CashflowTooltip hidden={Boolean(pinnedRow)} />}
               />
               <ReferenceLine
                 y={0}
@@ -443,30 +484,28 @@ export default function CashflowStackChart({
                 />
               )}
               <Bar
-                key="retained"
-                dataKey="retained"
-                name={headlineLabel}
+                key="cashflow"
+                dataKey="cashflow"
+                name="Cash flow"
                 stackId="cashflow"
-                fill={RETAINED_COLOR}
+                fill={CASHFLOW_COLOR}
                 maxBarSize={maxBarSize}
                 {...chartAnimationProps(reducedMotion)}
-                shape={renderSegment}
+                shape={renderCashflowSegment}
               />
-              {stackedDeductions.map((d) => (
-                <Bar
-                  key={d.key}
-                  dataKey={d.key}
-                  name={d.label}
-                  stackId="cashflow"
-                  fill={d.color}
-                  maxBarSize={maxBarSize}
-                  {...chartAnimationProps(reducedMotion)}
-                  shape={renderSegment}
-                />
-              ))}
+              <Bar
+                key="expenses"
+                dataKey="expenses"
+                name="Expenses"
+                stackId="cashflow"
+                fill={EXPENSES_COLOR}
+                maxBarSize={maxBarSize}
+                {...chartAnimationProps(reducedMotion)}
+                shape={renderExpensesSegment}
+              />
               <Line
                 type="monotone"
-                dataKey="mixedRevenueMarker"
+                dataKey="revenueEdge"
                 stroke="none"
                 isAnimationActive={false}
                 connectNulls={false}
@@ -480,21 +519,7 @@ export default function CashflowStackChart({
 
         <span className="cfSrOnly" aria-live="polite">
           {pinnedRow
-            ? (() => {
-                const monthDeds = activeDeductions.filter(
-                  (d) => (pinnedRow[d.centsKey] || 0) !== 0,
-                );
-                if (!monthDeds.length) {
-                  return `${label(pinnedRow.key, true)}: Revenue ${money(pinnedRow.income)}.`;
-                }
-                const parts = monthDeds
-                  .map(
-                    (d) =>
-                      `${d.label} ${formatSignedDeduction(pinnedRow[d.centsKey])}`,
-                  )
-                  .join(", ");
-                return `${label(pinnedRow.key, true)}: Revenue ${money(pinnedRow.income)}, ${parts}, ${headlineLabel} ${money(pinnedRow.retained)}.`;
-              })()
+            ? `${label(pinnedRow.key, true)}: Revenue ${money(pinnedRow.income)}, Expenses ${money(pinnedRow.expenses)}, Cash flow ${money(pinnedRow.cashflow)}${pinnedRow.debtCents !== 0 ? `, After debt ${money(pinnedRow.afterDebt)}` : ""}.`
             : ""}
         </span>
       </div>
@@ -502,15 +527,17 @@ export default function CashflowStackChart({
       {pinnedRow &&
         (() => {
           const isSingleMonth = rows.length === 1;
-          const monthDeductions = activeDeductions.filter(
-            (d) => (pinnedRow[d.centsKey] || 0) !== 0,
-          );
-          const showMath = !isSingleMonth || monthDeductions.length > 0;
-          const showResult = !isSingleMonth && monthDeductions.length > 0;
-          const showDebtSplit =
-            activeKeys.includes("debt") &&
-            pinnedRow.principalCents !== 0 &&
-            pinnedRow.interestCents !== 0;
+          const showMath = !isSingleMonth;
+          const hasOpsSplit =
+            pinnedRow.maintenanceCents !== 0 && pinnedRow.otherOpsCents !== 0;
+          const showBreakdown =
+            hasOpsSplit ||
+            (isSingleMonth &&
+              (pinnedRow.maintenanceCents !== 0 ||
+                pinnedRow.otherOpsCents !== 0));
+          const hasDebt = pinnedRow.debtCents !== 0;
+          const hasDebtSplit =
+            pinnedRow.principalCents !== 0 && pinnedRow.interestCents !== 0;
 
           return (
             <div
@@ -537,47 +564,69 @@ export default function CashflowStackChart({
                   <span className="cfDetailItem">
                     Revenue <b>{money(pinnedRow.income)}</b>
                   </span>
-                  {monthDeductions.map((d) => {
-                    const cents = pinnedRow[d.centsKey];
-                    const op = cents > 0 ? "−" : "+";
-                    return (
-                      <span className="cfDetailTerm" key={d.key}>
-                        <span className="cfDetailOp" aria-hidden="true">
-                          {op}
-                        </span>
-                        <span className="cfDetailItem">
-                          <span
-                            className="cfSwatch"
-                            style={{ background: d.color }}
-                            aria-hidden="true"
-                          />
-                          {d.label} <b>{money(Math.abs(cents) / 100)}</b>
-                        </span>
-                      </span>
-                    );
-                  })}
-                  {showResult && (
-                    <span className="cfDetailTerm">
-                      <span className="cfDetailOp" aria-hidden="true">
-                        =
-                      </span>
-                      <span className="cfDetailItem isResult">
-                        <span
-                          className="cfSwatch"
-                          style={{ background: RETAINED_COLOR }}
-                          aria-hidden="true"
-                        />
-                        {headlineLabel} <b>{money(pinnedRow.retained)}</b>
-                      </span>
+                  <span className="cfDetailTerm">
+                    <span className="cfDetailOp" aria-hidden="true">
+                      {pinnedRow.expensesCents < 0 ? "+" : "−"}
+                    </span>
+                    <span className="cfDetailItem">
+                      <span
+                        className="cfSwatch"
+                        style={{ background: EXPENSES_COLOR }}
+                        aria-hidden="true"
+                      />
+                      Expenses{" "}
+                      <b>{money(Math.abs(pinnedRow.expensesCents) / 100)}</b>
+                    </span>
+                  </span>
+                  <span className="cfDetailTerm">
+                    <span className="cfDetailOp" aria-hidden="true">
+                      =
+                    </span>
+                    <span className="cfDetailItem isResult">
+                      <span
+                        className="cfSwatch"
+                        style={{ background: CASHFLOW_COLOR }}
+                        aria-hidden="true"
+                      />
+                      Cash flow <b>{money(pinnedRow.cashflow)}</b>
+                    </span>
+                  </span>
+                </div>
+              )}
+
+              {showBreakdown && (
+                <div className="cfDetailSub">
+                  {pinnedRow.otherOpsCents !== 0 && (
+                    <span>
+                      Operation <b>{money(pinnedRow.otherOps)}</b>
+                    </span>
+                  )}
+                  {pinnedRow.maintenanceCents !== 0 && (
+                    <span>
+                      Maintenance <b>{money(pinnedRow.maintenance)}</b>
                     </span>
                   )}
                 </div>
               )}
 
-              {showDebtSplit && (
+              {hasDebt && (
                 <div className="cfDetailSub">
-                  Principal <b>{money(pinnedRow.principal)}</b> · Interest{" "}
-                  <b>{money(pinnedRow.interest)}</b>
+                  <span>
+                    Debt service <b>{money(pinnedRow.debt)}</b>
+                  </span>
+                  {hasDebtSplit && (
+                    <span>
+                      Principal <b>{money(pinnedRow.principal)}</b>
+                    </span>
+                  )}
+                  {hasDebtSplit && (
+                    <span>
+                      Interest <b>{money(pinnedRow.interest)}</b>
+                    </span>
+                  )}
+                  <span>
+                    After debt <b>{money(pinnedRow.afterDebt)}</b>
+                  </span>
                 </div>
               )}
 

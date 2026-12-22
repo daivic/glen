@@ -6,6 +6,9 @@ import {
   buildPerformanceSeries,
   filterPaymentRows,
   filterPerformanceGaps,
+  formatAgencyDueText,
+  formatAgencyLabel,
+  formatPropertyLabel,
   getBarOpacity,
   paidRowAmount,
   paymentRowSegmentDisplay,
@@ -310,10 +313,28 @@ test("paymentRowSegmentDisplay maps filtered host rows to the selected segment w
   });
   assert.deepEqual(paymentRowSegmentDisplay(splitRow, "agency_due"), {
     amount: 1800,
-    suffix: " agency due",
+    suffix: " agency pending",
     hidePrepaidInSub: false,
     subAssistanceMode: "agency_filtered",
   });
+  assert.deepEqual(
+    paymentRowSegmentDisplay({ ...splitRow, pending_check: 900 }, "agency_due"),
+    {
+      amount: 1800,
+      suffix: " agency due",
+      hidePrepaidInSub: false,
+      subAssistanceMode: "agency_filtered",
+    },
+  );
+  assert.deepEqual(
+    paymentRowSegmentDisplay({ ...splitRow, pending_check: 0 }, "agency_due"),
+    {
+      amount: 1800,
+      suffix: " agency due",
+      hidePrepaidInSub: false,
+      subAssistanceMode: "agency_filtered",
+    },
+  );
   assert.deepEqual(paymentRowSegmentDisplay(splitRow, "prepaid"), {
     amount: 200,
     suffix: " prepaid",
@@ -413,4 +434,39 @@ test("residentShare and paidRowAmount isolate renter portion from agency assista
   assert.equal(residentShare(fullySubsidized), 0);
   assert.equal(paidRowAmount(fullySubsidized, false), 0);
   assert.equal(paidRowAmount(fullySubsidized, true), 1500);
+});
+
+test("formatAgencyDueText avoids full-pending duplication and keeps partial pending truthful", () => {
+  const fmt = (n) => "$" + Number(n).toLocaleString("en-US");
+  assert.equal(formatAgencyDueText(1800, 1800, fmt), "$1,800 pending");
+  assert.equal(
+    formatAgencyDueText(1800, 1800, fmt, { agencyPrefix: true }),
+    "$1,800 agency pending",
+  );
+  assert.equal(formatAgencyDueText(1800, 900, fmt), "$1,800 due ($900 pending)");
+  assert.equal(
+    formatAgencyDueText(1800, 900, fmt, { agencyPrefix: true }),
+    "$1,800 agency due ($900 pending)",
+  );
+  assert.equal(formatAgencyDueText(1600, 0, fmt), "$1,600 due");
+  assert.equal(
+    formatAgencyDueText(1600, 0, fmt, { agencyPrefix: true }),
+    "$1,600 agency due",
+  );
+  assert.equal(formatAgencyDueText(0, 0, fmt), "");
+});
+
+test("formatPropertyLabel normalizes numeric units while formatAgencyLabel leaves agency names as non-units", () => {
+  assert.equal(formatPropertyLabel("Cypress Court · 101"), "Cypress Court, Unit 101");
+  assert.equal(formatPropertyLabel("The Meridian · 201"), "The Meridian, Unit 201");
+  assert.equal(formatPropertyLabel("Cedar Court · Unit 101"), "Cedar Court, Unit 101");
+  assert.equal(formatPropertyLabel("Oak Terrace · 2B"), "Oak Terrace, 2B");
+  assert.equal(formatPropertyLabel("214 Maple St"), "214 Maple St");
+  assert.equal(formatPropertyLabel(""), "");
+  assert.equal(formatPropertyLabel(null), "");
+
+  assert.equal(formatAgencyLabel("Austin Housing · Demo"), "Austin Housing, Demo");
+  assert.equal(formatAgencyLabel("Housing Authority · 101"), "Housing Authority, 101");
+  assert.equal(formatAgencyLabel(""), "");
+  assert.equal(formatAgencyLabel(null), "");
 });

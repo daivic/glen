@@ -34,6 +34,7 @@ export const initial = (s) =>
     .map((x) => x[0])
     .slice(0, 2)
     .join("");
+export { formatUnitName } from "./displayUnitName.js";
 export const status = (p) =>
   p.occupied
     ? "Occupied"
@@ -129,6 +130,19 @@ export function Row({ title, sub, left, right, onClick }) {
       {right}
       {onClick && <ChevronRight size={16} />}
     </button>
+  );
+}
+export function Parts({ items, className = "" }) {
+  const list = items.filter(
+    (x) => x !== null && x !== undefined && x !== false && x !== "",
+  );
+  if (!list.length) return null;
+  return (
+    <span className={className ? "parts " + className : "parts"}>
+      {list.map((item, i) => (
+        <span key={i}>{item}</span>
+      ))}
+    </span>
   );
 }
 export function Disclosure({

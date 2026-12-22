@@ -247,9 +247,12 @@ export function paymentRowSegmentDisplay(p, activeSegment = null) {
     };
   }
   if (activeSegment === "agency_due") {
+    const due = agencyDue(p);
+    const pending = roundCents(p.pending_check);
+    const fullPending = due > 0 && pending >= due;
     return {
-      amount: agencyDue(p),
-      suffix: " agency due",
+      amount: due,
+      suffix: fullPending ? " agency pending" : " agency due",
       hidePrepaidInSub: false,
       subAssistanceMode: "agency_filtered",
     };
@@ -405,4 +408,61 @@ export function filterPaymentRows(rows = [], segmentKey = null) {
     return rows.filter((p) => agencyDue(p) > 0);
   }
   return rows;
+}
+
+/**
+ * Formats an agency due/pending balance cleanly without duplicating amounts:
+ * - Full pending (pending >= due): "$1,800 pending" (or "$1,800 agency pending")
+ * - Partial pending (0 < pending < due): "$1,800 due ($900 pending)"
+ * - No pending: "$1,600 due" (or "$1,600 agency due")
+ */
+export function formatAgencyDueText(
+  dueAmount,
+  pendingAmount,
+  formatMoney,
+  { agencyPrefix = false } = {},
+) {
+  const due = roundCents(dueAmount);
+  if (due <= 0) return "";
+  const pending = roundCents(pendingAmount);
+  const scope = agencyPrefix ? " agency" : "";
+  if (pending <= 0) {
+    return `${formatMoney(due)}${scope} due`;
+  }
+  if (pending >= due) {
+    return `${formatMoney(due)}${scope} pending`;
+  }
+  return `${formatMoney(due)}${scope} due (${formatMoney(pending)} pending)`;
+}
+
+/**
+ * Formats agency/authority names for display without middle-dot separators
+ * and without adding unit prefixes (e.g. "Austin Housing · Demo" ->
+ * "Austin Housing, Demo").
+ */
+export function formatAgencyLabel(name) {
+  if (!name) return "";
+  return String(name)
+    .split(/\s*·\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
+/**
+ * Formats property/unit names for display without middle-dot separators and
+ * prefixes trailing numeric unit numbers with "Unit " (e.g.
+ * "Cypress Court · 101" -> "Cypress Court, Unit 101") without mutating
+ * underlying records.
+ */
+export function formatPropertyLabel(name) {
+  if (!name) return "";
+  const parts = String(name)
+    .split(/\s*·\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length >= 2 && /^\d+$/.test(parts[parts.length - 1])) {
+    parts[parts.length - 1] = `Unit ${parts[parts.length - 1]}`;
+  }
+  return parts.join(", ");
 }

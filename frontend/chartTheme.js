@@ -10,7 +10,7 @@ export const CHART_PALETTE = {
   stone: "#7c6d5f",
   ink: "#322921",
   ivory: "#fffdf9",
-  axisTick: "#85786b",
+  axisTick: "#51453b",
   gridStroke: "rgba(122, 108, 93, 0.14)",
   gridDash: "2 5",
   zeroLine: "rgba(122, 108, 93, 0.28)",

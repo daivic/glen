@@ -213,8 +213,8 @@ export function GrowthTimelineChart({ timeline, horizon }) {
               {active.isToday
                 ? "Today"
                 : active.isTarget
-                  ? `In ${horizon} mo · ${date(active.day)}`
-                  : `${active.fullLabel} · ${date(active.day)}`}
+                  ? `In ${horizon} mo (${date(active.day)})`
+                  : `${active.fullLabel} (${date(active.day)})`}
             </span>
             {!complete && (
               <span className="outlookNote">
@@ -563,7 +563,7 @@ export function ValuationRangeChart({
     : dirty
       ? "Unsaved"
       : saved?.updated
-        ? `Saved · ${date(saved.updated)}`
+        ? `Saved ${date(saved.updated)}`
         : "Base estimate";
 
   const showSavedMarker =
@@ -610,13 +610,13 @@ export function ValuationRangeChart({
             <>
               {isIllustrative ? (
                 <>
-                  {active.capLabel} cap · {signedUsd(active.deltaFromBase)} vs
+                  {active.capLabel} cap, {signedUsd(active.deltaFromBase)} vs
                   base
                 </>
               ) : (
                 <>
                   NOI {usd(a.noi)}/yr
-                  {a.salesValue ? ` · Comps ${usd(a.salesValue)}` : ""}
+                  {a.salesValue ? `, comps ${usd(a.salesValue)}` : ""}
                 </>
               )}
             </>

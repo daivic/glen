@@ -539,6 +539,85 @@ test("defaultExplorerRange and defaultExplorerMetric handle Open handoff and zer
   );
 });
 
+test("defaultExplorerRange handles explicit date ranges, historic 12M with leading empty months, business-today cutoff, and YYYY-MM links", () => {
+  // Earliest data is 2025-01-10, business today is 2026-04-15
+  const { fullRange, defaultRange } = defaultDateWindow("2026-04-15", [
+    "2025-01-10",
+    "2026-03-18",
+  ]);
+  assert.deepEqual(fullRange, ["2025-01-10", "2026-04-15"]);
+
+  // YTD handoff capped at businessToday
+  assert.deepEqual(
+    defaultExplorerRange({
+      mode: "expenses",
+      initialFilter: "2026-01-01..2026-04-30",
+      fullRange,
+      defaultRange,
+    }),
+    ["2026-01-01", "2026-04-15"],
+  );
+
+  // Historic 12M ending 2025-06 starts at 2024-07-01 (before defaultDateWindow's 2025-01-10)
+  // and must preserve the initial empty months instead of clamping start up to fullRange[0].
+  const hist12m = defaultExplorerRange({
+    mode: "expenses",
+    initialFilter: "2024-07-01..2025-06-30",
+    fullRange,
+    defaultRange,
+  });
+  assert.deepEqual(hist12m, ["2024-07-01", "2025-06-30"]);
+  const histSeries = buildTimeSeries(
+    { spend: [], requests: [] },
+    { startDate: hist12m[0], endDate: hist12m[1], metric: "spend" },
+  );
+  assert.equal(histSeries.points.length, 12);
+  assert.equal(histSeries.points[0].key, "2024-07");
+  assert.equal(histSeries.points[11].key, "2025-06");
+
+  // Existing YYYY-MM month link for current month caps end at businessToday
+  assert.deepEqual(
+    defaultExplorerRange({
+      mode: "expenses",
+      initialFilter: "2026-04",
+      fullRange,
+      defaultRange,
+    }),
+    ["2026-04-01", "2026-04-15"],
+  );
+
+  // Existing YYYY-MM month link for historic month earlier than earliest data preserves that month
+  assert.deepEqual(
+    defaultExplorerRange({
+      mode: "expenses",
+      initialFilter: "2024-09",
+      fullRange,
+      defaultRange,
+    }),
+    ["2024-09-01", "2024-09-30"],
+  );
+
+  // Invalid or future-only range falls back cleanly to defaultRange
+  assert.deepEqual(
+    defaultExplorerRange({
+      mode: "expenses",
+      initialFilter: "2026-05-01..2026-05-31",
+      fullRange,
+      defaultRange,
+    }),
+    defaultRange,
+  );
+  assert.deepEqual(
+    defaultExplorerRange({
+      mode: "expenses",
+      initialFilter: "2026-02-30..2026-03-01",
+      fullRange,
+      defaultRange,
+    }),
+    defaultRange,
+  );
+});
+
 test("filterAllExpenseRecords retains mortgage interest (6000) and non-5xxx records with all-dates and search", () => {
   const f = fixture();
   const expensesWithMortgage = [

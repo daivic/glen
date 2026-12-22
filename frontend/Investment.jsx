@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Landmark, ArrowUpRight, Trash2 } from "lucide-react";
-import { api, money, date, today, Amount, Field, Disclosure } from "./common";
+import { api, money, date, today, Amount, Field, Disclosure, Parts } from "./common";
 import { position } from "./investment";
 import { buildGrowthTimeline } from "./outlook";
 import { GrowthTimelineChart } from "./OutlookCharts.jsx";
@@ -91,14 +91,14 @@ export function PurchaseFields({ record: i }) {
         Purchase &amp; loan <span>{active ? "−" : "+"}</span>
       </button>
       <small>
-        Private to you ·{" "}
+        Private to you.{" "}
         {active
           ? "Review sale records or enter details manually."
           : dirty
             ? "Changes will be saved with the property."
             : i
               ? "Purchase details saved."
-              : "Optional · Track value, debt and equity."}
+              : "Optional: track value, debt and equity."}
       </small>
       <div
         className="purchase-body"
@@ -128,7 +128,7 @@ export function PurchaseFields({ record: i }) {
             <span>
               {r.Address}
               <small>
-                {r.Source} · {date(r.Date)}
+                <Parts items={[r.Source, date(r.Date)]} />
               </small>
             </span>
             <b>{money(r.Price)}</b>
@@ -204,7 +204,7 @@ export function PurchaseFields({ record: i }) {
         {!i && (
           <Amount
             name="valuation"
-            label="Estimated value today ($) · Optional"
+            label="Estimated value today ($, optional)"
             disabled={!enabled}
             optional
           />
@@ -263,7 +263,7 @@ export function Investment({ record: i, property, open, run, busy }) {
       <Stats
         items={[
           [
-            a.asOf ? "Value · " + date(a.asOf) : "Purchase basis",
+            a.asOf ? "Value (" + date(a.asOf) + ")" : "Purchase basis",
             money(a.value),
           ],
           [
@@ -277,9 +277,9 @@ export function Investment({ record: i, property, open, run, busy }) {
       {i.financing === "fixed" ? (
         <>
           <p>
-            {money(i.principal)} at {i.rate}% over {i.months} months ·{" "}
-            {money(a.monthly)}/mo P&amp;I · {money(a.paid)} est. principal
-            repaid.
+            {money(i.principal)} at {i.rate}% over {i.months} months (
+            {money(a.monthly)}/mo P&amp;I, {money(a.paid)} est. principal
+            repaid).
           </p>
           <small>Scheduled P&amp;I (excludes extra principal).</small>
         </>
@@ -382,7 +382,7 @@ export function Growth({ records, prop, open, horizon }) {
         <label>
           <div className="between">
             <span>
-              Annual value change · {rate > 0 ? "+" : ""}
+              Annual value change: {rate > 0 ? "+" : ""}
               {rate}%
             </span>
             {rate !== 0 && (
@@ -419,8 +419,8 @@ export function Growth({ records, prop, open, horizon }) {
             <span>
               {prop(i).name}
               <small>
-                {money(a.value)} today → {money(value)} ·{" "}
-                {a.asOf ? date(a.asOf) : "Purchase price"}
+                {money(a.value)} today → {money(value)} (
+                {a.asOf ? date(a.asOf) : "Purchase price"})
               </small>
             </span>
             <b className={equity !== null && equity < 0 ? "neg" : ""}>

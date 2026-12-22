@@ -172,16 +172,16 @@ export function Bills({ data, props, prop, open }) {
           rows.map((b) => (
             <Row
               key={b.id}
-              title={b.vendor + " · " + b.invoice}
+              title={b.vendor + " — " + b.invoice}
               sub={
                 <>
-                  {b.title} · {prop(b).name}
+                  {b.title} — {prop(b).name}
                   <br />
                   {b.balance && days(b) > 0
                     ? days(b) + "d overdue"
                     : "Due " + date(b.due)}
                   {b.paid > 0 && b.balance > 0 && (
-                    <> · {money(b.amount)} billed</>
+                    <>, {money(b.amount)} billed</>
                   )}
                 </>
               }
@@ -202,7 +202,7 @@ export function Bills({ data, props, prop, open }) {
       </section>
       <div className="panel flush booksAccordionGroup">
         <details>
-          <summary>Payables aging · {date(today)}</summary>
+          <summary>Payables aging as of {date(today)}</summary>
           {["Current", "1–30 days", "31–60 days", "61–90 days", "91+ days"].map(
             (label) => (
               <div className="bookItem" key={label}>
@@ -217,13 +217,13 @@ export function Bills({ data, props, prop, open }) {
           )}
         </details>
         <details>
-          <summary>Vendor directory · {data.vendors.length}</summary>
+          <summary>Vendor directory ({data.vendors.length})</summary>
           {data.vendors.length ? (
             data.vendors.map((v) => (
               <Row
                 key={v.id}
                 title={v.name}
-                sub={[v.trade, v.email, v.phone].filter(Boolean).join(" · ")}
+                sub={[v.trade, v.email, v.phone].filter(Boolean).join(", ")}
                 right={
                   <b>
                     {money(
@@ -387,10 +387,10 @@ export function BillForm({
   return (
     <>
       <h3>
-        {b.vendor} · {b.invoice}
+        {b.vendor} — {b.invoice}
       </h3>
       <p>
-        {prop(b).name} · {b.title}
+        {prop(b).name} — {b.title}
       </p>
       <dl>
         {[
@@ -415,7 +415,7 @@ export function BillForm({
       )}
       {job && (
         <button className="link" onClick={() => open("Request details", job)}>
-          {job.title} · {job.status}
+          {job.title} ({job.status})
         </button>
       )}
       {data.expenses
@@ -423,13 +423,13 @@ export function BillForm({
         .map((e) => (
           <Row
             key={e.id}
-            title={money(e.amount) + " · " + date(e.incurred)}
+            title={money(e.amount) + " on " + date(e.incurred)}
             sub={e.receipt}
             onClick={() => open("Expense", e)}
           />
         ))}
       {b.voided ? (
-        <p>Void · {b.reason}</p>
+        <p>Void: {b.reason}</p>
       ) : !b.approved ? (
         <button
           className="primary"

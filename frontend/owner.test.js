@@ -170,7 +170,7 @@ test("cashFlowAnswer answers recorded NOI, revenue and after-debt across periods
     end: "2026-02",
     scope: "Cypress Court",
   });
-  assert.match(noDebt.body, /^Cypress Court · /);
+  assert.match(noDebt.body, /^Cypress Court: /);
   assert.match(noDebt.body, /No loan payments are recorded/);
   assert.match(noDebt.body, /\$6,000/);
 

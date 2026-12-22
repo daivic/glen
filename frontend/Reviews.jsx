@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { api, date, month, Field } from "./common";
+import { api, date, month, Field, Parts } from "./common";
 import Reports from "./Reports";
 import { label } from "./finance";
 
@@ -28,10 +28,14 @@ export default function Reviews({ data, run, busy }) {
           {incoming.map((g) => (
             <div className="bookItem" key={g.id}>
               <span>
-                {g.building} · {g.contact}
+                {g.building} — {g.contact}
                 <small>
-                  Through {label(g.through_month.slice(0, 7), true)} · Access
-                  ends {date(g.expires)}
+                  <Parts
+                    items={[
+                      "Through " + label(g.through_month.slice(0, 7), true),
+                      "Access ends " + date(g.expires),
+                    ]}
+                  />
                 </small>
               </span>
               <button className="secondary" onClick={() => select(g.id)}>
@@ -47,11 +51,15 @@ export default function Reviews({ data, run, busy }) {
           {outgoing.map((g) => (
             <div className="bookItem" key={g.id}>
               <span>
-                {g.contact} · {g.building}
+                {g.contact} — {g.building}
                 <small>
-                  {g.count} units · Through{" "}
-                  {label(g.through_month.slice(0, 7), true)} · Access ends{" "}
-                  {date(g.expires)}
+                  <Parts
+                    items={[
+                      g.count + " units",
+                      "Through " + label(g.through_month.slice(0, 7), true),
+                      "Access ends " + date(g.expires),
+                    ]}
+                  />
                 </small>
               </span>
               <button
@@ -124,7 +132,7 @@ export default function Reviews({ data, run, busy }) {
               onChange={(e) => choose(e.target.value)}
             />
             {!!units.length && (
-              <p>Included units · {units.map((g) => g.unit).join(", ")}</p>
+              <p>Included units: {units.map((g) => g.unit).join(", ")}</p>
             )}
             <Field
               label="Your current password"
@@ -183,7 +191,7 @@ function Reader({ grant, chart, close }) {
   }, [grant.id]);
   const props = rows?.groups.map((g) => ({
     ...g,
-    name: grant.building + " · " + g.unit,
+    name: grant.building + ", " + g.unit,
   }));
   return (
     <>
@@ -201,8 +209,14 @@ function Reader({ grant, chart, close }) {
       </div>
       <h2>{grant.building}</h2>
       <p>
-        Read only · {grant.contact} · Through {label(limit, true)} · Journal
-        notes omitted
+        <Parts
+          items={[
+            "Read only",
+            grant.contact,
+            "Through " + label(limit, true),
+            "Journal notes omitted",
+          ]}
+        />
       </p>
       {error && <p role="alert">{error}</p>}
       {rows && (

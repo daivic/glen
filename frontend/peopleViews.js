@@ -413,7 +413,7 @@ export function buildApplicationGroups({
     const key = item.app.property_id;
     if (!byUnit.has(key)) {
       const title = item.ctx.unitLabel
-        ? `${item.ctx.buildingName} · Unit ${item.ctx.unitLabel}`
+        ? `${item.ctx.buildingName}, Unit ${item.ctx.unitLabel}`
         : item.p.name || item.ctx.buildingName;
       byUnit.set(key, {
         propertyId: key,

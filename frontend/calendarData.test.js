@@ -637,7 +637,7 @@ test("host Overview focuses on operational unpaid rent dues, lease milestones, r
   assert.equal(resDue.date, "2026-12-01");
   assert.equal(resDue.amount, 300);
   assert.equal(resDue.title, "Resident rent due (balance)");
-  assert.equal(resDue.subtitle, "Oak Court · 101 · Alice Park");
+  assert.equal(resDue.subtitle, "Oak Court, Unit 101, Alice Park");
   assert.equal(resDue.status, "Overdue");
   assert.equal(resDue.tone, "urgent");
   assert.equal(resDue.action.title, "Payment details");
@@ -645,7 +645,7 @@ test("host Overview focuses on operational unpaid rent dues, lease milestones, r
   assert.equal(agDue.date, "2026-12-01");
   assert.equal(agDue.amount, 600);
   assert.equal(agDue.title, "Agency rent due (balance)");
-  assert.equal(agDue.subtitle, "Oak Court · 101 · County Housing");
+  assert.equal(agDue.subtitle, "Oak Court, Unit 101, County Housing");
   assert.equal(agDue.status, "Check pending");
   assert.equal("tone" in agDue, false, "pending agency check must never be urgent/overdue");
   assert.equal(agDue.action.title, "Payment details");
@@ -950,7 +950,7 @@ test("renter isolation blocks host/complex sections, other users' data, and all 
   );
   assert.equal(payEvents.some((e) => /Housing|Agency/i.test(e.title + " " + e.subtitle)), false);
   // Property name still resolves from data.properties even though p1 is not in renter ctx.props
-  assert.equal(payEvents[0].subtitle, "Oak Court · 101");
+  assert.equal(payEvents[0].subtitle, "Oak Court, Unit 101");
 
   // Renter Leases: only l1
   const leaseEvents = buildCalendarEvents(renterCtx, "Leases", "2026-12-22");

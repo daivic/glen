@@ -64,7 +64,7 @@ export default function ComplexForm({ open, submit, run, x }) {
         onChange={(e) => setLabels(e.target.value)}
       />
       {x.source ? (
-        <small>{x.source} · Review these details before creating units.</small>
+        <small>{x.source}. Review these details before creating units.</small>
       ) : (
         <PropertyStart open={open} complex onCount={setCount} />
       )}

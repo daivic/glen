@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { date, money, Field, Amount, today, Empty } from "./common";
+import { date, money, Field, Amount, today, Empty, Parts } from "./common";
 import { Choice } from "./Choice.jsx";
 import { csv } from "./Payments";
 import { balances, periodEnd } from "./ledger";
@@ -14,7 +14,7 @@ export function ExpenseAccount({ data }) {
       value="5090"
       options={data.chart
         .filter((a) => a.class === "Expense")
-        .map((a) => [a.code, a.code + " · " + a.name])}
+        .map((a) => [a.code, a.code + " — " + a.name])}
     />
   );
 }
@@ -48,40 +48,47 @@ export default function Reports(ctx) {
     trial = report === "Trial balance";
   const summary = balances(data.chart, pnl ? periodRows : all);
   const names = Object.fromEntries(
+    data.chart.map((a) => [a.code, a.code + " — " + a.name]),
+  );
+  const exportNames = Object.fromEntries(
     data.chart.map((a) => [a.code, a.code + " · " + a.name]),
   );
   const entries = periodRows.filter(
     (e) => !account || [e.debit, e.credit].includes(account),
   );
-  const group = (type) =>
+  const makeGroup = (map) => (type) =>
     summary.rows
       .filter((a) => a.class === type && a.amount)
-      .map((a) => [names[a.code], a.amount]);
-  const table = trial
-    ? [
-        ["Account", "Debit", "Credit"],
-        ...summary.rows.map((a) => [names[a.code], a.debit, a.credit]),
-        ["Total", summary.debits, summary.credits],
-      ]
-    : pnl
+      .map((a) => [map[a.code], a.amount]);
+  const makeTable = (map) => {
+    const group = makeGroup(map);
+    return trial
       ? [
-          ["Account", "Amount"],
-          ...group("Income"),
-          ["Total income", summary.income],
-          ...group("Expense"),
-          ["Total expenses", summary.expenses],
-          ["Net income", summary.profit],
+          ["Account", "Debit", "Credit"],
+          ...summary.rows.map((a) => [map[a.code], a.debit, a.credit]),
+          ["Total", summary.debits, summary.credits],
         ]
-      : [
-          ["Account", "Amount"],
-          ...group("Asset"),
-          ["Total assets", summary.assets],
-          ...group("Liability"),
-          ["Total liabilities", summary.liabilities],
-          ...group("Equity"),
-          ["Cumulative earnings", summary.profit],
-          ["Total liabilities and equity", summary.right],
-        ];
+      : pnl
+        ? [
+            ["Account", "Amount"],
+            ...group("Income"),
+            ["Total income", summary.income],
+            ...group("Expense"),
+            ["Total expenses", summary.expenses],
+            ["Net income", summary.profit],
+          ]
+        : [
+            ["Account", "Amount"],
+            ...group("Asset"),
+            ["Total assets", summary.assets],
+            ...group("Liability"),
+            ["Total liabilities", summary.liabilities],
+            ...group("Equity"),
+            ["Cumulative earnings", summary.profit],
+            ["Total liabilities and equity", summary.right],
+          ];
+  };
+  const table = makeTable(names);
   const exportRows = journal
     ? [
         [
@@ -99,15 +106,15 @@ export default function Reports(ctx) {
           e.posted,
           prop(e).name,
           e.memo,
-          names[e.debit],
-          names[e.credit],
+          exportNames[e.debit],
+          exportNames[e.credit],
           e.amount,
           e.id,
           e.reversal_of,
           ...(ctx.readOnly ? [e.bank_status] : []),
         ]),
       ]
-    : table;
+    : makeTable(exportNames);
   const locked = data.locks[0]?.through_date;
   const units = props.map((p) => [p.property_id, p.name]);
   const title = scope.startsWith("group:")
@@ -178,14 +185,14 @@ export default function Reports(ctx) {
         <div className="booksReportHead">
           <h2>{report}</h2>
           <span className="booksReportMeta">
-            {title} · {dates}
+            <Parts items={[title, dates]} />
           </span>
         </div>
         {journal ? (
           <>
             {ctx.readOnly && (
               <p className="booksNotice">
-                Current bank matches ·{" "}
+                Current bank matches:{" "}
                 {entries.filter((e) => e.bank_status === "Unmatched").length}{" "}
                 unmatched cash entries.
               </p>
@@ -198,11 +205,16 @@ export default function Reports(ctx) {
                     <span>
                       {ctx.readOnly
                         ? prop(e).name
-                        : e.memo + " · " + prop(e).name}
+                        : e.memo + " — " + prop(e).name}
                       <small>
-                        {date(e.posted)} · {e.kind}
-                        {ctx.readOnly && " · " + e.bank_status}
-                        {e.reversal_of ? " · Reversal" : ""}
+                        <Parts
+                          items={[
+                            date(e.posted),
+                            e.kind,
+                            ctx.readOnly && e.bank_status,
+                            e.reversal_of && "Reversal",
+                          ]}
+                        />
                       </small>
                       <span className="glPosting">
                         <span>Dr {names[e.debit]}</span>
@@ -274,7 +286,7 @@ export default function Reports(ctx) {
           <Entry {...{ units, run, busy, data }} />
           <details>
             <summary>
-              Close books ·{" "}
+              Close books —{" "}
               {locked ? "Locked through " + date(locked) : "All periods open"}
             </summary>
             <p>
@@ -363,7 +375,7 @@ function Entry({ units, run, busy, data }) {
           ["Asset", "Liability", "Equity"].includes(a.class) &&
           a.code !== "2100",
       )
-      .map((a) => [a.code, a.code + " · " + a.name]),
+      .map((a) => [a.code, a.code + " — " + a.name]),
   ];
   return (
     <details>

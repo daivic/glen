@@ -157,7 +157,7 @@ try {
   await click(h, "Include sale");
   await h.locator(".estimate strong").filter({ hasText: "$296,000" }).waitFor();
   await click(h, "Save assumptions & sales");
-  await h.getByText(/Saved ·/).waitFor();
+  await h.getByText(/^Saved [A-Z][a-z]{2} \d{1,2}, \d{4}$/).waitFor();
   assert.equal((await state(h)).models.length, 1);
   assert.equal((await state(z)).models.length, 0);
   await h.getByLabel("Search or ask Glen").click();
@@ -226,9 +226,9 @@ try {
   await h.locator(".stream .self").getByText(/Read/).waitFor({ timeout: 5000 });
   console.log("Live chat and read receipts passed");
   await nav(h, "Applications");
-  await groupRow(h, "Example · Unit 301", "River Lee");
+  await groupRow(h, "Example, Unit 301", "River Lee");
   await save(h, "Approve");
-  await groupRow(h, "Example · Unit 301", "River Lee");
+  await groupRow(h, "Example, Unit 301", "River Lee");
   await click(h, "Set lease terms");
   await fill(h, { end: date.toLocaleDateString("sv-SE"), deposit: "1000" });
   await save(h, "Create lease");
@@ -250,7 +250,7 @@ try {
   console.log("Messaging, lease, withdrawal and key revocation passed");
   await nav(h, "Leases");
   await h.locator(".pvCalendar").waitFor();
-  await row(h, "Example · Unit 301");
+  await row(h, "Example, Unit 301");
   await h.locator("[name=document]").setInputFiles({
     name: "lease.pdf",
     mimeType: "application/pdf",
@@ -520,7 +520,7 @@ try {
     .locator("input")
     .check();
   await click(h, "Match selected entries");
-  await h.getByText("1 unmatched ·", { exact: false }).first().waitFor();
+  await h.locator("h3").getByText("1 unmatched", { exact: true }).waitFor();
   const imported = await state(h);
   assert.equal(imported.bank.length, 2);
   assert(
@@ -594,7 +594,7 @@ try {
   await click(h, "Reconcile");
   await row(h, "Replacement check");
   await click(h, "Clear and match check");
-  await h.getByText("1 unmatched ·", { exact: false }).first().waitFor();
+  await h.locator("h3").getByText("1 unmatched", { exact: true }).waitFor();
   assert.equal((await current(r)).agency_paid, 1300);
   assert.equal((await current(r)).resident_due, 700);
   console.log(
@@ -772,7 +772,7 @@ try {
   await click(h, "Reconcile");
   await row(h, "Bay Plumbing debit");
   await click(h, "Record and match bill");
-  await h.getByText("1 unmatched ·", { exact: false }).first().waitFor();
+  await h.locator("h3").getByText("1 unmatched", { exact: true }).waitFor();
   const afterBills = await state(h);
   assert.equal(afterBills.bills[0].status, "Paid");
   assert.equal(
@@ -1016,7 +1016,7 @@ try {
   assert.equal(await api(h, "/api/end-lease", moveOut), false);
   const previous = await installments(lease);
   await nav(h, "Leases");
-  await row(h, "Example · Unit 301");
+  await row(h, "Example, Unit 301");
   await h.getByText("Continue month-to-month", { exact: true }).click();
   await h
     .locator(".termActions details[open] [name=notes]")
@@ -1028,7 +1028,7 @@ try {
   );
   assert.equal(added.length, 25);
   assert.equal(added[0].assistance, previous[0].assistance);
-  await row(h, "Example · Unit 301");
+  await row(h, "Example, Unit 301");
   await h.getByText("Record move-out", { exact: true }).click();
   await fill(h, { end: lease.end_date, notes: "Signed agreement" });
   await h.getByText(/25 later installments/).waitFor();

@@ -89,7 +89,7 @@
 .glenTipBadge {
   font-size: 10.5px;
   font-weight: 540;
-  color: #8b7e71;
+  color: #53473c;
   white-space: nowrap;
 }
 
@@ -127,11 +127,11 @@
   gap: 14px;
   font-size: 12px;
   line-height: 1.35;
-  color: #5b4f44;
+  color: #473c32;
 }
 
 .glenTipRow.isMuted {
-  color: #8e8174;
+  color: #594d42;
 }
 
 .glenTipLabel {
@@ -156,7 +156,7 @@
 }
 
 .glenTipRow.isMuted .glenTipVal {
-  color: #776b5f;
+  color: #53473c;
   font-weight: 540;
 }
 
@@ -164,7 +164,7 @@
   margin-top: 6px;
   font-size: 11px;
   line-height: 1.35;
-  color: #8b5b3e;
+  color: #76482d;
 }
 
 /* Quiet touch-tap readout for charts without a dedicated detail drawer */
@@ -178,7 +178,7 @@
   border-radius: 9px;
   background: rgba(122, 108, 93, 0.075);
   font-size: 12px;
-  color: #5c5045;
+  color: #473c32;
   animation: glenTipIn 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -200,7 +200,7 @@
   flex: none;
   border: 0;
   background: transparent;
-  color: #7d7266;
+  color: #564a3f;
   font-size: 15px;
   line-height: 1;
   padding: 2px 5px;

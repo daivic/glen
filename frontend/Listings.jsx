@@ -4,6 +4,7 @@ import { ArrowUpRight, Copy, Download, Plus } from "lucide-react";
 import { Field, Thumb, download, money, date, Empty, status } from "./common";
 import { Choice } from "./Choice.jsx";
 import "./listings.css";
+import { formatUnitName } from "./displayUnitName.js";
 const providers = [
   "Zillow",
   "Apartments.com",
@@ -31,10 +32,10 @@ function listing(p) {
     p.address_line1 + ", " + p.city + ", " + p.state + " " + p.zip_code,
     money(p.rent_amount) + "/month",
     p.bedrooms +
-      " bed · " +
+      " bed, " +
       p.bathrooms +
       " bath" +
-      (p.square_footage ? " · " + p.square_footage + " sq ft" : ""),
+      (p.square_footage ? ", " + p.square_footage + " sq ft" : ""),
     p.description,
     p.amenities?.join(", "),
     live(p) ? link(p) : "",
@@ -232,7 +233,7 @@ export function Listings({
           const unitTitle =
             complex?.building && p.name.startsWith(complex.building + " · ")
               ? "Unit " + p.name.slice(complex.building.length + 3)
-              : p.name;
+              : formatUnitName(p.name);
           const cardChecked = !commonChecked ? uniformCheckedDate(channels) : null;
           const showPerRowChecked = !commonChecked && !cardChecked;
           return (
@@ -326,7 +327,7 @@ export function Listings({
                 <div className="lsCardLinks">
                   <button
                     type="button"
-                    aria-label={"Copy listing " + p.name}
+                    aria-label={"Copy listing " + formatUnitName(p.name)}
                     className="lsCardLink"
                     onClick={async () => {
                       try {
@@ -391,9 +392,10 @@ export function ChannelForm({ item: p, run, busy }) {
         );
       }}
     >
-      <b>
-        {p.name} · {p.rent_amount ? money(p.rent_amount) + "/mo" : "Rent unset"}
-      </b>
+      <div className="between">
+        <b>{formatUnitName(p.name)}</b>
+        <span>{p.rent_amount ? money(p.rent_amount) + "/mo" : "Rent unset"}</span>
+      </div>
       {c ? (
         <h2>{platform}</h2>
       ) : (

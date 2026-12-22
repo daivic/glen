@@ -9,7 +9,7 @@
   background: #f6f8f8;
   --green: #11765a;
   --line: #e3e8e7;
-  --muted: #6d7979;
+  --muted: #4d4137;
   --nav: 232px;
   --gap: 20px;
   --pad: clamp(24px, 3vw, 52px);
@@ -82,6 +82,13 @@ small {
   font-size: 12px;
   font-weight: 430;
   margin-top: 4px;
+}
+.parts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 2px;
 }
 .flex,
 .between,
@@ -374,7 +381,7 @@ button.panel:hover {
 .metric .flex {
   font-size: 13px;
   font-weight: 540;
-  color: #50605d;
+  color: var(--muted);
   gap: 10px;
 }
 .tile,
@@ -451,7 +458,7 @@ strong {
 }
 .legend {
   font-size: 12px;
-  color: #62706c;
+  color: var(--muted);
   margin: 13px 0 20px;
   gap: 18px;
 }
@@ -473,7 +480,7 @@ i {
   margin: 0 -6px 0 -10px;
 }
 .chart text {
-  fill: #778380;
+  fill: #51453b;
 }
 .ring {
   position: relative;
@@ -493,12 +500,12 @@ i {
 .key {
   width: 100%;
   font-size: 13px;
-  color: #53625f;
+  color: var(--muted);
   padding: 5px 1px;
 }
 .key b {
   margin-left: auto;
-  color: #1b2824;
+  color: var(--ink, #322921);
 }
 .flush {
   padding: 0;
@@ -530,7 +537,7 @@ i {
   text-align: right;
 }
 .th {
-  color: #6c7977;
+  color: var(--muted);
   font-size: 12px;
   background: #f8faf9;
   padding-block: 11px;
@@ -590,7 +597,7 @@ i {
 }
 .row > .lucide {
   width: 15px;
-  color: #81908a;
+  color: #73665a;
 }
 .split .row > .lucide {
   display: none;
@@ -616,7 +623,7 @@ i {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #788581;
+  color: var(--muted);
   gap: 12px;
   font-size: 13px;
   padding: 48px 18px;
@@ -725,7 +732,7 @@ label {
   gap: 7px;
   font-size: 12px;
   font-weight: 550;
-  color: #465451;
+  color: #3e332a;
   min-width: 0;
 }
 input,
@@ -1118,7 +1125,7 @@ dd {
 .draft p {
   margin: 16px 0;
   line-height: 1.65;
-  color: #213b32;
+  color: var(--ink, #322921);
 }
 @media (max-width: 520px) {
   .balances {

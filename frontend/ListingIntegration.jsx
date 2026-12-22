@@ -51,7 +51,7 @@ export function ListingIntegration({ data, refresh }) {
             {data?.distribution?.length ? (
               <>
                 <small>
-                  Active since {date(data.distribution[0].created)} · Revoking
+                  Active since {date(data.distribution[0].created)}. Revoking
                   stops future access.
                 </small>
                 <button

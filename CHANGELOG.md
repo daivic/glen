@@ -2,6 +2,12 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Overview cash flow summary cards, Payments, and desktop typography
+
+- Replaced Overview cash flow deduction toggles with three fixed summary cards (`Cash flow` showing NOI before debt, `Revenue`, and an actionable `Expenses` link scoped to the active `Month` / `YTD` / `12M` range) with hover/focus chart highlighting and no series deselection (`frontend/Owner.jsx`, `frontend/CashflowStackChart.jsx`, `frontend/cashflowStack.js`, `frontend/cashflowStack.css`, `frontend/spending.js`).
+- Removed payment breakdown pills from `Payments` (`frontend/Payments.jsx`, `frontend/payments.css`, `frontend/CollectionsCharts.jsx`) and refined desktop typography, contrast tokens, and middle-dot-free metadata spacing across views (`frontend/earth.css`, `frontend/style.css`, `frontend/performance.css`).
+- Centralized unit display formatting into `frontend/displayUnitName.js` (re-exported via `frontend/common.jsx`) so alphabetic non-unit suffixes such as `Austin Housing · Demo` are not prefixed with `Unit` while preserving raw values and CSV exports, with focused unit tests in `frontend/displayUnitName.test.js`. No migration or deployment.
+
 ## Overview cash flow deduction toggles
 
 - Redesigned the Owner Overview cash flow module (`frontend/Owner.jsx`, `frontend/CashflowStackChart.jsx`, `frontend/cashflowStack.js`, `frontend/cashflowStack.css`) around a single dynamic headline total (Revenue minus selected deductions) with an understated sage swatch matching the retained chart bar, removing the permanent `Revenue:` meta row, selectable NOI/After-debt meta buttons, legend dollar totals, and redundant `Cash flow basis` control.

@@ -4,7 +4,7 @@
   --paper: #f6f2eb;
   --ink: #322921;
   --green: #ab4826;
-  --muted: #776e63;
+  --muted: #4d4137;
   --line: #e9e3da;
   --serif: "Source Serif 4 Variable", Georgia, serif;
   background: var(--paper);
@@ -224,6 +224,11 @@ textarea {
   border-color: #ded6cc;
   font-size: 13px;
 }
+input::placeholder,
+textarea::placeholder {
+  color: #7a6e63;
+  opacity: 1;
+}
 .secondary:hover,
 .picker:hover {
   border-color: #b7856a;
@@ -263,7 +268,7 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   font-weight: 500;
-  color: #665c53;
+  color: #463a30;
   gap: 9px;
   font-size: 13px;
 }
@@ -300,7 +305,7 @@ textarea:focus-visible {
 }
 .legend {
   margin: 0;
-  color: #6b6054;
+  color: #4a3e34;
 }
 .legend i {
   border-radius: 2px;
@@ -316,7 +321,7 @@ textarea:focus-visible {
   margin: 0 0 0 -8px;
 }
 .chart text {
-  fill: #887e70;
+  fill: #51453b;
 }
 .net {
   font-size: 12px;
@@ -354,7 +359,7 @@ textarea:focus-visible {
 }
 .todo button svg:last-child {
   width: 15px;
-  color: #9c8f7d;
+  color: #76695d;
 }
 .todo button > b {
   font: 500 21px var(--serif);
@@ -414,7 +419,7 @@ th:first-child {
 }
 .homes td:last-child {
   width: 20px;
-  color: #9a8e81;
+  color: #73665a;
 }
 .homes tr {
   cursor: pointer;
@@ -430,7 +435,7 @@ th:first-child {
 .tag {
   border-radius: 5px;
   background: #eee9e1;
-  color: #756653;
+  color: #4c4034;
 }
 .tag.good,
 .tile.Low,
@@ -449,7 +454,7 @@ th:first-child {
   background: #fce7de;
 }
 .tag.blue {
-  color: #6d593e;
+  color: #54422c;
   background: #ede7d9;
 }
 .row {

@@ -81,7 +81,7 @@ function Analysis(ctx) {
             className="link"
             onClick={() => open("Edit property", r.p)}
           >
-            Unit {r.unit} · Set rent
+            Set rent for Unit {r.unit}
           </button>
         ))}
       </section>
@@ -143,7 +143,7 @@ function Analysis(ctx) {
       />
       <Disclosure
         summary="Core inputs"
-        meta={`${model.loss}% vacancy · ${usd(model.cost)}/yr costs`}
+        meta={`${model.loss}% vacancy, ${usd(model.cost)}/yr costs`}
         open={showInputs}
         onToggle={(e) => setInputsOpen(e.currentTarget.open)}
       >
@@ -190,7 +190,7 @@ function Analysis(ctx) {
               setInputsOpen(true);
             }}
           >
-            Use recorded expenses · {money(Math.round(recorded * 100) / 100)}
+            Use recorded expenses ({money(Math.round(recorded * 100) / 100)})
           </button>
           <div className="saveBar">
             <button className="primary" disabled={busy || !dirty}>
@@ -260,7 +260,7 @@ function Analysis(ctx) {
               <div>
                 <b>{r.label}</b>
                 <small>
-                  {date(r.sold)} · {r.units} units · {r.miles} mi ·{" "}
+                  Sold {date(r.sold)}, {r.units} units, {r.miles} mi,{" "}
                   {usd(r.price)}
                 </small>
               </div>
@@ -346,7 +346,7 @@ function Analysis(ctx) {
               onClick={() => open("Property details", r.p)}
             >
               <b>Unit {r.unit}</b>
-              <span>{r.lease ? "In place" : "Vacant · asking"}</span>
+              <span>{r.lease ? "In place" : "Vacant, asking"}</span>
               <b>{money(r.rent)}</b>
             </button>
           ))}
@@ -377,7 +377,7 @@ function Analysis(ctx) {
       </Disclosure>
       <Disclosure summary="Valuation basis">
         <p>
-          {a.value ? `${usd(a.value / roll.length)}/unit · ` : ""}
+          {a.value ? `${usd(a.value / roll.length)} per unit. ` : ""}
           Stabilized NOI uses active leases and vacant asking rents, less
           vacancy and operating costs (excl. debt &amp; capex). Recorded
           expenses cover the prior 12 full months.

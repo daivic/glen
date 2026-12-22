@@ -5,6 +5,7 @@ import { parseFields } from "./parseFields";
 import "./operations.css";
 import { FilingCabinetMark, UploadFolioMark } from "./ArchitecturalMotifs";
 import "./impressions.css";
+import { formatUnitName } from "./displayUnitName.js";
 
 function AskDocument({ text }) {
   const [result, show] = useState(""),
@@ -44,7 +45,7 @@ function AskDocument({ text }) {
       </form>
       {result && (
         <>
-          <small>Closest passage · Check the surrounding terms</small>
+          <small>Closest passage. Check the surrounding terms.</small>
           <blockquote>{result}</blockquote>
         </>
       )}
@@ -185,7 +186,7 @@ export function Documents({
                   picked={pickedFile}
                   hover={dropHover}
                 />
-                <span>PDF, JPG, PNG, TXT or CSV · Up to 8 MB</span>
+                <span>PDF, JPG, PNG, TXT, or CSV up to 8 MB</span>
               </span>
               <input
                 type="file"
@@ -211,7 +212,7 @@ export function Documents({
                 {!complex && <option value="">Unassigned</option>}
                 {options.map((p) => (
                   <option value={p.property_id} key={p.property_id}>
-                    {p.name}
+                    {formatUnitName(p.name)}
                   </option>
                 ))}
               </select>
@@ -312,9 +313,9 @@ export function Documents({
                 <Row
                   left={<FileText />}
                   title={f.name}
-                  sub={[prop(f).name, f.category, date(f.created)]
+                  sub={[formatUnitName(prop(f).name), f.category, date(f.created)]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .join(", ")}
                   onClick={() =>
                     perform(async () => {
                       ask(false);

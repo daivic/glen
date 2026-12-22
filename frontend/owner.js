@@ -146,7 +146,7 @@ export function cashFlowAnswer(question, { host, journal = [], end, scope = "" }
   const range =
     (rows.length > 1 ? label(rows[0].key, true) + " – " : "") +
     label(rows.at(-1).key, true);
-  const prefix = scope ? scope + " · " : "";
+  const prefix = scope ? scope + ": " : "";
   const records = total("entries") > 0;
   if (!records) {
     return {

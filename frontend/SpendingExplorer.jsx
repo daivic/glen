@@ -18,6 +18,8 @@ import {
   Row,
   Tag,
   Empty,
+  Parts,
+  formatUnitName,
 } from "./common";
 import { formatAxisCurrency } from "./owner";
 import {
@@ -99,7 +101,7 @@ export default function SpendingExplorer({
   );
 
   // Full available bounds & default 12-month window ending on Glen business date
-  const { fullRange, defaultRange } = useMemo(() => {
+  const { fullRange: dataFullRange, defaultRange } = useMemo(() => {
     const allDates = [
       ...dataset.spendEntries.map((s) => s.posted),
       ...dataset.requestRecords.map((r) => r.createdDate),
@@ -112,10 +114,18 @@ export default function SpendingExplorer({
       defaultExplorerRange({
         mode,
         initialFilter,
-        fullRange,
+        fullRange: dataFullRange,
         defaultRange,
       }),
-    [mode, initialFilter, fullRange, defaultRange],
+    [mode, initialFilter, dataFullRange, defaultRange],
+  );
+
+  const fullRange = useMemo(
+    () => [
+      initialRange[0] < dataFullRange[0] ? initialRange[0] : dataFullRange[0],
+      dataFullRange[1],
+    ],
+    [initialRange, dataFullRange],
   );
 
   const initialMetric = useMemo(
@@ -443,8 +453,12 @@ export default function SpendingExplorer({
 
   const showPropertyFilter = scopeCatalog.hasMultipleProperties;
   const showUnitFilter = scopeCatalog.hasUnitSelector(activePropertyId);
+  const formatDisplayUnitLabel = (text) => formatUnitName(text);
   const unitOptions = useMemo(
-    () => scopeCatalog.getUnitOptions(activePropertyId),
+    () =>
+      scopeCatalog
+        .getUnitOptions(activePropertyId)
+        .map(([id, text]) => [id, formatDisplayUnitLabel(text, id)]),
     [scopeCatalog, activePropertyId],
   );
   const activeUnitLabel = activeUnitId
@@ -462,7 +476,9 @@ export default function SpendingExplorer({
     if (activeUnitId) {
       const u = scopeCatalog.unitById.get(activeUnitId);
       if (!u) return "";
-      return scopeCatalog.hasMultipleProperties ? u.label : u.scopedLabel;
+      return scopeCatalog.hasMultipleProperties
+        ? formatDisplayUnitLabel(u.label, activeUnitId)
+        : formatDisplayUnitLabel(u.scopedLabel, activeUnitId);
     }
     if (activePropertyId) {
       return scopeCatalog.propertyById.get(activePropertyId)?.label || "";
@@ -474,15 +490,16 @@ export default function SpendingExplorer({
     (Boolean(activeUnitId) && showUnitFilter) ||
     (!activeUnitId && Boolean(activePropertyId) && showPropertyFilter);
 
-  const visibleRangeSummary = `${date(startDate)} – ${date(endDate)}${
-    activeScopeSummary && !scopeShownInControls ? ` · ${activeScopeSummary}` : ""
-  }${series.granularity === "day" ? " · Daily" : ""}${
+  const visibleRangeParts = [
+    `${date(startDate)} – ${date(endDate)}`,
+    activeScopeSummary && !scopeShownInControls ? activeScopeSummary : null,
+    series.granularity === "day" ? "Daily" : null,
     activeMetric === "requests" && windowFiltered.unpaidRequestCount > 0
       ? allRequestsUnpaid
-        ? " · No payments recorded"
-        : ` · ${windowFiltered.unpaidRequestCount} unpaid`
-      : ""
-  }`;
+        ? "No payments recorded"
+        : `${windowFiltered.unpaidRequestCount} unpaid`
+      : null,
+  ];
 
   // Underlying list items (local drill & filters applied)
   const unpaidRequests = useMemo(() => {
@@ -659,9 +676,9 @@ export default function SpendingExplorer({
           <div className="spHeadline">
             <strong className="spTotal">{headlineValue}</strong>
             <span className="spRangeMeta">
-              {visibleRangeSummary}
+              <Parts items={visibleRangeParts} />
               {activeScopeSummary && scopeShownInControls && (
-                <span className="spSrOnly">{` · ${activeScopeSummary}`}</span>
+                <span className="spSrOnly">{`, ${activeScopeSummary}`}</span>
               )}
             </span>
           </div>
@@ -887,9 +904,30 @@ export default function SpendingExplorer({
             {hasBreakdownContent && (
               <div className="spBreakdownPane">
                 <DonutBreakdown
-                  slices={breakdown.slices}
-                  adjustments={breakdown.adjustments}
-                  signedRows={breakdown.signedRows}
+                  slices={
+                    activeDim === "unit"
+                      ? breakdown.slices.map((s) => ({
+                          ...s,
+                          label: formatDisplayUnitLabel(s.label, s.key),
+                        }))
+                      : breakdown.slices
+                  }
+                  adjustments={
+                    activeDim === "unit"
+                      ? breakdown.adjustments.map((s) => ({
+                          ...s,
+                          label: formatDisplayUnitLabel(s.label, s.key),
+                        }))
+                      : breakdown.adjustments
+                  }
+                  signedRows={
+                    activeDim === "unit"
+                      ? breakdown.signedRows.map((s) => ({
+                          ...s,
+                          label: formatDisplayUnitLabel(s.label, s.key),
+                        }))
+                      : breakdown.signedRows
+                  }
                   maxAbsCents={breakdown.maxAbsCents}
                   selectedKey={selectedKey}
                   onSelect={handleSelectSlice}
@@ -907,7 +945,7 @@ export default function SpendingExplorer({
                         return s.cents !== 0 ? money(s.amount) : "";
                       }
                       return s.cents !== 0
-                        ? `${money(s.amount)} · ${pct}%`
+                        ? `${money(s.amount)} (${pct}%)`
                         : `${pct}%`;
                     }
                     return `${pct}%`;
@@ -917,7 +955,7 @@ export default function SpendingExplorer({
                     if (activeMetric === "requests") {
                       const reqText = `${s.requestCount} ${s.requestCount === 1 ? "request" : "requests"}`;
                       return s.cents !== 0
-                        ? `${reqText} · ${money(s.amount)}`
+                        ? `${reqText}, ${money(s.amount)}`
                         : reqText;
                     }
                     return `${s.itemCount} ${s.itemCount === 1 ? "item" : "items"}`;
@@ -992,7 +1030,7 @@ export default function SpendingExplorer({
               <span className="spListCount">
                 {listCount}
                 {showingAllRecords && allExpenseRecords.length > 0
-                  ? ` · ${money(fromCents(allExpenseTotalCents))}`
+                  ? `, ${money(fromCents(allExpenseTotalCents))}`
                   : ""}
               </span>
             )}
@@ -1094,7 +1132,7 @@ export default function SpendingExplorer({
                   <Row
                     key={entry.key}
                     title={r.title}
-                    sub={`${r.unitName} · ${date(r.createdDate)} · ${r.reporterName}`}
+                    sub={`${formatDisplayUnitLabel(r.unitName, r.unitId)} — ${date(r.createdDate)}, ${r.reporterName}`}
                     left={
                       <span className={"tile " + r.priority}>
                         <Icon />
@@ -1134,7 +1172,7 @@ export default function SpendingExplorer({
                       s.memo ||
                       s.service
                     }
-                    sub={`${s.unitName} · ${date(s.posted)} · ${
+                    sub={`${formatDisplayUnitLabel(s.unitName, s.unitId)} — ${date(s.posted)}, ${
                       s.repair ? s.reporterName : "No linked request"
                     }`}
                     left={
@@ -1175,7 +1213,7 @@ export default function SpendingExplorer({
                   <Row
                     key={entry.key}
                     title={r.title}
-                    sub={`${r.unitName} · ${date(r.createdDate)} · ${r.reporterName}`}
+                    sub={`${formatDisplayUnitLabel(r.unitName, r.unitId)} — ${date(r.createdDate)}, ${r.reporterName}`}
                     left={
                       <span className={"tile " + r.priority}>
                         <Icon />
@@ -1200,7 +1238,7 @@ export default function SpendingExplorer({
                   <Row
                     key={entry.key}
                     title={r.title}
-                    sub={`${r.unitName} · ${date(r.incurred)} · ${r.accountName} (${r.accountCode})`}
+                    sub={`${formatDisplayUnitLabel(r.unitName, r.unitId)} — ${date(r.incurred)}, ${r.accountName} (${r.accountCode})`}
                     right={
                       <span className="spRecordMeta">
                         <b>{money(r.amount)}</b>
@@ -1217,8 +1255,8 @@ export default function SpendingExplorer({
                 <Row
                   key={entry.key}
                   title={s.expense?.title || s.bill?.title || s.memo || s.service}
-                  sub={`${s.unitName} · ${date(s.posted)} · ${s.categoryName}${
-                    s.reporterId ? ` · ${s.reporterName}` : ""
+                  sub={`${formatDisplayUnitLabel(s.unitName, s.unitId)} — ${date(s.posted)}, ${s.categoryName}${
+                    s.reporterId ? `, ${s.reporterName}` : ""
                   }`}
                   right={
                     <span className="spRecordMeta">
