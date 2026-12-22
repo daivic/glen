@@ -133,8 +133,9 @@ function CashflowTooltip({
   visibleKeys,
   isFullStack,
   visibleLabel,
+  hidden,
 }) {
-  if (!active || !payload?.length) return null;
+  if (hidden || !active || !payload?.length) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
 
@@ -236,10 +237,16 @@ export default function CashflowStackChart({
     [rows, pinnedKey],
   );
   const pinnedRow = pinnedIndex >= 0 ? rows[pinnedIndex] : null;
-  const activeIndex = hoveredIdx !== null ? hoveredIdx : pinnedIndex >= 0 ? pinnedIndex : null;
+  const activeIndex = pinnedIndex >= 0 ? pinnedIndex : hoveredIdx;
 
   const togglePin = (key) => {
+    setHoveredIdx(null);
     setPinnedKey((prev) => (prev === key ? null : key));
+  };
+
+  const clearPin = () => {
+    setHoveredIdx(null);
+    setPinnedKey(null);
   };
 
   const handleKeyDown = (e) => {
@@ -247,7 +254,7 @@ export default function CashflowStackChart({
     if (e.key === "Escape") {
       if (pinnedKey) {
         e.preventDefault();
-        setPinnedKey(null);
+        clearPin();
       }
       return;
     }
@@ -259,6 +266,7 @@ export default function CashflowStackChart({
       else if (pinnedIndex < 0) nextIdx = rows.length - 1;
       else if (e.key === "ArrowRight") nextIdx = Math.min(rows.length - 1, pinnedIndex + 1);
       else nextIdx = Math.max(0, pinnedIndex - 1);
+      setHoveredIdx(null);
       setPinnedKey(rows[nextIdx].key);
     }
   };
@@ -321,7 +329,7 @@ export default function CashflowStackChart({
               stackOffset="sign"
               margin={{ left: 0, right: 6, top: 10, bottom: 0 }}
               onMouseMove={(state) => {
-                if (state && typeof state.activeTooltipIndex === "number") {
+                if (!pinnedRow && state && typeof state.activeTooltipIndex === "number") {
                   setHoveredIdx(state.activeTooltipIndex);
                 }
               }}
@@ -357,7 +365,8 @@ export default function CashflowStackChart({
                 tickFormatter={formatAxisCurrency}
               />
               <Tooltip
-                cursor={{ fill: "#f4efe7", radius: 6 }}
+                active={pinnedRow ? false : undefined}
+                cursor={pinnedRow ? false : { fill: "#f4efe7", radius: 6 }}
                 isAnimationActive={false}
                 content={
                   <CashflowTooltip
@@ -365,6 +374,7 @@ export default function CashflowStackChart({
                     visibleKeys={visibleKeys}
                     isFullStack={summary.isFullStack}
                     visibleLabel={summary.visibleLabel}
+                    hidden={Boolean(pinnedRow)}
                   />
                 }
               />
@@ -428,7 +438,7 @@ export default function CashflowStackChart({
               type="button"
               className="cfDetailClose"
               aria-label="Close month details"
-              onClick={() => setPinnedKey(null)}
+              onClick={clearPin}
             >
               ×
             </button>
@@ -447,6 +457,9 @@ export default function CashflowStackChart({
               </span>
             )}
           </div>
+          {pinnedRow.hasMixedSigns && summary.isFullStack && (
+            <div className="cfTipNote">Tick marks net revenue</div>
+          )}
           <div className="cfDetailActions">
             <button
               type="button"
