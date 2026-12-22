@@ -10,6 +10,16 @@ import {
   paymentRowSegmentDisplay,
   residentShare,
 } from "./collectionsChart";
+import {
+  chargeDueBalance,
+  formatPeriodRangeLabel,
+  isCancelledCharge,
+  isOverdueRentRangeDrill,
+  isPeriodRange,
+  matchesOverdueRentRange,
+  matchesPeriod,
+  monthInputValue,
+} from "./paymentPeriod";
 import React, { useEffect, useState } from "react";
 import {
   date,
@@ -108,9 +118,19 @@ export function Payments({
     setExpanded(false);
   }, [search, segment]);
   const aging = host && filter === "Rent aging";
-  const monthMatch = (d) => period === "All dates" || d.startsWith(period);
+  const isRangedPeriod = isPeriodRange(period);
+  const rangeLabel = isRangedPeriod ? formatPeriodRangeLabel(period) : "";
+  const overdueRentRange = isOverdueRentRangeDrill({
+    host,
+    rentOnly,
+    filter,
+    period,
+  });
+  const outstandingOnly = aging || overdueRentRange;
+  const monthMatch = (d) => matchesPeriod(d, period);
   const selected = charges.filter(
     (p) =>
+      !isCancelledCharge(p) &&
       (!rentOnly || p.payment_type === "Rent") &&
       [
         prop(p).name,
@@ -122,23 +142,25 @@ export function Payments({
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
-  const dueBalance = (p) => round(p.resident_due + (host ? agency(p) : 0));
+  const dueBalance = (p) => chargeDueBalance(p, { host });
   const rows = selected
     .filter((p) =>
       aging
         ? p.payment_type === "Rent" &&
           daysLate(p, today) > 0 &&
           dueBalance(p) > 0
-        : filter === "Collected"
-          ? p.receipts.some(
-              (r) => (host || r.kind !== "Assistance") && monthMatch(r.posted),
-            )
-          : monthMatch(p.payment_date) &&
-            (filter === "All" ||
-              filter === paymentState(p, host) ||
-              (filter === "Assisted" && p.assistance) ||
-              (filter === "Agency due" && agency(p)) ||
-              (filter === "Unpaid" && (p.resident_due || (host && agency(p))))),
+        : overdueRentRange
+          ? matchesOverdueRentRange(p, { period, asOf: today, host })
+          : filter === "Collected"
+            ? p.receipts.some(
+                (r) => (host || r.kind !== "Assistance") && monthMatch(r.posted),
+              )
+            : monthMatch(p.payment_date) &&
+              (filter === "All" ||
+                filter === paymentState(p, host) ||
+                (filter === "Assisted" && p.assistance) ||
+                (filter === "Agency due" && agency(p)) ||
+                (filter === "Unpaid" && (p.resident_due || (host && agency(p))))),
     )
     .sort(
       (a, b) =>
@@ -150,7 +172,7 @@ export function Payments({
   const total = (fn) => sum(rows.map((p) => ({ amount: fn(p) })));
   const breakdown =
     host && filter !== "Collected"
-      ? buildPaymentSegments(rows, { host, aging })
+      ? buildPaymentSegments(rows, { host, aging: outstandingOnly })
       : null;
   const singleSegment = breakdown?.singleSegment || null;
   const activeSegment =
@@ -197,29 +219,45 @@ export function Payments({
           ].map((s) => [s, !host && s === "Collected" ? "Payments made" : s])}
         />
         {rentOnly && (
-          <button onClick={() => setRentOnly(false)}>Rent only ×</button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setRentOnly(false)}
+          >
+            Rent only ×
+          </button>
         )}
-        {!aging && (
-          <>
-            {" "}
-            <input
-              className="payMonthInput"
-              aria-label="Month"
-              type="month"
-              value={period === "All dates" ? "" : period}
-              onChange={(e) => setPeriod(e.target.value || "All dates")}
-            />
+        {!aging &&
+          (isRangedPeriod ? (
             <button
               type="button"
-              className="secondary payPeriodBtn"
-              onClick={() =>
-                setPeriod(period === "All dates" ? month : "All dates")
-              }
+              className="secondary payPeriodBtn payRangeBtn"
+              aria-label={`Clear period ${rangeLabel}`}
+              onClick={() => setPeriod("All dates")}
             >
-              {period === "All dates" ? "This month" : "All dates"}
+              {rangeLabel} ×
             </button>
-          </>
-        )}
+          ) : (
+            <>
+              {" "}
+              <input
+                className="payMonthInput"
+                aria-label="Month"
+                type="month"
+                value={monthInputValue(period)}
+                onChange={(e) => setPeriod(e.target.value || "All dates")}
+              />
+              <button
+                type="button"
+                className="secondary payPeriodBtn"
+                onClick={() =>
+                  setPeriod(period === "All dates" ? month : "All dates")
+                }
+              >
+                {period === "All dates" ? "This month" : "All dates"}
+              </button>
+            </>
+          ))}
         <button
           className="secondary payExportBtn"
           onClick={() =>
@@ -243,7 +281,7 @@ export function Payments({
                 "Check pending",
                 "Agency due",
               ],
-              ...rows.map((p) => [
+              ...visibleRows.map((p) => [
                 prop(p).name,
                 byLease(p)?.tenant,
                 p.carried ? "Prior rent" : p.payment_type,
@@ -288,7 +326,7 @@ export function Payments({
                 )}
               </div>
               <span className="payBreakdownSub">
-                {aging
+                {outstandingOnly
                   ? `${rows.length} past due ${rows.length === 1 ? "charge" : "charges"}`
                   : `${rows.length} ${rows.length === 1 ? "charge" : "charges"}`}
               </span>
@@ -301,7 +339,7 @@ export function Payments({
                 onSelect={setSegment}
                 countLabel="charge"
                 ariaLabel={
-                  aging
+                  outstandingOnly
                     ? "Past due rent breakdown by payer. Select a segment to filter charges."
                     : "Payment balances breakdown. Select a segment to filter charges."
                 }
@@ -323,7 +361,7 @@ export function Payments({
                 ]
               : host
                 ? [
-                    aging
+                    outstandingOnly
                       ? ["Total outstanding", total(dueBalance)]
                       : [
                           "Collected",
@@ -387,10 +425,18 @@ export function Payments({
                 ? "No past-due rent."
                 : filter === "Collected"
                   ? period === "All dates"
-                    ? host ? "No payments collected yet." : "No payments made yet."
-                    : host ? "No payments collected in this month." : "No payments made this month."
+                    ? host
+                      ? "No payments collected yet."
+                      : "No payments made yet."
+                    : isRangedPeriod
+                      ? host
+                        ? "No payments collected in this period."
+                        : "No payments made in this period."
+                      : host
+                        ? "No payments collected in this month."
+                        : "No payments made this month."
                   : filter !== "All"
-                    ? `No ${filter.toLowerCase()} charges${period === "All dates" ? "." : " for this month."}`
+                    ? `No ${filter.toLowerCase()} charges${period === "All dates" ? "." : isRangedPeriod ? " for this period." : " for this month."}`
                     : "No charges match this view."}
           </Empty>
         )}

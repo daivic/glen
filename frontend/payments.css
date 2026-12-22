@@ -51,6 +51,11 @@
   padding: 0 14px;
 }
 
+.collections .payTools > .payRangeBtn {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .collections .payTools > .payExportBtn {
   margin-left: auto;
 }

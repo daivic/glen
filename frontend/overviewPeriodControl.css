@@ -1,0 +1,167 @@
+/* Overview segmented reporting period header control (Month ▾ | YTD | 12 months) */
+
+.overviewPeriod {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  padding: 3px;
+  border: 1px solid var(--line-strong, #ddd4c8);
+  border-radius: 10px;
+  background: var(--surface-muted, #f3ede3);
+  color: var(--ink, #322921);
+  font-variant-numeric: tabular-nums;
+  isolation: isolate;
+}
+
+.overviewPeriodGlider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: var(--op-w, 0px);
+  height: var(--op-h, 0px);
+  border-radius: 7px;
+  background: var(--surface, #fffdf9);
+  box-shadow:
+    0 1px 2px rgba(43, 26, 14, 0.1),
+    0 0 0 1px rgba(50, 41, 33, 0.06);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(var(--op-x, 0px), var(--op-y, 0px), 0);
+  transition: none;
+}
+
+.overviewPeriodGlider[data-ready="true"] {
+  opacity: 1;
+}
+
+.overviewPeriodGlider[data-animate="true"] {
+  transition:
+    transform var(--craft-orient, 220ms) var(--craft-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    width var(--craft-orient, 220ms) var(--craft-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity var(--craft-fast, 150ms) var(--craft-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.overviewPeriodMonth {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.overviewPeriod:not(.hasGlider) .overviewPeriodMonth[data-active="true"],
+.overviewPeriod:not(.hasGlider) .overviewPeriodBtn[data-active="true"] {
+  background: var(--surface, #fffdf9);
+  box-shadow:
+    0 1px 2px rgba(43, 26, 14, 0.1),
+    0 0 0 1px rgba(50, 41, 33, 0.06);
+}
+
+.overviewPeriodBtn,
+.overviewPeriodChevron {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #5c5045;
+  font-size: 13px;
+  font-weight: 520;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    background-color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.overviewPeriodBtn {
+  padding: 0 11px;
+}
+
+.overviewPeriodMonthBody {
+  padding: 0 5px 0 11px;
+  border-radius: 7px 0 0 7px;
+}
+
+.overviewPeriodChevron {
+  width: 26px;
+  padding: 0;
+  border-radius: 0 7px 7px 0;
+  color: #6b5d50;
+}
+
+.overviewPeriodChevron::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: rgba(50, 41, 33, 0.1);
+  opacity: 0;
+  transition: opacity var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.overviewPeriodMonth:hover .overviewPeriodChevron::before,
+.overviewPeriodMonth[data-active="true"] .overviewPeriodChevron::before,
+.overviewPeriodMonth[data-open="true"] .overviewPeriodChevron::before {
+  opacity: 1;
+}
+
+.overviewPeriodBtn:hover,
+.overviewPeriodChevron:hover {
+  color: var(--ink, #322921);
+}
+
+.overviewPeriodBtn:not([data-active="true"]):hover,
+.overviewPeriodMonth[data-active="false"] .overviewPeriodMonthBody:hover {
+  background: rgba(50, 41, 33, 0.045);
+}
+
+.overviewPeriodChevron:hover,
+.overviewPeriodChevron[aria-expanded="true"] {
+  background: rgba(50, 41, 33, 0.055);
+  color: var(--ink, #322921);
+}
+
+.overviewPeriodMonth[data-active="true"] .overviewPeriodMonthBody,
+.overviewPeriodMonth[data-active="true"] .overviewPeriodChevron,
+.overviewPeriodBtn[data-active="true"] {
+  color: var(--ink, #322921);
+  font-weight: 600;
+}
+
+.overviewPeriodChevronIcon {
+  flex: none;
+  transition: transform 160ms var(--craft-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.overviewPeriodChevron[aria-expanded="true"] .overviewPeriodChevronIcon {
+  transform: rotate(180deg);
+}
+
+.overviewPeriodBtn:focus-visible,
+.overviewPeriodChevron:focus-visible {
+  outline: 2px solid var(--terracotta, #b6552d);
+  outline-offset: 2px;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overviewPeriodGlider,
+  .overviewPeriodBtn,
+  .overviewPeriodChevron,
+  .overviewPeriodChevron::before,
+  .overviewPeriodChevronIcon {
+    transition: none !important;
+  }
+}

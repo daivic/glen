@@ -14,7 +14,7 @@ import {
   formatPropertyLabel,
   performanceGapDisplay,
 } from "./collectionsChart";
-import { Disclosure, api, date, money, today } from "./common";
+import { api, date, money, today } from "./common";
 import { label } from "./finance";
 import { Choice } from "./Choice.jsx";
 import "./performance.css";
@@ -369,17 +369,6 @@ export default function Performance({ report, ctx, extraAction }) {
           </p>
         )}
       </div>
-
-      <Disclosure summary="Calculation basis" className="perfDisclosure">
-        <p>
-          Collections apply to the rent month (unlike Overview cash flow, which
-          uses receipt dates). Potential rent adds prorated vacancy loss at
-          current asking rent. Pending checks remain in agency balances.
-          {t12.missing_schedules > 0
-            ? ` ${t12.missing_schedules} occupied unit-months have no scheduled rent.`
-            : ""}
-        </p>
-      </Disclosure>
     </section>
   );
 }

@@ -13,23 +13,42 @@ import {
   DoorOpen,
 } from "lucide-react";
 import { money, sum, today } from "./common";
-import { label } from "./finance";
 import { cashHistory } from "./owner";
-import { Choice } from "./Choice.jsx";
+import { usePerformance } from "./Performance";
 import {
   buildCashflowRows,
   prepareChartRows,
   sliceCashflowPeriod,
   summarizeCashflowPeriod,
 } from "./cashflowStack";
+import { normalizeOverviewPeriod } from "./overviewPeriodModel";
+import {
+  computeNetOccupancy,
+  computeRentCollected,
+  formatPercent,
+  getPeriodKeys,
+  overdueRentFilter,
+} from "./overviewMetrics";
 const DEFAULT_VISIBLE_EXCEPTIONS = 4;
 
 export default function Overview(ctx) {
-  const { props, leases, repairs, payments, applications, selected, go, open } =
-    ctx;
+  const {
+    props,
+    leases,
+    repairs,
+    payments,
+    charges,
+    applications,
+    selected,
+    go,
+    open,
+  } = ctx;
   const [showAll, setShowAll] = useState(false);
-  const [period, setPeriod] = useState("Year to date");
   const [highlightedSeries, setHighlightedSeries] = useState(null);
+
+  const period = normalizeOverviewPeriod(ctx.overviewPeriod);
+  const businessToday = ctx.me?.today || today;
+  const performance = usePerformance(selected, ctx.data);
 
   const history = useMemo(
     () => buildCashflowRows(cashHistory(ctx.data.journal, selected)),
@@ -39,42 +58,38 @@ export default function Overview(ctx) {
     () => sliceCashflowPeriod(history, period, selected),
     [history, period, selected],
   );
+  const periodKeys = useMemo(() => getPeriodKeys(periodRows), [periodRows]);
   const summary = useMemo(
     () => summarizeCashflowPeriod(periodRows),
     [periodRows],
   );
   const chartRows = useMemo(
-    () => prepareChartRows(periodRows),
-    [periodRows],
+    () =>
+      period === "Month"
+        ? prepareChartRows(history, periodKeys)
+        : prepareChartRows(periodRows),
+    [period, history, periodKeys, periodRows],
   );
   const range = formatPeriodRange(periodRows, selected);
   const cashflowText = summary.hasActivity
     ? money(summary.totals.cashflow)
     : "—";
-  const showEmptyCash = !summary.hasActivity;
 
-  const monthRent = payments.filter(
-    (x) =>
-      x.payment_type === "Rent" && x.payment_date.startsWith(selected),
+  const occupancy = useMemo(
+    () => computeNetOccupancy(performance, periodKeys, selected),
+    [performance, periodKeys, selected],
   );
-  const unpaidRent = monthRent.filter((x) => !x.paid_on);
-  const paidRent = monthRent.filter((x) => Boolean(x.paid_on));
-  const billedTotal = sum(monthRent);
-  const collectedTotal = sum(paidRent);
-  const unpaidTotal = sum(unpaidRent);
-  const rawCollectPct =
-    billedTotal > 0
-      ? Math.min(100, Math.max(0, Math.round((collectedTotal / billedTotal) * 100)))
-      : null;
-  const collectPct =
-    rawCollectPct === 100 && (unpaidTotal > 0 || unpaidRent.length > 0)
-      ? 99
-      : rawCollectPct;
+  const occupancyText = formatPercent(occupancy.rate);
 
-  const occupied = props.filter((p) => p.occupied).length;
-  const occPct = props.length
-    ? Math.round((occupied / props.length) * 100)
-    : 0;
+  const rent = useMemo(
+    () => computeRentCollected(charges, periodKeys, businessToday),
+    [charges, periodKeys, businessToday],
+  );
+  const rentText = formatPercent(rent.rate);
+  const rentFilter = useMemo(
+    () => overdueRentFilter(periodKeys, selected),
+    [periodKeys, selected],
+  );
   const expiring = leases.filter(
     (l) =>
       l.end_date >= today &&
@@ -207,78 +222,54 @@ export default function Overview(ctx) {
     <>
       <div className="overview ownerLayout">
         <div className="dashKpiRow" role="region" aria-label="Portfolio summary">
-          <div
-            className={`dashKpiCard dashKpiCardSplit${highlightedSeries === "cashflow" ? " isHighlighted" : ""}`}
+          <button
+            type="button"
+            className={`dashKpiCard${highlightedSeries === "cashflow" ? " isHighlighted" : ""}`}
             data-kpi="cashflow"
+            aria-label={`Cash flow: ${cashflowText} for ${range}${summary.hasDebt ? ", net after recorded debt" : ""}. Open Books`}
+            onClick={() => go("Books")}
             onMouseEnter={() => setHighlightedSeries("cashflow")}
             onMouseLeave={() =>
               setHighlightedSeries((prev) => (prev === "cashflow" ? null : prev))
             }
+            onFocus={() => setHighlightedSeries("cashflow")}
+            onBlur={() =>
+              setHighlightedSeries((prev) => (prev === "cashflow" ? null : prev))
+            }
           >
-            <button
-              type="button"
-              className="dashKpiLink"
-              aria-label={`Cash flow: ${cashflowText} for ${range}${summary.hasDebt ? ", net after recorded debt" : ""}. Open Books`}
-              onClick={() => go("Books")}
-              onFocus={() => setHighlightedSeries("cashflow")}
-              onBlur={() =>
-                setHighlightedSeries((prev) =>
-                  prev === "cashflow" ? null : prev,
-                )
-              }
+            <span className="dashKpiTop">
+              <span className="dashKpiLabel">Cash flow</span>
+              <ChevronRight className="dashKpiChevron" aria-hidden="true" />
+            </span>
+            <strong
+              className={`dashKpiVal${summary.hasActivity && summary.totalsCents.cashflow < 0 ? " isNegative" : ""}`}
             >
-              <span className="dashKpiTop">
-                <span className="dashKpiLabel">Cash flow</span>
-                <ChevronRight className="dashKpiChevron" aria-hidden="true" />
-              </span>
-              <strong
-                className={`dashKpiVal${summary.hasActivity && summary.totalsCents.cashflow < 0 ? " isNegative" : ""}`}
-              >
-                {cashflowText}
-              </strong>
-            </button>
-            <div className="dashKpiFooter dashKpiCashFooter">
-              <Choice
-                className="dashPeriodChoice"
-                label="Cash flow period"
-                value={period}
-                onChange={setPeriod}
-                options={[
-                  ["Month", "Month"],
-                  ["Year to date", "YTD"],
-                  ["Last 12 months", "12M"],
-                ]}
-              />
-              {showEmptyCash && (
-                <span className="dashKpiSub">No cash activity</span>
-              )}
-            </div>
-          </div>
+              {cashflowText}
+            </strong>
+          </button>
 
           <button
             type="button"
             className="dashKpiCard"
             data-kpi="occupancy"
-            aria-label={`Occupancy: ${occPct}%, ${occupied} of ${props.length} units occupied`}
+            aria-label={
+              occupancy.rate !== null
+                ? `Net occupancy: ${occupancyText} for ${range}. Open Properties`
+                : `Net occupancy: ${occupancy.status === "loading" ? "loading" : "no tracked history"} for ${range}. Open Properties`
+            }
             onClick={() => go("Properties", "Occupied")}
           >
             <span className="dashKpiTop">
-              <span className="dashKpiLabel">Occupancy</span>
+              <span className="dashKpiLabel">Net occupancy</span>
               <ChevronRight className="dashKpiChevron" aria-hidden="true" />
             </span>
-            <strong className="dashKpiVal">{occPct}%</strong>
+            <strong className="dashKpiVal">{occupancyText}</strong>
             <span className="dashKpiFooter">
               <span className="cmdBar" aria-hidden="true">
                 <span
                   className="cmdBarFill"
-                  style={{ width: `${occPct}%` }}
+                  style={{ width: `${occupancy.rate ?? 0}%` }}
                 />
-              </span>
-              <span className="dashKpiSub">
-                <b>
-                  {occupied} of {props.length}
-                </b>{" "}
-                units
               </span>
             </span>
           </button>
@@ -288,41 +279,31 @@ export default function Overview(ctx) {
             className="dashKpiCard"
             data-kpi="rent"
             aria-label={
-              collectPct !== null
-                ? unpaidTotal > 0
-                  ? `Rent collected: ${collectPct}%, ${money(unpaidTotal)} unpaid for ${label(selected, true)}`
-                  : `Rent collected: ${collectPct}%, ${money(collectedTotal)} collected for ${label(selected, true)}`
-                : `Rent collected: no rent billed for ${label(selected, true)}`
+              rent.rate !== null
+                ? rent.overdueCents > 0
+                  ? `Rent collected: ${rentText}, ${money(rent.overdue)} overdue for ${range}. Open Payments`
+                  : `Rent collected: ${rentText} for ${range}. Open Payments`
+                : `Rent collected: no past-due rent billed for ${range}. Open Payments`
             }
-            onClick={() => go("Payments", "Unpaid")}
+            onClick={() => go("Payments", rentFilter)}
           >
             <span className="dashKpiTop">
               <span className="dashKpiLabel">Rent collected</span>
               <ChevronRight className="dashKpiChevron" aria-hidden="true" />
             </span>
-            <strong className="dashKpiVal">
-              {collectPct !== null ? `${collectPct}%` : "—"}
-            </strong>
+            <strong className="dashKpiVal">{rentText}</strong>
             <span className="dashKpiFooter">
               <span className="cmdBar" aria-hidden="true">
                 <span
                   className="cmdBarFill"
-                  style={{ width: `${collectPct ?? 0}%` }}
+                  style={{ width: `${rent.rate ?? 0}%` }}
                 />
               </span>
-              <span className="dashKpiSub">
-                {unpaidTotal > 0 ? (
-                  <>
-                    <b className="isAlert">{money(unpaidTotal)}</b> unpaid
-                  </>
-                ) : billedTotal > 0 ? (
-                  <>
-                    <b>{money(collectedTotal)}</b> collected
-                  </>
-                ) : (
-                  "No rent billed"
-                )}
-              </span>
+              {rent.overdueCents > 0 && (
+                <span className="dashKpiSub">
+                  <b className="isAlert">{money(rent.overdue)}</b> overdue
+                </span>
+              )}
             </span>
           </button>
         </div>
@@ -330,8 +311,6 @@ export default function Overview(ctx) {
         <div className="dashMainRow">
           <Owner
             ctx={ctx}
-            period={period}
-            onPeriodChange={setPeriod}
             periodRows={periodRows}
             chartRows={chartRows}
             summary={summary}

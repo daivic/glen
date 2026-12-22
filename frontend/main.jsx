@@ -80,6 +80,12 @@ const SpendingExplorer = React.lazy(() => import("./SpendingExplorer.jsx"));
 import Details from "./Details";
 import { PeopleViews } from "./PeopleViews.jsx";
 import MonthPicker from "./MonthPicker.jsx";
+import OverviewPeriodControl from "./OverviewPeriodControl.jsx";
+import {
+  DEFAULT_OVERVIEW_PERIOD,
+  resolveOverviewSelected,
+  resolveOverviewOverduePaymentsDrill,
+} from "./overviewPeriodModel.js";
 import { STATUSES } from "./portfolioModel.js";
 import CalendarView, {
   CalendarViewToggle,
@@ -374,6 +380,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     [modal, setModal] = useState(null),
     [filter, setFilter] = useState(initialComplex?.id || "All"),
     [selected, setSelected] = useState(month),
+    [overviewPeriod, setOverviewPeriod] = useState(DEFAULT_OVERVIEW_PERIOD),
+    [overviewMonth, setOverviewMonth] = useState(month),
     [search, setSearch] = useState(""),
     [menu, setMenu] = useState(false),
     [error, setError] = useState(""),
@@ -409,6 +417,11 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   const toastTimerRef = useRef(null);
   const toastExitRef = useRef(null);
   const [toastPaused, setToastPaused] = useState(false);
+  const overviewSelected = resolveOverviewSelected({
+    period: overviewPeriod,
+    pickedMonth: overviewMonth,
+    currentMonth: month,
+  });
   const activeComplex =
     host &&
     page === "Properties" &&
@@ -596,6 +609,29 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
       }
       return;
     }
+    const resetNavigation = () => {
+      setMenu(false);
+      setSearch("");
+      close();
+      setThread(null);
+      window.scrollTo(0, 0);
+      setScrolled(false);
+    };
+    const overdueRentDrill = resolveOverviewOverduePaymentsDrill({
+      host,
+      fromPage: page,
+      targetPage: p,
+      filterArg: f,
+    });
+    if (overdueRentDrill) {
+      setRentOnly(overdueRentDrill.rentOnly);
+      setPeriod(overdueRentDrill.period);
+      setPage(p);
+      setComplexTab("Units");
+      setFilter(overdueRentDrill.filter);
+      resetNavigation();
+      return;
+    }
     setRentOnly(
       page === "Overview" &&
         p === "Payments" &&
@@ -619,12 +655,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         ? "Collected"
         : f,
     );
-    setMenu(false);
-    setSearch("");
-    close();
-    setThread(null);
-    window.scrollTo(0, 0);
-    setScrolled(false);
+    resetNavigation();
   }
   function chat(p, to, name) {
     go("Messages");
@@ -1109,7 +1140,19 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                 : activeComplex?.building || page}
             </h1>
             <div className="flex">
-              {!showCalendar && (page === "Overview" || activeComplex) && props.length > 0 && (
+              {!showCalendar && page === "Overview" && props.length > 0 && (
+                <OverviewPeriodControl
+                  period={overviewPeriod}
+                  onPeriodChange={setOverviewPeriod}
+                  pickedMonth={overviewMonth}
+                  onMonthPick={(ym) => {
+                    setOverviewMonth(ym);
+                    setOverviewPeriod("Month");
+                  }}
+                  maxMonth={month}
+                />
+              )}
+              {!showCalendar && activeComplex && props.length > 0 && (
                 <MonthPicker
                   value={selected}
                   onChange={setSelected}
@@ -1229,7 +1272,11 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             <React.Suspense
               fallback={<div className="empty">Loading portfolio…</div>}
             >
-              <Overview {...context} />
+              <Overview
+                {...context}
+                overviewPeriod={overviewPeriod}
+                selected={overviewSelected}
+              />
             </React.Suspense>
           ) : host && (page === "Maintenance" || page === "Expenses") ? (
             <React.Suspense fallback={<div className="empty">Loading insights…</div>}>

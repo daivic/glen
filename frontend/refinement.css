@@ -281,8 +281,7 @@ input {
 
 /* 8. Softer dividers & reduced card soup across Reports, Projections, Valuation, Performance */
 .analysis .fold,
-.projection .fold,
-.performance .perfDisclosure {
+.projection .fold {
   border-top-color: #ece4d9;
 }
 

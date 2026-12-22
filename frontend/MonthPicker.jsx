@@ -11,39 +11,26 @@ import {
 import { trapFocusKeyDown, usePresence } from "./controlMotion.js";
 import "./monthPicker.css";
 
-export default function MonthPicker({
+export function MonthGridDialog({
+  open,
+  onClose,
   value,
-  onChange,
   maxMonth,
-  label = "Reporting month",
+  onSelect,
+  rootRef,
+  align = "right",
+  dialogId,
 }) {
   const bounds = monthBounds(maxMonth || value);
   const parsed = parseMonth(value) || parseMonth(bounds.maxMonth);
-  const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(parsed?.year || bounds.maxYear);
   const [yearShift, setYearShift] = useState({ dir: 0, seq: 0 });
-  const [labelShift, setLabelShift] = useState({ dir: 0, seq: 0 });
-  const prevValueRef = useRef(value);
-  const rootRef = useRef(null);
-  const triggerRef = useRef(null);
   const dialogRef = useRef(null);
   const cellRefs = useRef([]);
   const titleId = useId();
   const presence = usePresence(open, 150);
-
-  const closeDialog = (restoreFocus = true) => {
-    setOpen(false);
-    if (restoreFocus) {
-      triggerRef.current?.focus();
-    }
-  };
-
-  useEffect(() => {
-    if (prevValueRef.current === value) return;
-    const dir = value > prevValueRef.current ? 1 : -1;
-    prevValueRef.current = value;
-    setLabelShift((prev) => ({ dir, seq: prev.seq + 1 }));
-  }, [value]);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -68,14 +55,14 @@ export default function MonthPicker({
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        closeDialog(true);
+        onCloseRef.current(true);
         return;
       }
       trapFocusKeyDown(e, dialogRef.current);
     };
     const onPointerDown = (e) => {
-      if (rootRef.current && !rootRef.current.contains(e.target)) {
-        closeDialog(false);
+      if (rootRef?.current && !rootRef.current.contains(e.target)) {
+        onCloseRef.current(false);
       }
     };
     document.addEventListener("keydown", onKeyDown, true);
@@ -85,10 +72,8 @@ export default function MonthPicker({
       document.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("mousedown", onPointerDown);
     };
-  }, [open]);
+  }, [open, rootRef]);
 
-  const prevAllowed = canStepMonth(value, -1, bounds);
-  const nextAllowed = canStepMonth(value, 1, bounds);
   const months = buildYearGrid(viewYear, {
     selected: value,
     minMonth: bounds.minMonth,
@@ -106,8 +91,8 @@ export default function MonthPicker({
   };
 
   const pick = (ym) => {
-    onChange(ym);
-    closeDialog(true);
+    onSelect(ym);
+    onClose(true);
   };
 
   const onGridKeyDown = (e) => {
@@ -140,6 +125,137 @@ export default function MonthPicker({
       cellRefs.current[next]?.focus();
     }
   };
+
+  if (!presence.mounted) return null;
+
+  return (
+    <div
+      className="monthDialogLayer"
+      data-state={presence.state}
+      data-align={align === "left" ? "left" : undefined}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose(true);
+        }
+      }}
+    >
+      <section
+        ref={dialogRef}
+        id={dialogId}
+        className="monthDialog"
+        data-state={presence.state}
+        data-align={align === "left" ? "left" : undefined}
+        role={presence.isClosing ? undefined : "dialog"}
+        aria-modal={presence.isClosing ? undefined : "true"}
+        aria-hidden={presence.isClosing ? "true" : undefined}
+        aria-labelledby={titleId}
+      >
+        <div className="monthSheetGrab" aria-hidden="true" />
+        <div className="monthDialogHead">
+          <div className="monthYearNav">
+            <button
+              type="button"
+              className="monthYearBtn"
+              aria-label="Previous year"
+              disabled={viewYear <= bounds.minYear}
+              onClick={() => stepYear(-1)}
+            >
+              <ChevronLeft size={15} aria-hidden="true" />
+            </button>
+            <h2 id={titleId} className="monthYearTitle">
+              {viewYear}
+            </h2>
+            <button
+              type="button"
+              className="monthYearBtn"
+              aria-label="Next year"
+              disabled={viewYear >= bounds.maxYear}
+              onClick={() => stepYear(1)}
+            >
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+          <button
+            type="button"
+            className="monthCloseBtn"
+            aria-label="Close month picker"
+            onClick={() => onClose(true)}
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="monthGridViewport">
+          <div
+            key={`${viewYear}-${yearShift.seq}`}
+            className="monthGrid"
+            data-year-dir={yearShift.dir || undefined}
+            role="group"
+            aria-label={`Months in ${viewYear}`}
+            onKeyDown={onGridKeyDown}
+          >
+            {months.map((m, idx) => (
+              <button
+                key={m.value}
+                ref={(el) => {
+                  cellRefs.current[idx] = el;
+                }}
+                type="button"
+                className="monthCell"
+                aria-label={m.fullLabel}
+                aria-pressed={m.selected}
+                disabled={m.disabled}
+                onClick={() => pick(m.value)}
+              >
+                {m.shortLabel}
+              </button>
+            ))}
+          </div>
+        </div>
+        {value !== bounds.maxMonth && (
+          <div className="monthDialogFoot">
+            <button
+              type="button"
+              className="link monthJumpNow"
+              onClick={() => pick(bounds.maxMonth)}
+            >
+              Current month ({formatMonthLabel(bounds.maxMonth, "short")})
+            </button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default function MonthPicker({
+  value,
+  onChange,
+  maxMonth,
+  label = "Reporting month",
+}) {
+  const bounds = monthBounds(maxMonth || value);
+  const [open, setOpen] = useState(false);
+  const [labelShift, setLabelShift] = useState({ dir: 0, seq: 0 });
+  const prevValueRef = useRef(value);
+  const rootRef = useRef(null);
+  const triggerRef = useRef(null);
+
+  const closeDialog = (restoreFocus = true) => {
+    setOpen(false);
+    if (restoreFocus) {
+      triggerRef.current?.focus();
+    }
+  };
+
+  useEffect(() => {
+    if (prevValueRef.current === value) return;
+    const dir = value > prevValueRef.current ? 1 : -1;
+    prevValueRef.current = value;
+    setLabelShift((prev) => ({ dir, seq: prev.seq + 1 }));
+  }, [value]);
+
+  const prevAllowed = canStepMonth(value, -1, bounds);
+  const nextAllowed = canStepMonth(value, 1, bounds);
 
   return (
     <div
@@ -188,100 +304,14 @@ export default function MonthPicker({
         <ChevronRight size={15} aria-hidden="true" />
       </button>
 
-      {presence.mounted && (
-        <div
-          className="monthDialogLayer"
-          data-state={presence.state}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              closeDialog(true);
-            }
-          }}
-        >
-          <section
-            ref={dialogRef}
-            className="monthDialog"
-            data-state={presence.state}
-            role={presence.isClosing ? undefined : "dialog"}
-            aria-modal={presence.isClosing ? undefined : "true"}
-            aria-hidden={presence.isClosing ? "true" : undefined}
-            aria-labelledby={titleId}
-          >
-            <div className="monthSheetGrab" aria-hidden="true" />
-            <div className="monthDialogHead">
-              <div className="monthYearNav">
-                <button
-                  type="button"
-                  className="monthYearBtn"
-                  aria-label="Previous year"
-                  disabled={viewYear <= bounds.minYear}
-                  onClick={() => stepYear(-1)}
-                >
-                  <ChevronLeft size={15} aria-hidden="true" />
-                </button>
-                <h2 id={titleId} className="monthYearTitle">
-                  {viewYear}
-                </h2>
-                <button
-                  type="button"
-                  className="monthYearBtn"
-                  aria-label="Next year"
-                  disabled={viewYear >= bounds.maxYear}
-                  onClick={() => stepYear(1)}
-                >
-                  <ChevronRight size={15} aria-hidden="true" />
-                </button>
-              </div>
-              <button
-                type="button"
-                className="monthCloseBtn"
-                aria-label="Close month picker"
-                onClick={() => closeDialog(true)}
-              >
-                <X size={15} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="monthGridViewport">
-              <div
-                key={`${viewYear}-${yearShift.seq}`}
-                className="monthGrid"
-                data-year-dir={yearShift.dir || undefined}
-                role="group"
-                aria-label={`Months in ${viewYear}`}
-                onKeyDown={onGridKeyDown}
-              >
-                {months.map((m, idx) => (
-                  <button
-                    key={m.value}
-                    ref={(el) => {
-                      cellRefs.current[idx] = el;
-                    }}
-                    type="button"
-                    className="monthCell"
-                    aria-label={m.fullLabel}
-                    aria-pressed={m.selected}
-                    disabled={m.disabled}
-                    onClick={() => pick(m.value)}
-                  >
-                    {m.shortLabel}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {value !== bounds.maxMonth && (
-              <div className="monthDialogFoot">
-                <button
-                  type="button"
-                  className="link monthJumpNow"
-                  onClick={() => pick(bounds.maxMonth)}
-                >
-                  Current month ({formatMonthLabel(bounds.maxMonth, "short")})
-                </button>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+      <MonthGridDialog
+        open={open}
+        onClose={closeDialog}
+        value={value}
+        maxMonth={maxMonth}
+        onSelect={onChange}
+        rootRef={rootRef}
+      />
     </div>
   );
 }

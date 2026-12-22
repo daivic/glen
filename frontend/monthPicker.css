@@ -43,6 +43,15 @@
   transform-origin: top right;
 }
 
+.monthDialogLayer[data-align="left"] {
+  left: 0;
+  right: auto;
+}
+
+.monthDialog[data-align="left"] {
+  transform-origin: top left;
+}
+
 .monthDialog[data-state="open"] {
   animation: monthTrayIn 180ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
 }

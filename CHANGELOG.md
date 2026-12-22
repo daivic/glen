@@ -2,6 +2,12 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Desktop Overview reporting period and Insights cleanup
+
+- Replaced the Overview header month picker and cash-card period selector (`frontend/Overview.jsx`, `frontend/Owner.jsx`) with a shared reporting-period control offering `Month` (current business month by default, abbreviated month label for historical selections with a picker), `YTD`, and `12 months` through the current business month.
+- Scoped all three Overview KPI cards and the cash flow chart to the selected reporting period: posted `Cash flow`, net `Occupancy` (`occupied / observed unit-days` from monthly performance), and `Rent collected` comparing due dates strictly past against outstanding resident and agency balances (pending unpaid) with drill-through to matching rent records.
+- Removed the `Calculation basis` disclosure from `Insights` (`frontend/Performance.jsx`). No migration or deployment.
+
 ## Renter Home and separate home hunting
 
 - Residents land on Home with a lease picker, property and lease details, due and upcoming resident charges, one-time payment and receipt links, and maintenance actions. Find a home and Applications live under Home hunting; no resident Management, Help or Contact Us. Added a renter demo entry link, one demo account switch, shared lease PDF links, resident payment wording, receipt filtering and resident-only export columns.

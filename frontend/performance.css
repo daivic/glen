@@ -460,13 +460,6 @@ button.stackLabel {
   font-variant-numeric: tabular-nums;
 }
 
-.perfDisclosure p {
-  color: #4a4036;
-  font-size: 12.5px;
-  line-height: 1.55;
-  margin: 0;
-}
-
 @media (max-width: 800px) {
   .heading .flex:has(.migrationShortcut) {
     flex-wrap: wrap;

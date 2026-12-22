@@ -48,13 +48,6 @@
   outline-offset: 2px;
 }
 
-.cfTopControls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .cfSwatch {
   width: 9px;
   height: 9px;
