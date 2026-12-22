@@ -122,6 +122,7 @@ try {
   assert(await api(h, "/v1/properties/" + p.property_id));
   await nav(h, "Valuation");
   await fill(h, { cost: "8000", loss: "5" });
+  await h.getByText(/Comparable sales/).click();
   await click(h, "Add sale");
   await fill(h, {
     label: "Nearby sale",
@@ -137,7 +138,8 @@ try {
   await h.getByText(/Saved ·/).waitFor();
   assert.equal((await state(h)).models.length, 1);
   assert.equal((await state(z)).models.length, 0);
-  await h.getByLabel("Ask Glen").click();
+  await h.getByLabel("Search or ask Glen").click();
+  await h.locator(".finder .row").first().click();
   await h.getByText("What is my complex worth?").click();
   await h
     .locator(".reply")
@@ -301,8 +303,10 @@ try {
   await nav(h, "Projections");
   await h.getByLabel("Horizon").selectOption("6");
   assert.equal(await h.locator("tbody tr").count(), 6);
+  await h.getByText("Adjust projection assumptions", {exact:true}).click();
   await h.getByLabel("Renewal likelihood").fill("0");
-  await h.getByLabel("Ask Glen").click();
+  await h.getByLabel("Search or ask Glen").click();
+  await h.locator(".finder .row").first().click();
   await h.getByText("Forecast next month’s cash flow").click();
   await h
     .locator(".reply")

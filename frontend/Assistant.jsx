@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { X, Feather, ArrowUp, ArrowRight } from "lucide-react";
 import { money, date, month, today, sum } from "./common";
 import { monthAt, forecast, statement, label } from "./finance";
+import { cashFlowAnswer } from "./owner";
 
 async function answer(question, ctx) {
   const q = question.toLowerCase();
@@ -16,6 +17,26 @@ async function answer(question, ctx) {
       .filter((g) => g.building === match)
       .map((g) => g.property_id),
   );
+  const property = ctx.data.properties
+    .filter((p) => (ctx.host ? p.host_id === ctx.user : p.host_id !== ctx.user))
+    .find(
+      (p) =>
+        q.includes(p.name.toLowerCase()) ||
+        q.includes(p.address_line1.toLowerCase()),
+    );
+  const select = (xs) =>
+    property
+      ? xs.filter((x) => x.property_id === property.property_id)
+      : match
+        ? xs.filter((x) => groupIds.has(x.property_id))
+        : xs;
+  const cashReply = cashFlowAnswer(question, {
+    host: ctx.host,
+    journal: select(ctx.data.journal || []),
+    end: ctx.selected || month,
+    scope: property?.name || match || "",
+  });
+  if (cashReply) return cashReply;
   if (
     ctx.host &&
     ((match && /worth|valu(e|ation)/.test(q)) ||
@@ -51,19 +72,6 @@ async function answer(question, ctx) {
       building: match || undefined,
     };
   }
-  const property = ctx.data.properties
-    .filter((p) => (ctx.host ? p.host_id === ctx.user : p.host_id !== ctx.user))
-    .find(
-      (p) =>
-        q.includes(p.name.toLowerCase()) ||
-        q.includes(p.address_line1.toLowerCase()),
-    );
-  const select = (xs) =>
-    property
-      ? xs.filter((x) => x.property_id === property.property_id)
-      : match
-        ? xs.filter((x) => groupIds.has(x.property_id))
-        : xs;
   const scoped = {
     ...ctx,
     props: select(ctx.props),
@@ -424,7 +432,7 @@ async function answer(question, ctx) {
         const n = q.includes("next month") ? 1 : 12,
           rows = forecast(scoped, month, { horizon: n });
         return result(
-          "Projected net cash flow over " +
+          "Projected net before debt over " +
             (n === 1 ? "the next month" : "12 months") +
             " is " +
             money(rows.reduce((s, r) => s + r.net, 0)) +
@@ -439,9 +447,17 @@ async function answer(question, ctx) {
       ". Try a question below.",
   );
 }
-export function Assistant({ dialogue, setDialogue, dismiss, ...ctx }) {
+export function Assistant({
+  dialogue,
+  setDialogue,
+  dismiss,
+  initialPrompt,
+  clearInitialPrompt,
+  ...ctx
+}) {
   const [question, set] = useState(""),
     [busy, wait] = useState(false),
+    handled = useRef(null),
     end = useRef();
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
@@ -453,6 +469,16 @@ export function Assistant({ dialogue, setDialogue, dismiss, ...ctx }) {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
+  useEffect(() => {
+    if (!initialPrompt || handled.current === initialPrompt.id) return;
+    handled.current = initialPrompt.id;
+    clearInitialPrompt?.();
+    if (initialPrompt.submit && initialPrompt.text.trim()) {
+      send(initialPrompt.text.trim());
+    } else if (initialPrompt.text) {
+      set(initialPrompt.text);
+    }
+  }, [initialPrompt]);
   async function send(q) {
     if (!q.trim() || busy) return;
     wait(true);

@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import { inListingsQueue, leaseTradeoff, listingAlert } from "./owner";
+import React, { useEffect, useState } from "react";
 import { ArrowUpRight, Copy, Download, Plus } from "lucide-react";
-import { Field, Thumb, download, money, date, Empty, status } from "./common";
+import { Disclosure, Field, Thumb, download, money, date, Empty, status } from "./common";
 const providers = [
   "Zillow",
   "Apartments.com",
@@ -13,9 +14,14 @@ const links = {
   "Apartments.com": "https://www.apartments.com/advertise/",
 };
 const link = (p) => location.origin + "/?listing=" + p.property_id;
+const ageLabel = (days, external = false) => {
+  if (days == null) return external ? "Live" : "Live · start unknown";
+  const since =
+    days === 0 ? "today" : `for ${days} ${days === 1 ? "day" : "days"}`;
+  return (external ? "Tracked live " : "Live ") + since;
+};
 const live = (p) => p.is_available && !p.booked;
-const alertFor = (p, c) =>
-  c.status === "Live" ? (p.booked ? "Withdraw" : c.stale ? "Update" : "") : "";
+const alertFor = listingAlert;
 const absolute = (url) => new URL(url, location.origin).href;
 function listing(p) {
   return [
@@ -96,7 +102,69 @@ function exportRows(rows) {
     .join("\r\n");
   download(new Blob([csv], { type: "text/csv" }), "glen-listings.csv");
 }
+function Pricing({ p }) {
+  const [rent, setRent] = useState(String(Math.round(p.rent_amount * 0.95))),
+    [days, setDays] = useState("30");
+  const valid =
+    +rent > 0 &&
+    +rent <= p.rent_amount &&
+    days !== "" &&
+    Number.isInteger(+days) &&
+    +days >= 0 &&
+    +days <= 365;
+  const delta = leaseTradeoff(p.rent_amount, +rent, +days);
+  return (
+    <Disclosure summary="Would a lower rent pay off?" className="pricing">
+      <div className="pair">
+        <label>
+          Rent if filled now ($/mo)
+          <input
+            type="number"
+            min="0.01"
+            step="0.01"
+            max={p.rent_amount}
+            value={rent}
+            onChange={(e) => setRent(e.target.value)}
+          />
+        </label>
+        <label>
+          Days to wait at full rent
+          <input
+            type="number"
+            min="0"
+            max="365"
+            value={days}
+            onChange={(e) => setDays(e.target.value)}
+          />
+        </label>
+      </div>
+      <p aria-live="polite">
+        {!valid ? (
+          "Enter a positive rent up to asking and 0–365 whole days."
+        ) : delta === 0 ? (
+          "Both options bring in the same rent."
+        ) : (
+          <>
+            Filling now brings in{" "}
+            <b>
+              {money(Math.abs(delta))} {delta > 0 ? "more" : "less"}
+            </b>{" "}
+            over the next year.
+          </>
+        )}
+      </p>
+      {valid && (
+        <small>
+          Break-even: {(365 * (1 - rent / p.rent_amount)).toFixed(1)} days
+          vacant. Assumes daily proration, full collection and no additional
+          costs. Asking rent stays unchanged.
+        </small>
+      )}
+    </Disclosure>
+  );
+}
 export function Listings({
+  filter: initial,
   complex,
   props,
   data,
@@ -107,14 +175,25 @@ export function Listings({
   refresh,
 }) {
   const [q, search] = useState(""),
-    [filter, choose] = useState("All units"),
+    [filter, choose] = useState(
+      initial === "Vacant" ? "Vacant" : "Open & exceptions",
+    ),
     [token, setToken] = useState(""),
     [message, show] = useState("");
+  useEffect(() => {
+    if (initial === "Vacant") choose("Vacant");
+  }, [initial]);
   const all = props.map((p) => ({
     p,
     channels: data.channels.filter((c) => c.property_id === p.property_id),
   }));
   const needs = ({ p, channels }) => channels.some((c) => alertFor(p, c));
+  const queued = ({ p, channels }) => inListingsQueue(p, channels);
+  const actionCount = all.filter(needs).length;
+  const queueCount = all.filter(queued).length;
+  const externalLive = all
+    .flatMap((x) => x.channels)
+    .filter((c) => c.status === "Live").length;
   const rows = all
     .filter(
       ({ p, channels }) =>
@@ -123,6 +202,8 @@ export function Listings({
           .toLowerCase()
           .includes(q.toLowerCase()) &&
         (filter === "All units" ||
+          (filter === "Open & exceptions" && queued({ p, channels })) ||
+          (filter === "Vacant" && !p.occupied) ||
           (filter === "Available" && !p.booked) ||
           (filter === "Needs action" && needs({ p, channels })) ||
           (filter === "Glen live" && live(p))),
@@ -130,7 +211,8 @@ export function Listings({
     .sort(
       (a, b) =>
         Number(needs(b)) - Number(needs(a)) ||
-        Number(a.p.booked) - Number(b.p.booked),
+        Number(a.p.booked) - Number(b.p.booked) ||
+        Number(a.p.occupied) - Number(b.p.occupied),
     );
   async function key(method) {
     show("");
@@ -149,45 +231,186 @@ export function Listings({
   }
   return (
     <>
-      <div className="tools">
+      <div className="tools listingsTools">
         <input
           placeholder="Search units or platforms"
           aria-label="Search listings"
           value={q}
           onChange={(e) => search(e.target.value)}
         />
-        <select
-          aria-label="Listings filter"
-          value={filter}
-          onChange={(e) => choose(e.target.value)}
-        >
-          {["All units", "Available", "Glen live", "Needs action"].map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>
-        <button className="secondary" onClick={() => exportRows(rows)}>
-          <Download />
-          Export CSV
-        </button>
+        <div className="toolPair">
+          <select
+            aria-label="Listings filter"
+            value={filter}
+            onChange={(e) => choose(e.target.value)}
+          >
+            {[
+              "Open & exceptions",
+              "All units",
+              "Vacant",
+              "Available",
+              "Glen live",
+              "Needs action",
+            ].map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+          <button type="button" className="secondary" onClick={() => exportRows(rows)}>
+            <Download size={15} />
+            Export CSV
+          </button>
+        </div>
       </div>
       <div className="channel-summary">
         <b>{props.filter(live).length} live on Glen</b>
-        <span>
-          {data.channels.filter((c) => c.status === "Live").length} external ads
-          marked live
-        </span>
+        <span>{externalLive} external ads marked live</span>
         <button className="link" onClick={() => choose("Needs action")}>
-          {all.filter(needs).length}{" "}
-          {all.filter(needs).length === 1 ? "unit needs" : "units need"} action
+          {actionCount} {actionCount === 1 ? "unit needs" : "units need"} action
         </button>
+        {filter !== "All units" ? (
+          <button className="link" onClick={() => choose("All units")}>
+            See all {all.length} {all.length === 1 ? "unit" : "units"}
+          </button>
+        ) : (
+          queueCount < all.length && (
+            <button className="link" onClick={() => choose("Open & exceptions")}>
+              Back to queue ({queueCount})
+            </button>
+          )
+        )}
       </div>
-      <p className="explain">
-        Glen listings update here. For external ads, make changes on the
-        platform and record their status below, or connect a feed partner.
-      </p>
+      <div className="marketGrid">
+        {!rows.length && (
+          <Empty>
+            {filter === "Open & exceptions" && !q && all.length > 0 ? (
+              <>
+                No vacancies or ad exceptions right now.{" "}
+                <button className="link" onClick={() => choose("All units")}>
+                  See all {all.length} units
+                </button>
+              </>
+            ) : (
+              "No matching units"
+            )}
+          </Empty>
+        )}
+        {rows.map(({ p, channels }) => {
+          const unitAlert = channels.map((c) => alertFor(p, c)).find(Boolean);
+          return (
+            <section key={p.property_id} className="listing-unit">
+              <div className="listing-title">
+                <Thumb p={p} />
+                <div className="listing-lead">
+                  <div className="listing-price">
+                    <strong>
+                      {p.rent_amount ? money(p.rent_amount) + "/mo" : "Rent unset"}
+                    </strong>
+                    <span
+                      className={
+                        "listing-badge" + (unitAlert ? " alert" : !p.occupied ? " open" : "")
+                      }
+                    >
+                      {unitAlert ? `${unitAlert} ad` : status(p)}
+                    </span>
+                  </div>
+                  <b>{p.name}</b>
+                </div>
+                <button className="secondary" onClick={() => open("Track ad", p)}>
+                  <Plus />
+                  Track ad
+                </button>
+              </div>
+            {!p.occupied && !p.booked && p.rent_amount > 0 && (
+              <Pricing key={p.rent_amount} p={p} />
+            )}
+            <div className="channel">
+              <b>Glen</b>
+              <span>
+                {live(p)
+                  ? ageLabel(p.listed_days)
+                  : p.booked
+                  ? "Leased"
+                  : "Off"}
+              </span>
+              {!p.rent_amount ? (
+                <button
+                  className="link"
+                  onClick={() => open("Edit property", p)}
+                >
+                  Set rent
+                </button>
+              ) : (
+                !p.booked && (
+                  <button
+                    className="link"
+                    disabled={busy}
+                    onClick={() =>
+                      run(
+                        "market",
+                        { property: p.property_id, available: !live(p) },
+                        live(p) ? "Unlisted on Glen" : "Listed on Glen",
+                      )
+                    }
+                  >
+                    {live(p) ? "Unlist" : "List on Glen"}
+                  </button>
+                )
+              )}
+            </div>
+            {channels.map((c) => (
+              <div className="channel" key={c.channel}>
+                {c.url ? (
+                  <a href={c.url} target="_blank" rel="noreferrer">
+                    {c.channel} <ArrowUpRight size={13} />
+                  </a>
+                ) : (
+                  <b>{c.channel}</b>
+                )}
+                <span>
+                  {c.status === "Live"
+                    ? ageLabel(c.tracked_days, true)
+                    : c.status}
+                  <small>Checked {date(c.checked)}</small>
+                </span>
+                <button
+                  className="link"
+                  onClick={() => open("Update ad", { ...p, ad: c })}
+                >
+                  {alertFor(p, c) || "Manage"}
+                </button>
+              </div>
+            ))}
+            <Disclosure summary="Listing text & unit details" className="listingMore">
+              <div className="listingMoreActions">
+                <button
+                  aria-label={"Copy listing " + p.name}
+                  className="secondary"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(listing(p));
+                      toast("Listing copied");
+                    } catch {
+                      open("Listing text", { text: listing(p) });
+                    }
+                  }}
+                >
+                  <Copy />
+                  Copy listing text
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => open("Edit property", p)}
+                >
+                  Edit listing
+                </button>
+              </div>
+            </Disclosure>
+          </section>
+        );
+        })}
+      </div>
       {!complex && (
-        <details className="feed">
-          <summary>Partner inventory feed</summary>
+        <Disclosure summary="Partner inventory feed" className="feed">
           <p>
             Connect your own integration using GET {location.origin}
             /api/inventory with a bearer key. It includes all tracked external
@@ -222,89 +445,8 @@ export function Listings({
             </label>
           )}
           {message && <p role="alert">{message}</p>}
-        </details>
+        </Disclosure>
       )}
-      {!rows.length && <Empty>No matching units</Empty>}
-      {rows.map(({ p, channels }) => (
-        <section key={p.property_id} className="listing-unit">
-          <div className="listing-title">
-            <Thumb p={p} />
-            <button className="grow" onClick={() => open("Edit property", p)}>
-              <span>
-                <b>{p.name}</b>
-                <small>
-                  {p.rent_amount ? money(p.rent_amount) + "/mo" : "Rent unset"}{" "}
-                  · {status(p)} · Edit listing
-                </small>
-              </span>
-            </button>
-            <button
-              aria-label={"Copy listing " + p.name}
-              className="link"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(listing(p));
-                  toast("Listing copied");
-                } catch {
-                  open("Listing text", { text: listing(p) });
-                }
-              }}
-            >
-              <Copy />
-              Copy
-            </button>
-            <button className="secondary" onClick={() => open("Track ad", p)}>
-              <Plus />
-              Track ad
-            </button>
-          </div>
-          <div className="channel">
-            <b>Glen</b>
-            <span>{live(p) ? "Live" : p.booked ? "Leased" : "Off"}</span>
-            {!p.rent_amount ? (
-              <button className="link" onClick={() => open("Edit property", p)}>
-                Set rent
-              </button>
-            ) : (
-              !p.booked && (
-                <button
-                  className="link"
-                  disabled={busy}
-                  onClick={() =>
-                    run(
-                      "market",
-                      { property: p.property_id, available: !live(p) },
-                      live(p) ? "Unlisted on Glen" : "Listed on Glen",
-                    )
-                  }
-                >
-                  {live(p) ? "Unlist" : "List on Glen"}
-                </button>
-              )
-            )}
-          </div>
-          {channels.map((c) => (
-            <div className="channel" key={c.channel}>
-              {c.url ? (
-                <a href={c.url} target="_blank" rel="noreferrer">
-                  {c.channel} <ArrowUpRight size={13} />
-                </a>
-              ) : (
-                <b>{c.channel}</b>
-              )}
-              <span>
-                {c.status} · {date(c.checked)}
-              </span>
-              <button
-                className="link"
-                onClick={() => open("Update ad", { ...p, ad: c })}
-              >
-                {alertFor(p, c) || "Manage"}
-              </button>
-            </div>
-          ))}
-        </section>
-      ))}
     </>
   );
 }
@@ -368,10 +510,6 @@ export function ChannelForm({ item: p, run, busy }) {
             : "Listing details changed. Update the external ad before confirming."}
         </p>
       )}
-      <p>
-        This saves your tracking record. Confirm the ad on the platform first.
-        Connected feed partners can read these instructions.
-      </p>
       {(c?.url || links[platform]) && (
         <a href={c?.url || links[platform]} target="_blank" rel="noreferrer">
           Open {platform} ↗

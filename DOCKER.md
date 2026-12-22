@@ -30,7 +30,7 @@ Select **Explore host demo** at sign-in. Open the account menu and choose **Open
 
 ## Private access
 
-Use a dedicated database with migrations through 016. Stop all older instances before enabling private mode. Back up first and verify recovery in isolation. This build pins the private setting and the key digest at first private startup. Reverting the settings or supplying a different key prevents startup. Never run a legacy binary against a private database.
+Use a dedicated database with migrations through 017. Stop all older instances before enabling private mode. Back up first and verify recovery in isolation. This build pins the private setting and the key digest at first private startup. Reverting the settings or supplying a different key prevents startup. Never run a legacy binary against a private database.
 
 Set GLEN_PRIVATE=1, GLEN_DEMO=0 and PUBLIC_URL to the external HTTPS origin. Supply GLEN_MFA_KEY from a secret store. Generate it once with `openssl rand -base64 32` and back it up securely apart from the database. Do not put it in source control, tickets or chat. Do not regenerate on restart. Authenticator seeds are encrypted using this key. There is no automatic key rotation. HTTP origins are accepted only for localhost and 127.0.0.1 testing. Restrict direct access to the application port and use a trusted TLS proxy with rate limits.
 
@@ -51,7 +51,7 @@ Private mode disables open signup, demo sessions, the legacy gRPC server, /v1 an
 
 ## Migrations and backups
 
-New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 015_performance.sql, run only the 016_complexes.sql migration between backup and restart. Check that you can restore backups in isolation.
+New databases run all files under backend/migrations in filename order. For existing databases, stop writes and back up first. Apply only the missing migrations, in order, once. For an installation already on 016_complexes.sql, run only the 017_listing_age.sql migration between backup and restart. Check that you can restore backups in isolation.
 
 ```sh
 docker compose stop api
@@ -71,6 +71,7 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < back
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/014_reviews.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/015_performance.sql
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/016_complexes.sql
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U glen_user glen < backend/migrations/017_listing_age.sql
 docker compose up -d --build api
 ```
 

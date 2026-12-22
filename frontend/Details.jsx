@@ -1,19 +1,30 @@
 import ComplexForm from "./ComplexForm";
 import PropertyStart from "./PropertyStart";
 import TermActions from "./TermActions";
-import ImportRoll from "./ImportRoll";
+import ImportRoll from "./ImportRoll.jsx";
 import { BillForm } from "./Bills";
 import { ExpenseAccount } from "./Reports";
 import { PaymentDetails, paymentState } from "./Payments";
 import { ChannelForm } from "./Listings";
-import { PurchaseFields, Investment } from "./Investment";
-import React, { useState } from "react";
+import { PurchaseFields, Investment } from "./Investment.jsx";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  Bell,
+  Feather,
+  CalendarDays,
+  Search,
+  ArrowRight,
+  Building2,
+  UserRound,
   LogOut,
   ArrowLeftRight,
   Copy,
   Download,
   MessageSquare,
+  ChevronRight,
+  KeyRound,
+  ShieldCheck,
+  X,
 } from "lucide-react";
 import {
   Field,
@@ -43,6 +54,256 @@ function Info({ values }) {
     </dl>
   );
 }
+function CommandPalette({
+  host,
+  user,
+  data,
+  leases,
+  applications,
+  prop,
+  go,
+  open,
+  close,
+  askGlen,
+  openNotifications,
+}) {
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState(0);
+  const itemRefs = useRef([]);
+  const inputRef = useRef(null);
+
+  const raw = q.trim();
+  const term = raw.toLowerCase();
+  const match = (s) => s.toLowerCase().includes(term);
+  const pages = (
+    host
+      ? [
+          "Overview",
+          "Listings",
+          "Projections",
+          "Valuation",
+          "Properties",
+          "Tenants",
+          "Books",
+          "Expenses",
+        ]
+      : ["Find a home"]
+  )
+    .concat([
+      "Payments",
+      "Leases",
+      "Maintenance",
+      "Applications",
+      "Documents",
+      "Messages",
+      "Notifications",
+      "Settings",
+    ])
+    .filter(match);
+  const results = term
+    ? [
+        ...data.properties
+          .filter(
+            (a) =>
+              (host ? a.host_id === user : a.host_id !== user) &&
+              match(a.name + " " + a.city + " " + a.address_line1),
+          )
+          .map((a) => [a, a.name, a.city, "Property details"]),
+        ...leases
+          .filter((l) => match(l.tenant))
+          .map((l) => [l, l.tenant, prop(l).name, "Lease details"]),
+        ...applications
+          .filter((a) => match(a.name))
+          .map((a) => [
+            a,
+            a.name,
+            "Application · " + prop(a).name,
+            "Application",
+          ]),
+      ]
+    : [];
+  const visiblePages = term ? pages : pages.slice(0, 5);
+  const jump = (name) =>
+    name === "Settings"
+      ? open(name)
+      : name === "Notifications"
+      ? openNotifications()
+      : go(name);
+  const actions = [
+    () => askGlen(raw, Boolean(raw)),
+    ...results.map(([a, , , t]) => () => open(t, a)),
+    ...visiblePages.map((name) => () => jump(name)),
+  ];
+  const cursor = Math.min(pick, Math.max(0, actions.length - 1));
+
+  useEffect(() => {
+    const el = itemRefs.current[cursor];
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "nearest" });
+    }
+  }, [cursor]);
+
+  return (
+    <div className="finder paletteInner">
+      <div className="paletteHead">
+        <div className="queryBox">
+          <Search size={17} aria-hidden="true" />
+          <input
+            ref={inputRef}
+            autoFocus
+            role="combobox"
+            aria-label="Search or ask Glen"
+            aria-expanded="true"
+            aria-controls="palette-listbox"
+            aria-activedescendant={`palette-opt-${cursor}`}
+            placeholder="Search or ask Glen…"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPick(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setPick((i) => Math.min(actions.length - 1, i + 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setPick((i) => Math.max(0, i - 1));
+              } else if (e.key === "Enter" && actions[cursor]) {
+                e.preventDefault();
+                actions[cursor]();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                close();
+              }
+            }}
+          />
+          {q && (
+            <button
+              type="button"
+              className="paletteClear"
+              aria-label="Clear search"
+              onClick={() => {
+                setQ("");
+                setPick(0);
+                inputRef.current?.focus();
+              }}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          className="paletteClose"
+          aria-label="Close"
+          onClick={close}
+        >
+          <X size={16} />
+        </button>
+      </div>
+      <div id="palette-listbox" role="listbox" className="paletteList">
+        <div
+          id="palette-opt-0"
+          role="option"
+          aria-selected={cursor === 0}
+          ref={(el) => (itemRefs.current[0] = el)}
+          onMouseEnter={() => setPick(0)}
+          className={
+            "finderItem askItem" + (cursor === 0 ? " active" : "")
+          }
+        >
+          <Row
+            title={raw ? `Ask Glen: “${raw}”` : "Ask Glen"}
+            sub={
+              raw
+                ? "Ask the assistant about your records"
+                : host
+                ? "Rent, cash flow, bills, or valuation"
+                : "Payments, leases, or maintenance"
+            }
+            left={
+              <span className="rowIcon accent" aria-hidden="true">
+                <Feather size={16} />
+              </span>
+            }
+            right={cursor === 0 ? <kbd className="paletteKey">↵</kbd> : null}
+            onClick={() => askGlen(raw, Boolean(raw))}
+          />
+        </div>
+        {!!results.length && (
+          <div className="paletteGroup">
+            <h3>Matches</h3>
+            {results.map(([a, name, sub, t], i) => {
+              const idx = i + 1;
+              return (
+                <div
+                  key={i}
+                  id={`palette-opt-${idx}`}
+                  role="option"
+                  aria-selected={cursor === idx}
+                  ref={(el) => (itemRefs.current[idx] = el)}
+                  onMouseEnter={() => setPick(idx)}
+                  className={cursor === idx ? "finderItem active" : "finderItem"}
+                >
+                  <Row
+                    title={name}
+                    sub={sub}
+                    left={
+                      <span className="rowIcon" aria-hidden="true">
+                        {t === "Property details" ? (
+                          <Building2 size={15} />
+                        ) : (
+                          <UserRound size={15} />
+                        )}
+                      </span>
+                    }
+                    onClick={() => open(t, a)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {!!visiblePages.length && (
+          <div className="paletteGroup">
+            <h3>Go to</h3>
+            {visiblePages.map((name, i) => {
+              const idx = 1 + results.length + i;
+              return (
+                <div
+                  key={name}
+                  id={`palette-opt-${idx}`}
+                  role="option"
+                  aria-selected={cursor === idx}
+                  ref={(el) => (itemRefs.current[idx] = el)}
+                  onMouseEnter={() => setPick(idx)}
+                  className={cursor === idx ? "finderItem active" : "finderItem"}
+                >
+                  <Row
+                    title={name}
+                    left={
+                      <span className="rowIcon" aria-hidden="true">
+                        <ArrowRight size={15} />
+                      </span>
+                    }
+                    onClick={() => jump(name)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      <div className="paletteFoot" aria-hidden="true">
+        <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+        <span><kbd>↵</kbd> Select</span>
+        <span><kbd>Esc</kbd> Close</span>
+      </div>
+    </div>
+  );
+}
 export default function Details({
   data,
   props,
@@ -65,34 +326,38 @@ export default function Details({
   switchRole,
   setError,
   toast,
+  askGlen,
+  openNotifications,
   title,
   item: x,
 }) {
   const [q, setQ] = useState(""),
     [image, setImage] = useState(0);
+  const [pick, setPick] = useState(0);
   const p = prop(x),
     property = x.property_id,
     owner = p.host_id === user;
   const record = data.investments.find((i) => i.property_id === property);
   const act = (path, more, msg) => run(path, { property, ...more }, msg);
-  const submit = (label, fn) => (children) => (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        try {
-          let f = new FormData(e.target);
-          await fn(Object.fromEntries(f), f);
-        } catch (e) {
-          setError(e.message);
-        }
-      }}
-    >
-      {children}
-      <button disabled={busy} className="primary">
-        {busy ? "Saving…" : label}
-      </button>
-    </form>
-  );
+  const submit = (label, fn) => (children) =>
+    (
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          try {
+            let f = new FormData(e.target);
+            await fn(Object.fromEntries(f), f);
+          } catch (e) {
+            setError(e.message);
+          }
+        }}
+      >
+        {children}
+        <button disabled={busy} className="primary">
+          {busy ? "Saving…" : label}
+        </button>
+      </form>
+    );
   const approved = applications.filter((a) => a.status === "APPROVED");
   const mine = leases.filter((l) => l.property_id === property),
     app = applications.find((a) => a.property_id === property);
@@ -274,29 +539,28 @@ export default function Details({
     case "Account":
     case "Settings":
       return (
-        <>
-          <Info
-            values={{
-              Name: me.name,
-              Email: me.email,
-              Workspace: host ? "Host" : "Renter",
-              ...(config.private
-                ? { "Two-step verification": "Authenticator enabled" }
-                : {}),
-            }}
-          />
-          <button className="secondary" onClick={switchRole}>
-            <ArrowLeftRight />
-            Switch to {host ? "renter" : "host"} view
-          </button>
-          {config.demo && (
-            <>
-              <p>
-                Demo environment. Use fictional details only. Simulated payments
-                do not move money.
-              </p>
+        <div className="prefs">
+          <div className="profile">
+            <span className="avatar">{initial(me.name)}</span>
+            <div className="profileMeta">
+              <b>{me.name}</b>
+              <small>{me.email}</small>
+            </div>
+            <span className="rolePill">{host ? "Host" : "Renter"}</span>
+          </div>
+          <h3>{host ? "Host" : "Renter"} workspace</h3>
+          <div className="dialogGroup">
+            <button type="button" className="dialogRow" onClick={switchRole}>
+              <span className="rowIcon" aria-hidden="true">
+                <ArrowLeftRight size={16} />
+              </span>
+              <span className="grow">Switch to {host ? "renter" : "host"} view</span>
+              <ChevronRight size={15} className="rowChevron" aria-hidden="true" />
+            </button>
+            {config.demo && (
               <button
-                className="secondary"
+                type="button"
+                className="dialogRow"
                 onClick={() =>
                   login(
                     me.email.startsWith("demo@") ? "renter" : "demo",
@@ -305,38 +569,67 @@ export default function Details({
                   )
                 }
               >
-                Open {me.email.startsWith("demo@") ? "renter" : "host"} demo
+                <span className="rowIcon" aria-hidden="true">
+                  <UserRound size={16} />
+                </span>
+                <span className="grow">
+                  Open {me.email.startsWith("demo@") ? "renter" : "host"} demo
+                </span>
+                <ChevronRight size={15} className="rowChevron" aria-hidden="true" />
               </button>
-            </>
-          )}
+            )}
+          </div>
           {!me.email.endsWith("@demo.glen.invalid") && (
             <>
-              <button
-                className="secondary"
-                onClick={() => open("Change password")}
-              >
-                Change password
-              </button>
-              <button
-                className="secondary"
-                onClick={() => open("Recovery code")}
-              >
-                Recovery code
-              </button>
+              <h3>Security</h3>
+              <div className="dialogGroup">
+                {config.private && (
+                  <div className="dialogMetaRow">
+                    Two-step verification enabled
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="dialogRow"
+                  onClick={() => open("Change password")}
+                >
+                  <span className="rowIcon" aria-hidden="true">
+                    <KeyRound size={16} />
+                  </span>
+                  <span className="grow">Change password</span>
+                  <ChevronRight size={15} className="rowChevron" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="dialogRow"
+                  onClick={() => open("Recovery code")}
+                >
+                  <span className="rowIcon" aria-hidden="true">
+                    <ShieldCheck size={16} />
+                  </span>
+                  <span className="grow">Recovery code</span>
+                  <ChevronRight size={15} className="rowChevron" aria-hidden="true" />
+                </button>
+              </div>
             </>
           )}
-          <button
-            className="secondary"
-            onClick={async () => {
-              await api("logout", {});
-              localStorage.session = Date.now();
-              location.assign("/");
-            }}
-          >
-            <LogOut />
-            Sign out
-          </button>
-        </>
+          <div className="dialogGroup sessionGroup">
+            <button
+              type="button"
+              className="dialogRow dangerRow"
+              onClick={async () => {
+                await api("logout", {});
+                localStorage.session = Date.now();
+                location.assign("/");
+              }}
+            >
+              <span className="rowIcon danger" aria-hidden="true">
+                <LogOut size={16} />
+              </span>
+              <span className="grow">Sign out</span>
+            </button>
+          </div>
+        </div>
       );
     case "Change password":
       return submit("Change password", (v) => run("password", v))(
@@ -350,71 +643,94 @@ export default function Details({
           />
         </>,
       );
-    case "Search": {
-      const match = (s) => s.toLowerCase().includes(q.toLowerCase());
-      const found = [
-        ...data.properties
-          .filter(
-            (a) =>
-              (host ? a.host_id === user : a.host_id !== user) &&
-              match(a.name + " " + a.city + " " + a.address_line1),
-          )
-          .map((a) => [a, a.name, a.city, "Property details"]),
-        ...leases
-          .filter((l) => match(l.tenant))
-          .map((l) => [l, l.tenant, prop(l).name, "Lease details"]),
-        ...applications
-          .filter((a) => match(a.name))
-          .map((a) => [
-            a,
-            a.name,
-            "Application · " + prop(a).name,
-            "Application",
-          ]),
-      ];
+    case "Search":
       return (
-        <>
-          <input
-            autoFocus
-            placeholder="Search by name or address"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          {found.map(([a, name, sub, t], i) => (
-            <Row key={i} title={name} sub={sub} onClick={() => open(t, a)} />
-          ))}
-          {!found.length && <Empty>No results</Empty>}
-        </>
+        <CommandPalette
+          {...{
+            host,
+            user,
+            data,
+            leases,
+            applications,
+            prop,
+            go,
+            open,
+            close,
+            askGlen,
+            openNotifications,
+          }}
+        />
       );
-    }
     case "Notifications": {
       const expiring = leases.filter(
         (l) =>
           l.end_date >= today &&
           Date.parse(l.end_date) - Date.parse(today) <= 30 * 86400000,
       );
+      const fresh = (n) => x.unread?.includes(n.id);
       return (
-        <>
-          {expiring.map((l) => (
-            <Row
-              key={l.lease_id}
-              title={prop(l).name + " · Lease expiring"}
-              sub={date(l.end_date)}
-              onClick={() => open("Lease details", l)}
-            />
-          ))}
-          {data.notices.map((n) => (
-            <Row
-              key={n.id}
-              title={n.body}
-              sub={new Date(n.created).toLocaleString()}
-              onClick={() => go(n.page)}
-            />
-          ))}
-          {!expiring.length && !data.notices.length && (
-            <Empty>No notifications</Empty>
+        <div className="finder noticesDialog">
+          {!!expiring.length && (
+            <>
+              <h3>Leases ending within 30 days</h3>
+              <div className="dialogGroup">
+                {expiring
+                  .sort((a, b) => a.end_date.localeCompare(b.end_date))
+                  .map((l) => (
+                    <Row
+                      key={l.lease_id}
+                      left={
+                        <span className="rowIcon accent" aria-hidden="true">
+                          <CalendarDays size={15} />
+                        </span>
+                      }
+                      title={prop(l).name}
+                      sub={l.tenant + " · Ends " + date(l.end_date)}
+                      onClick={() => open("Lease details", l)}
+                    />
+                  ))}
+              </div>
+            </>
           )}
-        </>
+          {["New", "Earlier"].map((group, i) => {
+            const list = data.notices.filter((n) => !!fresh(n) === (i === 0));
+            return list.length ? (
+              <React.Fragment key={group}>
+                <h3>{group}</h3>
+                <div className="dialogGroup">
+                  {list.map((n) => (
+                    <Row
+                      key={n.id}
+                      left={
+                        <span
+                          className={i === 0 ? "rowIcon accent" : "rowIcon"}
+                          aria-hidden="true"
+                        >
+                          <Bell size={15} />
+                        </span>
+                      }
+                      title={n.body}
+                      sub={
+                        n.page +
+                        " · " +
+                        new Date(n.created).toLocaleString(undefined, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })
+                      }
+                      onClick={() => go(n.page)}
+                    />
+                  ))}
+                </div>
+              </React.Fragment>
+            ) : null;
+          })}
+          {!expiring.length && !data.notices.length && (
+            <Empty>
+              You're caught up. No upcoming lease deadlines or updates.
+            </Empty>
+          )}
+        </div>
       );
     }
     case "Track ad":

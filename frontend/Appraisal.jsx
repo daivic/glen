@@ -1,7 +1,7 @@
 import { validatedSales, parseSales, template } from "./comparable";
 import React, { useState } from "react";
 import { Plus, ArrowRight, Trash2 } from "lucide-react";
-import { date, money, today, download, Field, Amount, Empty } from "./common";
+import { Disclosure, date, money, today, download, Field, Amount, Empty } from "./common";
 import { rentRoll, appraise } from "./appraisal";
 import { monthAt } from "./finance";
 import "./multifamily.css";
@@ -34,7 +34,6 @@ export function Appraisal(ctx) {
             <option key={n}>{n}</option>
           ))}
         </select>
-        <small>Income approach · {date(today)}</small>
       </div>
       <Analysis key={building} {...ctx} building={building} />
     </>
@@ -50,6 +49,7 @@ function Analysis(ctx) {
     .filter(
       (e) =>
         roll.some((r) => r.p.property_id === e.property_id) &&
+        e.account !== "6000" &&
         e.incurred >= period + "-01" &&
         e.incurred < today.slice(0, 7) + "-01",
     )
@@ -65,6 +65,7 @@ function Analysis(ctx) {
   );
   const [recordedKey, bump] = useState(0);
   const [adding, toggle] = useState(false),
+    [salesOpen, setSalesOpen] = useState(false),
     [error, warn] = useState("");
   const missing = roll.filter((r) => !r.rent);
   if (missing.length)
@@ -102,6 +103,8 @@ function Analysis(ctx) {
       "cap",
     ]);
   const dirty = !saved || signature(model) !== signature(saved.model);
+  const saveModel = () =>
+    run("model", { building, model }, "Valuation inputs saved");
   function add(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
@@ -137,16 +140,15 @@ function Analysis(ctx) {
             {a.value
               ? usd(a.low) + " – " + usd(a.high) + " sensitivity range"
               : !model.cost
-                ? "Enter annual operating costs."
-                : a.noi <= 0
-                  ? "A positive NOI is needed."
-                  : "Add comparable sales or a market cap rate."}
+              ? "Enter annual operating costs."
+              : a.noi <= 0
+              ? "A positive NOI is needed."
+              : "Add comparable sales or a market cap rate."}
           </p>
         </div>
         {[
-          ["Annual NOI", usd(a.noi)],
+          ["Annual operating income", usd(a.noi)],
           ["Cap rate", a.cap ? a.cap.toFixed(2) + "%" : "—"],
-          ["Per unit", a.value ? usd(a.value / roll.length) : "—"],
         ].map(([name, val]) => (
           <div key={name}>
             <span>{name}</span>
@@ -154,14 +156,207 @@ function Analysis(ctx) {
           </div>
         ))}
       </section>
-      <div className="building-grid">
-        <div>
+      <form
+        className="assumptions"
+        onSubmit={(e) => {
+          e.preventDefault();
+          saveModel();
+        }}
+      >
+        <h2>Core inputs</h2>
+        <div className="pair">
+          {[
+            ["loss", "Vacancy & loss (%)"],
+            ["other", "Other income ($/yr)"],
+            ["cost", "Operating costs ($/yr)"],
+            ["fallback", "Fallback cap (%)"],
+          ].map(([k, label]) => (
+            <label key={k}>
+              {label}
+              <input
+                type="number"
+                name={k}
+                min={k === "cost" ? 0.01 : 0}
+                max={["loss", "fallback"].includes(k) ? 100 : 1e12}
+                step=".01"
+                required
+                defaultValue={model[k]}
+                key={k === "cost" ? recordedKey : undefined}
+                placeholder="0"
+                onChange={(e) => set({ ...model, [k]: +e.target.value || 0 })}
+              />
+            </label>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            set({ ...model, cost: Math.round(recorded * 100) / 100 });
+            bump(recordedKey + 1);
+          }}
+        >
+          Use recorded expenses · {money(Math.round(recorded * 100) / 100)}
+        </button>
+        <div className="saveBar">
+          <button className="primary" disabled={busy || !dirty}>
+            {busy ? "Saving…" : "Save assumptions & sales"}
+          </button>
+          <small>
+            {dirty ? "Unsaved changes" : "Saved · " + date(saved?.updated)}
+          </small>
+        </div>
+      </form>
+      <Disclosure
+        summary="Comparable sales"
+        meta={
+          `${a.count} eligible` +
+          (model.sales.length !== a.count
+            ? ` (${model.sales.length} total)`
+            : !a.count
+            ? " · Add sales to set cap rate"
+            : "")
+        }
+        open={salesOpen || adding}
+        onToggle={(e) => setSalesOpen(e.currentTarget.open)}
+      >
           <div className="between">
-            <h2>Rent roll</h2>
-            <small>
-              {leased.length} of {roll.length} leased
-            </small>
+            <p>
+              {a.count} eligible sales.{" "}
+              {a.salesValue
+                ? "At comparable prices per unit, the complex would be worth " +
+                  usd(a.salesValue) +
+                  ". "
+                : ""}
+              {a.count < 3 ? "Limited evidence. Verify the rate locally. " : ""}
+              Use sales of similar buildings in the same submarket. Demo sales
+              are fictional.
+            </p>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                toggle(!adding);
+                warn("");
+              }}
+            >
+              <Plus />
+              {adding ? "Cancel" : "Add sale"}
+            </button>
           </div>
+          {error && <p role="alert">{error}</p>}
+          {adding && (
+            <form className="sale-form" onSubmit={add}>
+              <Field name="label" label="Address or source" maxLength={160} />
+              <Field type="date" name="sold" label="Sold on" max={today} />
+              <Field name="units" type="number" min="1" label="Units" />
+              <Field
+                name="miles"
+                type="number"
+                min="0"
+                step=".01"
+                label="Distance (mi)"
+              />
+              <Amount name="price" label="Sale price ($)" />
+              <Amount name="noi" label="Annual NOI ($)" optional />
+              <Field
+                type="number"
+                name="cap"
+                label="Or cap rate (%)"
+                min=".01"
+                step=".01"
+                max="100"
+                optional
+              />
+              <button className="secondary">Include sale</button>
+            </form>
+          )}
+          {a.rows.map((r, j) => (
+            <div className="comp-line" key={j}>
+              <div>
+                <b>{r.label}</b>
+                <small>
+                  {date(r.sold)} · {r.units} units · {r.miles} mi ·{" "}
+                  {usd(r.price)}
+                </small>
+              </div>
+              <div>
+                <b>{r.rate.toFixed(2)}%</b>
+                <small>
+                  {r.weight ? (r.cap ? "Reported" : "From NOI") : "Excluded"}
+                </small>
+              </div>
+              <button
+                type="button"
+                aria-label={"Remove " + r.label}
+                onClick={() =>
+                  set({
+                    ...model,
+                    sales: model.sales.filter((_, idx) => idx !== j),
+                  })
+                }
+              >
+                <Trash2 />
+              </button>
+            </div>
+          ))}
+          {dirty && (
+            <div className="between salesSave">
+              <small>Unsaved sales or input changes.</small>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={saveModel}
+              >
+                {busy ? "Saving…" : "Save changes"}
+              </button>
+            </div>
+          )}
+          <Disclosure summary="Import sales from CSV" className="comp-import">
+            <p>
+              Use one row per sale. Enter dates as YYYY-MM-DD, distance in miles
+              and either annual NOI or a cap rate in percentage points. Review
+              imported sales and save your changes.
+            </p>
+            <button
+              type="button"
+              className="link"
+              onClick={() =>
+                download(
+                  new Blob([template], { type: "text/csv" }),
+                  "comparable-sales.csv",
+                )
+              }
+            >
+              Download template
+            </button>
+            <input
+              aria-label="Import sales CSV"
+              type="file"
+              accept=".csv"
+              onChange={upload}
+            />
+          </Disclosure>
+      </Disclosure>
+      <Disclosure summary="Annual income math">
+          {[
+            ["Potential rent", a.gross],
+            ["Vacancy and credit loss", -a.loss],
+            ["Other income", model.other],
+            ["Operating costs", -model.cost],
+            ["Net operating income", a.noi],
+          ].map(([label, val]) => (
+            <div className="between" key={label}>
+              <span>{label}</span>
+              <b>{usd(val)}</b>
+            </div>
+          ))}
+      </Disclosure>
+      <Disclosure
+        summary="Rent roll"
+        meta={`${leased.length} of ${roll.length} leased`}
+      >
           {roll.map((r) => (
             <button
               className="rent-line"
@@ -174,6 +369,7 @@ function Analysis(ctx) {
             </button>
           ))}
           <button
+            type="button"
             className="link"
             onClick={() => {
               const { city, state, zip_code, address_line1 } = roll[0].p;
@@ -196,187 +392,19 @@ function Analysis(ctx) {
             <b>Potential monthly rent</b>
             <b>{money(a.gross / 12)}</b>
           </div>
-          <h2>Annual income</h2>
-          {[
-            ["Potential rent", a.gross],
-            ["Vacancy and credit loss", -a.loss],
-            ["Other income", model.other],
-            ["Operating costs", -model.cost],
-            ["Net operating income", a.noi],
-          ].map(([label, val]) => (
-            <div className="between" key={label}>
-              <span>{label}</span>
-              <b>{usd(val)}</b>
-            </div>
-          ))}
-        </div>
-        <form
-          className="assumptions"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run("model", { building, model }, "Valuation inputs saved");
-          }}
-        >
-          <h2>Assumptions</h2>
-          <div className="pair">
-            {[
-              ["loss", "Vacancy & loss (%)"],
-              ["other", "Other income ($/yr)"],
-              ["cost", "Operating costs ($/yr)"],
-              ["fallback", "Fallback cap (%)"],
-            ].map(([k, label]) => (
-              <label key={k}>
-                {label}
-                <input
-                  type="number"
-                  name={k}
-                  min={k === "cost" ? 0.01 : 0}
-                  max={["loss", "fallback"].includes(k) ? 100 : 1e12}
-                  step=".01"
-                  required
-                  defaultValue={model[k]}
-                  key={k === "cost" ? recordedKey : undefined}
-                  placeholder="0"
-                  onChange={(e) => set({ ...model, [k]: +e.target.value })}
-                />
-              </label>
-            ))}
-          </div>
-          <small>
-            Include taxes, insurance, management, maintenance and utilities.
-            Exclude loan payments, depreciation and capital projects.
-          </small>
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              set({ ...model, cost: Math.round(recorded * 100) / 100 });
-              bump(recordedKey + 1);
-            }}
-          >
-            Use recorded expenses · {money(Math.round(recorded * 100) / 100)}
-          </button>
-          <small>
-            Previous 12 full months. Review for missing costs and non-operating
-            entries. Fallback cap applies only without eligible sales.
-          </small>
-          <button className="primary" disabled={busy || !dirty}>
-            {busy ? "Saving…" : "Save assumptions & sales"}
-          </button>
-          <small>
-            {dirty
-              ? "Unsaved scenario · Save before switching buildings."
-              : "Saved · " + date(saved?.updated) + "."}{" "}
-            Estimates do not replace recorded valuations.
-          </small>
-        </form>
-      </div>
-      <div className="between">
-        <h2>Comparable sales</h2>
-        <button
-          className="secondary"
-          onClick={() => {
-            toggle(!adding);
-            warn("");
-          }}
-        >
-          <Plus />
-          {adding ? "Cancel" : "Add sale"}
-        </button>
-      </div>
-      <details className="comp-import">
-        <summary>Import sales from CSV</summary>
+      </Disclosure>
+      <Disclosure summary="How Glen estimates value">
         <p>
-          Use one row per sale. Enter dates as YYYY-MM-DD, distance in miles and
-          either annual NOI or a cap rate in percentage points. Review imported
-          sales and save the assumptions above.
+          Operating costs should include taxes, insurance, management,
+          maintenance and utilities, and exclude loan payments, depreciation and
+          capital projects. Recorded expenses cover the previous 12 full months.
+          The fallback cap rate applies only when no eligible comparable sales
+          are included. Estimates do not replace recorded valuations.
         </p>
-        <button
-          className="link"
-          onClick={() =>
-            download(
-              new Blob([template], { type: "text/csv" }),
-              "comparable-sales.csv",
-            )
-          }
-        >
-          Download template
-        </button>
-        <input
-          aria-label="Import sales CSV"
-          type="file"
-          accept=".csv"
-          onChange={upload}
-        />
-      </details>
-      {error && <p role="alert">{error}</p>}
-      {adding && (
-        <form className="sale-form" onSubmit={add}>
-          <Field name="label" label="Address or source" maxLength={160} />
-          <Field type="date" name="sold" label="Sold on" max={today} />
-          <Field name="units" type="number" min="1" label="Units" />
-          <Field
-            name="miles"
-            type="number"
-            min="0"
-            step=".01"
-            label="Distance (mi)"
-          />
-          <Amount name="price" label="Sale price ($)" />
-          <Amount name="noi" label="Annual NOI ($)" optional />
-          <Field
-            type="number"
-            name="cap"
-            label="Or cap rate (%)"
-            min=".01"
-            step=".01"
-            max="100"
-            optional
-          />
-          <button className="secondary">Include sale</button>
-        </form>
-      )}
-      {a.rows.map((r, j) => (
-        <div className="comp-line" key={j}>
-          <div>
-            <b>{r.label}</b>
-            <small>
-              {date(r.sold)} · {r.units} units · {r.miles} mi · {usd(r.price)}
-            </small>
-          </div>
-          <div>
-            <b>{r.rate.toFixed(2)}%</b>
-            <small>
-              {r.weight ? (r.cap ? "Reported" : "From NOI") : "Excluded"}
-            </small>
-          </div>
-          <button
-            aria-label={"Remove " + r.label}
-            onClick={() =>
-              set({
-                ...model,
-                sales: model.sales.filter((_, idx) => idx !== j),
-              })
-            }
-          >
-            <Trash2 />
-          </button>
-        </div>
-      ))}
-      <p>
-        {a.count} eligible sales.{" "}
-        {a.salesValue
-          ? "At comparable prices per unit, the complex would be worth " +
-            usd(a.salesValue) +
-            ". "
-          : ""}
-        {a.count < 3 ? "Limited evidence. Verify the rate locally. " : ""}Use
-        sales of similar buildings in the same submarket. Demo sales are
-        fictional.
-      </p>
-      <details>
-        <summary>How Glen estimates value</summary>
         <p>
+          {a.value
+            ? `Estimated value per unit: ${usd(a.value / roll.length)}. `
+            : ""}
           Potential rent combines active leases with asking rents for vacant
           units. Glen subtracts expected vacancy and credit losses, adds other
           income and deducts operating costs. Dividing that stabilized NOI by
@@ -400,7 +428,7 @@ function Analysis(ctx) {
             appraisal or statistical confidence interval.
           </p>
         )}
-      </details>
+      </Disclosure>
     </div>
   );
 }

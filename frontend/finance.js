@@ -23,10 +23,14 @@ export function forecast(
   base,
   { renew = 80, growth = 0, cost = 0, horizon = 12 } = {},
 ) {
+  const operating = {
+    ...ctx,
+    expenses: ctx.expenses.filter((e) => e.account !== "6000"),
+  };
   const baseline =
     Array.from(
       { length: 6 },
-      (_, i) => statement(ctx, monthAt(base, -i - 1)).spent,
+      (_, i) => statement(operating, monthAt(base, -i - 1)).spent,
     ).reduce((a, b) => a + b, 0) / 6;
   return Array.from({ length: horizon }, (_, i) => {
     const key = monthAt(base, i + 1);

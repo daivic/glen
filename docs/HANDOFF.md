@@ -6,6 +6,10 @@ The feature branch contains the MVP. Its source and the deployment are separate.
 
 The private pilot is a nine-unit apartment scenario with synthetic residents and finances. Its owner-specific fixture and correspondence stay outside Git. Use the generic synthetic fixture described in DOCKER.md on a fresh database. Do not infer the pilot's actual occupancy, rent, acquisition basis or debt from either demo. AppFolio remains the official system until parallel close succeeds.
 
+## Owner overview and listing age
+
+The Overview reads posted cash legs of the owner journal, not scheduled debt or unpaid bills. See `frontend/owner.js` for the account mapping. Use account 5000 and a repair-linked bill for reporter attribution. Projections exclude mortgage interest. Migration 017 tracks continuous Glen availability and external Live status, not actual external publication. `/api/state` returns owner-only `listed_days` and `tracked_days`; existing live runs remain unknown until relisted. Apply 017 before deploying this API.
+
 ## Complex workspace
 
 Migration 016 backfills complexes from the existing owner and building pairs. The first unit by label supplies a default address. Multi-address sites retain individual street addresses. The register_complex trigger covers imports and individually assigned apartments. A complex is visible while it has members. Membership still joins on host and building name. Changing a unit’s complex field reassigns it. Do not use this to rename a site.
@@ -16,7 +20,7 @@ Migration 016 backfills complexes from the existing owner and building pairs. Th
 
 ## Local verification
 
-Use Node 24, Go 1.24.1 or newer, PostgreSQL 15, Poppler, Tesseract English and Chromium. Install frontend dependencies with npm ci. Compose builds the web bundle into the API image. For a native test run use a separate disposable UTC database with migrations 001–016, no demo, private mode off and no live provider credentials. Supply DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, and GLEN_TEST_DSN in the test environment. See README and DOCKER for database setup. Run these from the repository root in separate terminals as appropriate.
+Use Node 24, Go 1.24.1 or newer, PostgreSQL 15, Poppler, Tesseract English and Chromium. Install frontend dependencies with npm ci. Compose builds the web bundle into the API image. For a native test run use a separate disposable UTC database with migrations 001–017, no demo, private mode off and no live provider credentials. Supply DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, and GLEN_TEST_DSN in the test environment. See README and DOCKER for database setup. Run these from the repository root in separate terminals as appropriate.
 
 ```sh
 (cd frontend && npm ci && npm run build && node --test *.test.js)

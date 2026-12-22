@@ -28,8 +28,11 @@ header {
   height: 82px;
   padding: 0 15px;
 }
-.logo img {
-  width: 108px;
+.logo img,
+.logo svg {
+  width: 132px;
+  height: auto;
+  max-width: 100%;
   display: block;
 }
 header {
@@ -525,13 +528,16 @@ th:first-child {
   height: auto;
   padding: 0;
   margin: 0 0 12px;
+  color: var(--terracotta);
 }
 .empty .logo {
   margin: auto;
 }
 .auth .logo img,
-.empty .logo img {
-  width: 112px;
+.empty .logo img,
+.auth .logo svg,
+.empty .logo svg {
+  width: 136px;
 }
 .auth .link {
   font-size: 13px;
@@ -674,13 +680,17 @@ th:first-child {
 .ai form button.primary {
   padding: 10px;
 }
-@media (max-height: 850px) {
+@media (max-height: 960px) {
   .caption,
   .caption:first-child {
-    margin-block: 16px 7px;
+    margin-block: 12px 5px;
+  }
+  .caption:first-child {
+    margin-top: 8px;
   }
   nav button {
-    height: 34px;
+    height: 33px;
+    margin-bottom: 2px;
   }
   .landscape {
     min-height: 0;
@@ -732,8 +742,9 @@ th:first-child {
     height: 56px;
     padding: 0;
   }
-  .brand-mobile img {
-    width: clamp(74px, 22vw, 88px);
+  .brand-mobile img,
+  .brand-mobile svg {
+    width: clamp(90px, 26vw, 108px);
   }
   article {
     min-height: calc(100dvh - 68px);
@@ -790,7 +801,6 @@ th:first-child {
   h2 {
     font-size: 21px;
   }
-  .search span,
   .accountname,
   .ask span,
   .auth .art {
@@ -907,10 +917,6 @@ th:first-child {
   margin: 10px 0;
   padding-left: 12px;
   line-height: 1.6;
-}
-.auth .demo-note {
-  text-align: center;
-  margin: 5px 0 -13px;
 }
 .stream,
 .threads {

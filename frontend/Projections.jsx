@@ -1,19 +1,12 @@
-import { Growth } from "./Investment";
+import { Growth } from "./Investment.jsx";
 import React, { useState } from "react";
 import { Download } from "lucide-react";
-import { money, month, download } from "./common";
+import { Disclosure, money, month, download } from "./common";
 import { forecast, label } from "./finance";
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  Bar,
-  Line,
-  Tooltip,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-} from "recharts";
+import { AnalyticsChart, MetricTabs } from "./Analytics.jsx";
+
 export function Projections(ctx) {
+  const [view, change] = useState("signed");
   const [scenario, set] = useState({
       renew: 80,
       growth: 0,
@@ -40,7 +33,7 @@ export function Projections(ctx) {
     "Scheduled rent",
     "Renewal estimate",
     "Expenses",
-    "Net cash flow",
+    "Net before debt",
   ];
   const csv = () =>
     download(
@@ -54,9 +47,13 @@ export function Projections(ctx) {
       ),
       "forecast.csv",
     );
+  const rangeText = `${label(rows[0].key, true)} – ${label(rows.at(-1).key, true)}`;
+  const basisText =
+    view === "signed" ? "Scheduled unpaid rent" : "Before debt";
+
   return (
     <div className="projection">
-      <div className="tools">
+      <div className="tools projTools">
         <select
           aria-label="Property"
           value={unit}
@@ -69,80 +66,61 @@ export function Projections(ctx) {
             </option>
           ))}
         </select>
-        <select
-          aria-label="Horizon"
-          value={scenario.horizon}
-          onChange={(e) => set({ ...scenario, horizon: +e.target.value })}
-        >
-          {[3, 6, 12, 24].map((x) => (
-            <option value={x} key={x}>
-              {x} months
-            </option>
-          ))}
-        </select>
-        <button className="secondary" onClick={csv}>
-          <Download />
-          Export
-        </button>
+        <div className="toolPair">
+          <select
+            aria-label="Horizon"
+            value={scenario.horizon}
+            onChange={(e) => set({ ...scenario, horizon: +e.target.value })}
+          >
+            {[3, 6, 12, 24].map((x) => (
+              <option value={x} key={x}>
+                {x} months
+              </option>
+            ))}
+          </select>
+          <button type="button" className="secondary" onClick={csv}>
+            <Download size={15} />
+            Export
+          </button>
+        </div>
       </div>
       <section className="forecast">
-        <div className="panel">
-          <p>Projected net cash flow</p>
-          <strong>{money(totals("net"))}</strong>
-          <small>
-            {label(rows[0].key, true)} – {label(rows.at(-1).key, true)}
-          </small>
-          <div className="legend">
-            <span>
-              <i />
-              Scheduled
-            </span>
-            <span>
-              <i style={{ background: "#dfac89" }} />
-              Renewals
-            </span>
-            <span>
-              <i style={{ background: "#647052" }} />
-              Net
-            </span>
-          </div>
-          <div className="chart">
-            <ResponsiveContainer>
-              <ComposedChart data={rows}>
-                <CartesianGrid vertical={false} stroke="#ebe5de" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} />
-                <YAxis
-                  tickFormatter={(n) => "$" + n / 1000 + "k"}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip formatter={money} />
-                <Bar
-                  dataKey="signed"
-                  name="Scheduled"
-                  fill="#b44e2b"
-                  stackId="a"
-                />
-                <Bar
-                  dataKey="renewal"
-                  name="Renewals"
-                  fill="#dfac89"
-                  stackId="a"
-                />
-                <Line
-                  dataKey="net"
-                  name="Net"
-                  strokeWidth={3}
-                  stroke="#647052"
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
+        <div className="panel analyticsCard">
+          <MetricTabs
+            tabs={[
+              ["signed", "Scheduled rent"],
+              ["net", "Projected net"],
+            ]}
+            value={view}
+            onChange={change}
+            ariaLabel="Projection metric"
+          />
+          <strong>{money(totals(view))}</strong>
+          <p>
+            {rangeText} · {basisText}
+          </p>
+          <AnalyticsChart
+            data={rows}
+            dataKey={view}
+            metricLabel={
+              view === "signed" ? "Scheduled rent" : "Net before debt"
+            }
+            positiveColor={view === "signed" ? "#b6552d" : "#627251"}
+            ariaLabel={`Monthly ${view === "signed" ? "scheduled rent" : "projected net before debt"} from ${rangeText}.`}
+          />
         </div>
-        <div className="panel inputs">
+      </section>
+      <Disclosure
+        summary="Adjust projection assumptions"
+        onToggle={(e) => {
+          if (e.currentTarget.open) change("net");
+        }}
+      >
+        <div className="inputs">
           <div className="between">
             <h2>Assumptions</h2>
             <button
+              type="button"
               className="link"
               onClick={() =>
                 set({ ...scenario, renew: 80, growth: 0, cost: 0 })
@@ -167,54 +145,62 @@ export function Projections(ctx) {
                 min={min}
                 max={max}
                 value={scenario[k]}
-                onChange={(e) => set({ ...scenario, [k]: +e.target.value })}
+                onChange={(e) => {
+                  change("net");
+                  set({ ...scenario, [k]: +e.target.value });
+                }}
               />
             </label>
           ))}
         </div>
-      </section>
-      <p className="explain">
-        Scheduled rent includes unpaid installments from next month.
-        Month-to-month leases assume continued occupancy until a move-out is
-        recorded. Renewals assume continued occupancy after expiration at the
-        probability above. Expenses use the previous six full months, including
-        months without entries. Deposits, arrears and new listings are excluded.
-      </p>
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr>
-              {headings.map((h) => (
-                <th key={h}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.key}>
-                <td>{label(r.key, true)}</td>
-                {columns.map((k) => (
-                  <td key={k}>{money(r[k])}</td>
+        <p className="explain">
+          Scheduled rent includes unpaid installments from next month.
+          Month-to-month leases assume continued occupancy until a move-out is
+          recorded. Renewals assume continued occupancy after expiration at the
+          probability above. Operating expenses exclude mortgage interest and
+          use the previous six full months, including months without entries.
+          Deposits, arrears and new listings are excluded.
+        </p>
+      </Disclosure>
+      <Disclosure summary="Monthly breakdown">
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                {headings.map((h) => (
+                  <th key={h}>{h}</th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td>Total</td>
-              {columns.map((k) => (
-                <td key={k}>{money(totals(k))}</td>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.key}>
+                  <td>{label(r.key, true)}</td>
+                  {columns.map((k) => (
+                    <td key={k}>{money(r[k])}</td>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <Growth
-        records={relevant(ctx.data.investments)}
-        prop={ctx.prop}
-        open={ctx.open}
-        horizon={scenario.horizon}
-      />
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Total</td>
+                {columns.map((k) => (
+                  <td key={k}>{money(totals(k))}</td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </Disclosure>
+      <Disclosure summary="Property value & equity">
+        <Growth
+          records={relevant(ctx.data.investments)}
+          prop={ctx.prop}
+          open={ctx.open}
+          horizon={scenario.horizon}
+        />
+      </Disclosure>
     </div>
   );
 }

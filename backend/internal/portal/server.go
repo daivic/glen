@@ -270,11 +270,11 @@ var queries = map[string]string{
 	"groups":       "select g.property_id,g.building,g.unit,c.id as complex_id from unit_groups g join complexes c using(host_id,building) where g.host_id=$1 order by g.building,g.unit",
 	"models":       "select building,model,updated from building_models where host_id=$1",
 	"distribution": "select created from inventory_keys where host_id=$1",
-	"channels":     `select c.property_id,c.channel,c.status,c.url,c.checked,c.snapshot<>` + listingContent + ` as stale from listing_channels c join rentals r using(property_id) where r.host_id=$1 order by c.channel`,
+	"channels":     `select c.property_id,c.channel,c.status,c.url,c.checked,current_date-c.tracked_live_since as tracked_days,c.snapshot<>` + listingContent + ` as stale from listing_channels c join rentals r using(property_id) where r.host_id=$1 order by c.channel`,
 	"investments":  `select i.*,coalesce((select json_agg(v order by valued) from valuations v where v.property_id=i.property_id),'[]') as history from investments i join properties using(property_id) where host_id=$1`,
 	"files":        "select id,property_id,name,category,created,octet_length(content) bytes,left(extracted,4000) preview from files where owner_id=$1 order by created desc",
 	"me":           "select user_id,name,email,phone_number,current_date as today from users join people using(user_id) where user_id=$1",
-	"properties": `select * from rentals p where host_id=$1 or (is_available and not booked)
+	"properties": `select p.*,case when p.host_id=$1 then current_date-(select listed_since from properties where property_id=p.property_id) end as listed_days from rentals p where host_id=$1 or (is_available and not booked)
  or exists(select from applications a where a.property_id=p.property_id and guest_id=$1)
  or exists(select from leases l where l.property_id=p.property_id and guest_id=$1)
  or exists(select from messages m where m.property_id=p.property_id and $1 in(sender_id,receiver_id))

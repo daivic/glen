@@ -2,7 +2,7 @@ import Enrollment, { AuthenticatorField } from "./Enrollment";
 import { Payments, events } from "./Payments";
 import Books from "./Books";
 import { BookOpen } from "lucide-react";
-import { Appraisal } from "./Appraisal";
+import { Appraisal } from "./Appraisal.jsx";
 import { Listings } from "./Listings";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -38,6 +38,7 @@ import "@fontsource-variable/inter/index.css";
 import "./style.css";
 import "@fontsource-variable/source-serif-4/index.css";
 import "./earth.css";
+import "./owner.css";
 import { Documents } from "./Documents";
 import { Projections } from "./Projections";
 import { Assistant } from "./Assistant";
@@ -82,6 +83,7 @@ const icons = {
   Expenses: ReceiptText,
   Maintenance: Wrench,
   Messages: MessageSquare,
+  Notifications: Bell,
 };
 const create = {
   Tenants: "Invite tenant",
@@ -301,8 +303,8 @@ function App() {
           {config?.private
             ? "Set up private access"
             : register
-              ? "Already registered? Sign in"
-              : "Create an account"}
+            ? "Already registered? Sign in"
+            : "Create an account"}
         </button>
         {!register && (
           <button
@@ -315,11 +317,6 @@ function App() {
           >
             Reset with recovery code
           </button>
-        )}
-        {config?.demo && (
-          <small className="demo-note">
-            Preview workspace · Use fictional details only.
-          </small>
         )}
         {config?.demo && (
           <button
@@ -347,6 +344,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   const home = host ? "Overview" : "Find a home";
   const [assistant, showAssistant] = useState(false);
   const [dialogue, setDialogue] = useState([]);
+  const [prompt, setPrompt] = useState(null);
   const [rentOnly, setRentOnly] = useState(false);
   const [page, setPage] = useState(
       params.has("payment") ? "Payments" : initialComplex ? "Properties" : home,
@@ -410,6 +408,18 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     setMenu(false);
     showAssistant(false);
   }
+  function askGlen(text = "", submit = false) {
+    close();
+    setMenu(false);
+    setPrompt(text ? { text, submit, id: Date.now() } : null);
+    showAssistant(true);
+  }
+  function openNotifications() {
+    open("Notifications", { unread: unread.map((n) => n.id) });
+    api("seen", {})
+      .then(refresh)
+      .catch((e) => setError(e.message));
+  }
   function close() {
     setModal(null);
     setError("");
@@ -434,16 +444,16 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         ["Due month", "Paid", "Unpaid"].includes(f)
         ? selected
         : p === "Payments" && f === "All"
-          ? month
-          : "All dates",
+        ? month
+        : "All dates",
     );
     setPage(p);
     setFilter(
       f === "Due month"
         ? "All"
         : f === "Paid" && page === "Overview"
-          ? "Collected"
-          : f,
+        ? "Collected"
+        : f,
     );
     setMenu(false);
     setSearch("");
@@ -553,18 +563,18 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           "Leases",
         ],
         ["Payments", "Books", "Expenses", "Projections", "Valuation"],
-        ["Maintenance", "Messages", "Documents"],
+        ["Maintenance", "Messages", "Notifications", "Documents"],
       ]
     : [
         ["Find a home", "Applications", "Leases"],
         ["Payments"],
-        ["Maintenance", "Messages", "Documents"],
+        ["Maintenance", "Messages", "Notifications", "Documents"],
       ];
   const action = activeComplex
     ? "Add unit"
     : !host && page === "Leases"
-      ? null
-      : create[page];
+    ? null
+    : create[page];
   const matches = (...values) =>
     values.join(" ").toLowerCase().includes(search.toLowerCase());
   const context = {
@@ -595,6 +605,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     switchRole,
     setError,
     toast: setToast,
+    askGlen,
+    openNotifications,
   };
   const periodKey = (x) => x.incurred || x.paid_on || x.payment_date;
   const rows = (
@@ -614,8 +626,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           ? x.start_date > today
             ? "Upcoming"
             : x.end_date < today
-              ? "Expired"
-              : "Active"
+            ? "Expired"
+            : "Active"
           : x.status || status(p);
       return { x, p, state };
     })
@@ -695,30 +707,64 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                     key === "Applications" && host
                       ? pending.length
                       : key === "Messages"
-                        ? messages.filter(
-                            (m) => m.receiver_id === user && !m.is_read,
-                          ).length
-                        : 0;
+                      ? messages.filter(
+                          (m) => m.receiver_id === user && !m.is_read,
+                        ).length
+                      : key === "Notifications"
+                      ? unread.length
+                      : 0,
+                  reminder =
+                    key === "Notifications" && n === 0 && reminders.length > 0;
                 return (
                   <button
                     key={key}
-                    className={page === key ? "active" : ""}
-                    onClick={() => go(key)}
+                    className={
+                      page === key || (key === "Notifications" && modal?.title === "Notifications")
+                        ? "active"
+                        : ""
+                    }
+                    onClick={() =>
+                      key === "Notifications" ? openNotifications() : go(key)
+                    }
                   >
                     <Icon />
                     {key}
-                    {n > 0 && <em>{n}</em>}
+                    {n > 0 ? (
+                      <em>{n}</em>
+                    ) : (
+                      reminder && (
+                        <i
+                          className="navDot"
+                          title="Leases ending within 30 days"
+                          aria-label="Leases ending within 30 days"
+                        />
+                      )
+                    )}
                   </button>
                 );
               })}
             </React.Fragment>
           ))}
         </nav>
-        <div className="landscape" />
         <div className="bottom">
-          <button onClick={() => open("Settings")}>
+          <button
+            className="sideAccount"
+            aria-label="Account"
+            onClick={() => open("Account")}
+          >
+            <span className="avatar">{initial(me.name)}</span>
+            <span className="sideAccountName">
+              <b>{me.name}</b>
+              <small>{host ? "Property manager" : "Renter"}</small>
+            </span>
+          </button>
+          <button
+            className="sideSettings"
+            aria-label="Settings"
+            title="Settings"
+            onClick={() => open("Settings")}
+          >
             <Settings />
-            Settings
           </button>
         </div>
       </aside>
@@ -735,51 +781,16 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             <Logo />
           </div>
           <button
-            aria-label="Search"
+            aria-label="Search or ask Glen"
             className="search"
             onClick={() => open("Search")}
           >
             <Search />
-            <span>
-              Search {host ? "properties, tenants..." : "listings..."}
-            </span>
-            <kbd>⌘ K</kbd>
+            <span>Search or ask Glen</span>
+            <kbd>
+              {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}
+            </kbd>
           </button>
-          <div className="flex head-tools">
-            <button
-              className="ask"
-              onClick={() => showAssistant(true)}
-              aria-label="Ask Glen"
-            >
-              <Feather />
-              <span>Ask Glen</span>
-            </button>
-            <button
-              className="bell"
-              aria-label="Notifications"
-              onClick={() => {
-                open("Notifications");
-                api("seen", {})
-                  .then(refresh)
-                  .catch((e) => setError(e.message));
-              }}
-            >
-              <Bell />
-              {(unread.length > 0 || reminders.length > 0) && <i />}
-            </button>
-            <button
-              aria-label="Account"
-              className="account"
-              onClick={() => open("Account")}
-            >
-              <span className="avatar">{initial(me.name)}</span>
-              <span className="accountname">
-                {me.name}
-                <small>{host ? "Property manager" : "Renter"}</small>
-              </span>
-              <ChevronDown />
-            </button>
-          </div>
         </header>
         <article>
           {activeComplex && (
@@ -867,17 +878,15 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
               )}
             </div>
           </div>
-          {config.demo && (
+          {config.demo && scenario && (
             <details className="scenario" key={page}>
               <summary>
-                {scenario ? scenario.preview.split("\n")[0] : "Demo workspace"}{" "}
-                · {scenario ? "View assumptions" : "Use fictional details only"}
+                <span>
+                  {scenario.preview.split("\n")[0]} · View assumptions
+                </span>
+                <ChevronDown className="foldChevron" size={14} aria-hidden="true" />
               </summary>
-              <p>
-                {scenario
-                  ? scenario.preview.split("\n").slice(1).join("\n\n")
-                  : "Payments and records are simulated. Never enter real tenant or banking information."}
-              </p>
+              <p>{scenario.preview.split("\n").slice(1).join("\n\n")}</p>
             </details>
           )}
           {error && !modal && <p role="alert">{error}</p>}
@@ -1034,8 +1043,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                             (app
                               ? date(x.submitted_at)
                               : financial
-                                ? date(periodKey(x))
-                                : date(x.start_date) + " – " + date(x.end_date))
+                              ? date(periodKey(x))
+                              : date(x.start_date) + " – " + date(x.end_date))
                           }
                           right={
                             <>
@@ -1048,8 +1057,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                               app
                                 ? "Application"
                                 : exp
-                                  ? "Expense"
-                                  : "Lease details",
+                                ? "Expense"
+                                : "Lease details",
                               x,
                             )
                           }
@@ -1073,16 +1082,18 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           <section
             role="dialog"
             aria-modal="true"
-            aria-label={modal.title}
-            className="panel"
+            aria-label={modal.title === "Search" ? "Search or ask Glen" : modal.title}
+            className={modal.title === "Search" ? "panel palette" : "panel"}
             key={modal.title}
           >
-            <div className="between">
-              <h2>{modal.title}</h2>
-              <button aria-label="Close" onClick={close}>
-                <X />
-              </button>
-            </div>
+            {modal.title !== "Search" && (
+              <div className="between">
+                <h2>{modal.title}</h2>
+                <button type="button" aria-label="Close" onClick={close}>
+                  <X />
+                </button>
+              </div>
+            )}
             <Details
               {...context}
               props={
@@ -1107,6 +1118,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           {...context}
           dialogue={dialogue}
           setDialogue={setDialogue}
+          initialPrompt={prompt}
+          clearInitialPrompt={() => setPrompt(null)}
           dismiss={() => showAssistant(false)}
         />
       )}
