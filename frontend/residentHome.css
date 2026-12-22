@@ -1,0 +1,122 @@
+.residentHome {
+  margin-top: -8px;
+}
+.rhAddress,
+.rhRow,
+.rhTotal,
+.rhCard h2,
+.rhActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rhAddress {
+  margin: 0 0 24px;
+  flex-wrap: wrap;
+}
+.rhAddress > div,
+.rhRow span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rhAddress select {
+  max-width: 100%;
+}
+.rhAddress small,
+.rhRow small {
+  display: block;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.rhGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.rhGrid .rhCard {
+  padding: clamp(18px, 2vw, 32px);
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+.rhCard h2 {
+  font: 550 23px/1.2 var(--serif);
+  margin: 0 0 5px;
+}
+.rhCard h2 svg,
+.rhAddress svg {
+  color: var(--terracotta);
+  flex: none;
+}
+.rhAmount {
+  font-size: clamp(36px, 4vw, 52px);
+  font-weight: 530;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.rhCard p {
+  margin: 0;
+  color: var(--muted);
+}
+.rhActions {
+  flex-wrap: wrap;
+}
+.rhActions:empty {
+  display: none;
+}
+.rhActions > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.rhCard > .link {
+  align-self: flex-start;
+}
+.rhCard h3 {
+  margin: 8px 0 0;
+  font-size: 15px;
+}
+.rhCard .rhRow,
+.rhTotal {
+  width: 100%;
+  padding: 16px 0 0;
+  text-align: left;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 550;
+  border-radius: 0;
+}
+.rhCard .rhRow:hover {
+  color: var(--green);
+}
+.rhCard .rhRow svg {
+  flex: none;
+}
+.rhEmpty button {
+  margin: 8px 8px 0 0;
+}
+@media (max-width: 1050px) {
+  .rhGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 540px) {
+  .rhAddress > div {
+    flex-basis: 75%;
+  }
+  .rhCard h2 {
+    font-size: 21px;
+  }
+  .rhActions > * {
+    flex-basis: 100%;
+  }
+}

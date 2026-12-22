@@ -1,0 +1,177 @@
+.demoAutopayCompact {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.demoAutopayTrigger {
+  width: 100%;
+  min-height: 40px;
+}
+
+.demoAutopay {
+  flex: 1 0 100%;
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #e9e3da);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.demoAutopayHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.demoAutopayTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink, #322921);
+}
+
+.demoAutopayTitle svg {
+  color: var(--terracotta, #b6552d);
+  flex: none;
+}
+
+.demoAutopayBadge {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--terracotta, #b6552d);
+  background: var(--paper, #f6f2eb);
+  border: 1px solid var(--line, #e9e3da);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.demoAutopayField {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.demoAutopayField label {
+  font-size: 13px;
+  font-weight: 520;
+  color: var(--ink, #322921);
+}
+
+.demoAutopayField select {
+  flex: 0 1 210px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #ded6cc;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink, #322921);
+  font-size: 13px;
+}
+
+.demoAutopayPreview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0 2px;
+}
+
+.demoAutopayPreviewRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--ink, #322921);
+}
+
+.demoAutopayPreviewRow b {
+  font-weight: 600;
+  color: var(--ink, #322921);
+}
+
+.demoAutopaySub {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted, #4d4137);
+}
+
+.demoAutopayNote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted, #4d4137);
+}
+
+.demoAutopayButtons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.demoAutopayButtons .primary,
+.demoAutopayButtons .secondary {
+  min-height: 36px;
+  padding: 7px 13px;
+  font-size: 13px;
+}
+
+.demoAutopayLinkBtn {
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--terracotta, #b6552d);
+  padding: 4px 0;
+  background: none;
+  border: none;
+}
+
+.demoAutopayLinkBtn:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #8f3e1f;
+}
+
+.demoAutopayLinkBtnMuted {
+  color: var(--muted, #4d4137);
+}
+
+.demoAutopayLinkBtnMuted:hover {
+  color: #b23e27;
+}
+
+@media (max-width: 540px) {
+  .demoAutopayCompact {
+    flex-basis: 100%;
+  }
+
+  .demoAutopayField {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .demoAutopayField select {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .demoAutopayButtons .primary,
+  .demoAutopayButtons .secondary {
+    flex: 1 1 100%;
+  }
+}

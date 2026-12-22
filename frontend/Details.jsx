@@ -1,3 +1,4 @@
+import { residentShare } from "./collectionsChart";
 import ComplexForm from "./ComplexForm";
 import PropertyStart from "./PropertyStart";
 import TermActions from "./TermActions";
@@ -102,7 +103,7 @@ function CommandPalette({
           "Books",
           "Expenses",
         ]
-      : ["Find a home"]
+      : ["Home", "Find a home"]
   )
     .concat([
       "Payments",
@@ -659,7 +660,7 @@ export default function Details({
         <TraySurface title="Settings" className="prefs opsDialog">
           <h3 className="opsSectionLabel">Workspace</h3>
           <div className="opsRows">
-            <button type="button" className="dialogRow" onClick={switchRole}>
+            {(!config.demo || hasSecurity) && <button type="button" className="dialogRow" onClick={switchRole}>
               <span className="rowIcon" aria-hidden="true">
                 <ArrowLeftRight size={16} />
               </span>
@@ -671,7 +672,7 @@ export default function Details({
                 className="rowChevron"
                 aria-hidden="true"
               />
-            </button>
+            </button>}
             {config.demo && (
               <button
                 type="button"
@@ -1540,7 +1541,7 @@ export default function Details({
             .map((a) => (
               <Row
                 key={a.payment_id}
-                title={a.payment_type + " — " + money(a.amount)}
+                title={a.payment_type + " — " + money(host ? a.amount : residentShare(a))}
                 sub={date(a.payment_date)}
                 right={<Tag>{paymentState(a, host)}</Tag>}
                 onClick={() => open("Payment details", a)}

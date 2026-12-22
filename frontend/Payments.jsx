@@ -194,7 +194,7 @@ export function Payments({
             "Scheduled",
             "Collected",
             ...(host ? ["Assisted", "Agency due", "Rent aging"] : []),
-          ].map((s) => [s, s])}
+          ].map((s) => [s, !host && s === "Collected" ? "Payments made" : s])}
         />
         {rentOnly && (
           <button onClick={() => setRentOnly(false)}>Rent only ×</button>
@@ -223,7 +223,11 @@ export function Payments({
         <button
           className="secondary payExportBtn"
           onClick={() =>
-            csv(aging ? "rent-aging-" + today : "payments", [
+            !host ? csv("payments", [
+              ["Unit", "Item", "Due date", "Your share", "You paid", "You owe"],
+              ...rows.map(p => [prop(p).name, p.carried ? "Prior rent" : p.payment_type,
+                p.payment_date, residentShare(p), p.resident_paid, p.resident_due]),
+            ]) : csv(aging ? "rent-aging-" + today : "payments", [
               [
                 "Unit",
                 "Resident",
@@ -309,7 +313,7 @@ export function Payments({
             {(filter === "Collected"
               ? [
                   [
-                    "Received in period",
+                    host ? "Received in period" : "Paid in period",
                     sum(
                       events(rows, host).filter(
                         (e) => e.paid_on && monthMatch(e.paid_on),
@@ -383,8 +387,8 @@ export function Payments({
                 ? "No past-due rent."
                 : filter === "Collected"
                   ? period === "All dates"
-                    ? "No payments collected yet."
-                    : "No payments collected in this month."
+                    ? host ? "No payments collected yet." : "No payments made yet."
+                    : host ? "No payments collected in this month." : "No payments made this month."
                   : filter !== "All"
                     ? `No ${filter.toLowerCase()} charges${period === "All dates" ? "." : " for this month."}`
                     : "No charges match this view."}
@@ -651,6 +655,7 @@ function Scan({ available, demo }) {
 }
 export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
   const [request] = useState(() => crypto.randomUUID());
+  const history = p.receipts.filter(r => owner || r.kind !== "Assistance");
   const held = sum(p.receipts),
     refunded = p.receipts.some((r) => r.kind === "Deposit refund");
   const id = p.payment_id,
@@ -1011,10 +1016,10 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
           )}
         </details>
       )}
-      {!!p.receipts.length && (
+      {!!history.length && (
         <>
           <h3>Payment history</h3>
-          {p.receipts.map((r) => (
+          {history.map((r) => (
             <div key={r.id}>
               <div className="payReceiptLine">
                 <b>{money(r.amount)}</b>

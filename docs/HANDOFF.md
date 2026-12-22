@@ -6,6 +6,10 @@ The feature branch contains the MVP. Its source and the deployment are separate.
 
 The private pilot is a nine-unit apartment scenario with synthetic residents and finances. Its owner-specific fixture and correspondence stay outside Git. Use the generic synthetic fixture described in DOCKER.md on a fresh database. Do not infer the pilot's actual occupancy, rent, acquisition basis or debt from either demo. AppFolio remains the official system until parallel close succeeds.
 
+## Renter web Home
+
+In a separate synthetic demo, use `/?demo=renter` while signed out or Settings → Open renter demo. Renter accounts with a lease land on Home; accounts without one start under Home hunting. Check the selected lease, resident-only due balance, next posted bill, payment detail or receipt, request form, documents and account switching at desktop and phone widths. Home never creates a charge. Demo autopay previews a schedule only; it is not authorization, a bank debit or a background payment job. See the payment gates below for real recurring payments.
+
 ## Payment decisions
 
 Read [Rent collection and Glen revenue](Rent%20payments.md) and the [pilot gates](MVP%20Spec.md) before changing checkout or settlement. ACH comes first. Additional methods must preserve USD reconciliation. Provider candidates and hypothetical margins are proposals. No new processing or fees were enabled by this specification.

@@ -220,7 +220,7 @@ export function Documents({
           </div>
           <div className="opsUploadFoot">
             <p className="opsUploadNote">
-              To share a signed lease with a resident, upload the PDF in Leases.
+              {host ? "To share a signed lease with a resident, upload the PDF in Leases." : "Your uploads are private. Look in Leases for signed lease PDFs."}
             </p>
             <div className="opsUploadActions">
               {!hasFiles && (
@@ -257,7 +257,7 @@ export function Documents({
               active={emptyIntent === "hover" || emptyIntent === "press"}
               pressed={emptyIntent === "press"}
             />
-            <h2>No documents yet</h2>
+            <h2>{host ? "No documents yet" : "No personal files yet"}</h2>
             <p>
               Store receipts, invoices, and notices privately on your account.
             </p>

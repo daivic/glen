@@ -2,6 +2,12 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Renter Home and separate home hunting
+
+- Residents land on Home with a lease picker, property and lease details, due and upcoming resident charges, one-time payment and receipt links, and maintenance actions. Find a home and Applications live under Home hunting; no resident Management, Help or Contact Us. Added a renter demo entry link, one demo account switch, shared lease PDF links, resident payment wording, receipt filtering and resident-only export columns.
+- Added a local demo-only recurring rent preview with edit/cancel. It does not schedule withdrawals. No migration, new payment endpoint or changes to the demo database. Live recurring payments and bank authorization remain out of scope.
+- Verification: frontend unit tests and headless renter walkthrough (desktop and phone). `frontend/residentDemo.mjs` blocks writes except demo login. No payment or repair submitted.
+
 ## One-time rent ACH sandbox
 
 Migration 019 tracks Stripe destination checkout, delayed confirmation, failures, expiry and full returns. Added tenant checkout and stricter owner readiness. Go tests, disposable PostgreSQL with mocked Stripe, frontend build and unit tests passed. Provider onboarding, actual transfers and payout reconciliation remain unverified.

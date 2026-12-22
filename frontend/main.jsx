@@ -72,6 +72,7 @@ import {
   Parts,
   formatUnitName,
 } from "./common";
+import ResidentHome from "./ResidentHome";
 import Repairs from "./Repairs";
 const Complexes = React.lazy(() => import("./Complexes"));
 const Overview = React.lazy(() => import("./Overview"));
@@ -90,11 +91,12 @@ const invite = params.get("invite");
 const listing = params.get("listing");
 const icons = {
   Overview: LayoutDashboard,
+  Home: House,
   Listings: Megaphone,
   Valuation: Calculator,
   Documents: FolderOpen,
   Projections: ChartSpline,
-  "Find a home": House,
+  "Find a home": Search,
   Tenants: Users,
   Applications: Files,
   Leases: FileText,
@@ -163,6 +165,8 @@ function App() {
           await refresh();
         } else if (c.demo && params.get("demo") === "host")
           await login("demo", {}, "Host");
+        else if (c.demo && params.get("demo") === "renter")
+          await login("renter", {}, "Renter");
         setConfig(c);
       })
       .catch((e) => setError(e.message));
@@ -359,7 +363,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     data.files.find((f) => f.name === "Demo assumptions.txt" && !f.property_id);
   const initialComplex =
     host && data.complexes?.find((c) => location.hash === "#complex=" + c.id);
-  const home = host ? "Overview" : "Find a home";
+  const home = host ? "Overview" : data.leases.some(l => l.guest_id === user) ? "Home" : "Find a home";
   const [assistant, showAssistant] = useState(false);
   const [dialogue, setDialogue] = useState([]);
   const [prompt, setPrompt] = useState(null);
@@ -509,6 +513,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     showAssistant(true);
   }
   function openNotifications() {
+    setMenu(false);
     open("Notifications", { unread: unread.map((n) => n.id) });
     api("seen", {})
       .then(refresh)
@@ -601,7 +606,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         p === "Payments" &&
         ["Due month", "Paid", "Unpaid"].includes(f)
         ? selected
-        : p === "Payments" && f === "All"
+        : host && p === "Payments" && f === "All"
         ? month
         : "All dates",
     );
@@ -763,9 +768,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         ["Maintenance", "Messages", "Notifications", "Documents"],
       ]
     : [
-        ["Find a home", "Applications", "Leases"],
-        ["Payments"],
-        ["Maintenance", "Messages", "Notifications", "Documents"],
+        ["Home", "Payments", "Maintenance", "Leases", "Documents", "Messages", "Notifications"],
+        ["Find a home", "Applications"],
       ];
   const navOrder = nav.flat();
   const activeNavKey = resolveActiveNavKey({
@@ -986,9 +990,9 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           />
           {nav.map((group, i) => (
             <React.Fragment key={i}>
-              <div className="caption">
-                {["Management", "Finances", "Operations"][i]}
-              </div>
+              {(host || i > 0) && <div className="caption">
+                {host ? ["Management", "Finances", "Operations"][i] : "Home hunting"}
+              </div>}
               {group.map((key) => {
                 const Icon = icons[key],
                   n =
@@ -1048,7 +1052,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             <span className="avatar">{initial(me.name)}</span>
             <span className="sideAccountName">
               <b>{me.name}</b>
-              <small>{host ? "Property manager" : "Renter"}</small>
+              <small>{host ? "Property manager" : "Account profile"}</small>
             </span>
           </button>
           <button
@@ -1179,7 +1183,9 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             />
           )}
           <React.Activity mode={showTopLevelCalendar ? "hidden" : "visible"}>
-          {page === "Payments" ? (
+          {!host && page === "Home" ? (
+            <ResidentHome {...context} />
+          ) : page === "Payments" ? (
             <Payments
               {...context}
               {...{
@@ -1199,7 +1205,13 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
           ) : page === "Valuation" ? (
             <Appraisal {...context} />
           ) : page === "Documents" ? (
-            <Documents {...context} />
+            <>
+              {!host && leases.some(l => l.pdf) && <section className="panel flush">
+                {leases.filter(l => l.pdf).map(l => <Row key={l.lease_id} title={prop(l).name}
+                  sub={`Shared lease PDF · ${date(l.start_date)}`} onClick={() => open("Lease details", l)} />)}
+              </section>}
+              <Documents {...context} />
+            </>
           ) : page === "Projections" ? (
             <Projections {...context} />
           ) : page === "Properties" && host && activeComplex ? (
@@ -1343,11 +1355,10 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                             x.id ||
                             x.lease_id
                           }
-                          title={app ? x.name : exp ? x.title : x.tenant}
+                          title={!host ? p.name : app ? x.name : exp ? x.title : x.tenant}
                           left={<Thumb p={p} />}
                           sub={
-                            p.name +
-                            " — " +
+                            (host ? p.name + " — " : "") +
                             (app
                               ? date(x.submitted_at)
                               : financial
