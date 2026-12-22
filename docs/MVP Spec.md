@@ -23,6 +23,17 @@ Capture prior-cycle totals, owner and staff hours, spreadsheets, exceptions, res
 
 Use a rehearsal for infrequent events that did not occur during the month. Label those results separately from live outcomes. Future autonomous calls are excluded from these cases. A person handles all vendor contact during the pilot.
 
+## Rent collection and platform fees
+
+Apply the [payment method and revenue requirements](Rent%20payments.md) to P3 and P6. Run in a sandbox before moving funds. ACH and external receipt handling are foundational. Gate each additional method and fee separately.
+
+| Gate | Exercise | Pass condition |
+| --- | --- | --- |
+| ACH | Authorize a one-time payment and recurring debit. Record a partial payment before the scheduled debit. Cancel the next authorization. Replay a settlement and simulate a return. | Only the remaining resident share is debited once. Cancellation stops future debits. The return reopens only the returned principal. Both parties can trace the status. |
+| Assistance | Split $1,500 into $600 resident and $900 agency. Collect $600 by ACH. Record a pending check, clear it, match the bank line, then return it. | Resident owes zero throughout after ACH settles. Agency due moves from $900 to zero and back to $900. No duplicate deposit or revenue. |
+| Additional methods | Split rent across two sources, fail one, retry it and reconcile a batched USD payout. Disable an unsupported method. | Successful contributions remain credited once. ACH remains available. Every payout line maps to the correct lease and fees. |
+| Monetization | Test zero fees, an owner-paid fee, a forbidden resident fee, a waiver and a refund. Reconcile the worked example and a processor revenue-share statement separately. | Block unapproved charges. Show the total before consent. Gross rent, net deposit, expenses and Glen compensation reconcile to the cent. Preserve fee reversals and verify disabling fees leaves collection working. |
+
 ## End-of-cycle decision
 
 For each case, record owner, date, evidence, pass or failure, manual workaround, minutes spent and next action. Compare the same measures against the prior cycle. Ask residents which steps required another call, which records they could not find and whether they could reach a person.

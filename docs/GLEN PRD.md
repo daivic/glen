@@ -10,7 +10,7 @@ The first release target is practical AppFolio replacement for a defined owner-o
 
 ## Current baseline
 
-The responsive application already supports accounts, role switching, listings, applications, invitation links, lease schedules, signed PDF storage, full-installment payments, expenses, repairs, messaging and private document extraction. Owners can group units, track external ads, export inventory and model property value, mortgages and equity. Ask Glen answers supported questions using current records and retrieves document passages.
+The responsive application already supports accounts, role switching, listings, applications, invitation links, lease schedules, signed PDF storage, partial and full payment tracking, expenses, repairs, messaging and private document extraction. Owners can group units, track external ads, export inventory and model property value, mortgages and equity. Ask Glen answers supported questions using current records and retrieves document passages.
 
 Current limits include a single guest per lease, limited staff controls, no native electronic signature collection, no automatic bank reconciliation and no autonomous calls. The external listing feed requires a receiving integration. Payment processing in the preview is simulated. See the [application guide](../README.md) and [deployment notes](../DOCKER.md).
 
@@ -22,7 +22,7 @@ These requirements describe work to finish. The [pilot plan](MVP%20Spec.md) defi
 | --- | --- | --- |
 | P1 | Import a complex, rent roll, households, agreements, opening balances and deposits. Offer a short manual path for one unit. | Preview conflicts, undo a failed import and prevent duplicate charges or invitations on retry. |
 | P2 | Assign staff roles and building access. Support multiple people per lease and multiple roles per person. | Verify identity, scope data access, revoke promptly and retain a history of sensitive actions. |
-| P3 | Generate recurring charges, allocate partial payments, handle proration, credits, reversals, failed payments, approved fees, refunds and deposits. Enable recurring bank payments through a provider. | Show a readable statement, consent, receipts and dispute path. Separate refundable deposits from revenue. |
+| P3 | Generate recurring charges, allocate partial payments, handle proration, credits, reversals, failed payments, approved fees, refunds and deposits. Support one-time ACH and opt-in ACH autopay as the baseline. Expand payment choice with USD settlement under the [rent collection and revenue requirements](Rent%20payments.md). | Show a readable statement, consent, receipts and dispute path. Separate refundable deposits from revenue. |
 | P4 | Assign and schedule repairs, capture access instructions, coordinate vendors, track cost and verify completion. | Support private reports, status updates, reopening and an urgent contact path. Preserve individual reports tied to one incident. |
 | P5 | Manage inquiries, applications, agreements, signatures, renewal offers, notice, inspections, deposit disposition, turn tasks and listing updates. | Preserve signed versions, responsibility for each step and evidence of external ad status. Provide human review for disputed or consequential decisions. |
 | P6 | Reconcile bank activity, vendor bills, receipts and expenses. Produce a building operating statement, delinquency list and accounting export. | Every total is traceable to a source entry and any adjustment. Surface unresolved discrepancies before close. |

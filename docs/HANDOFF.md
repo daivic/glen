@@ -6,6 +6,10 @@ The feature branch contains the MVP. Its source and the deployment are separate.
 
 The private pilot is a nine-unit apartment scenario with synthetic residents and finances. Its owner-specific fixture and correspondence stay outside Git. Use the generic synthetic fixture described in DOCKER.md on a fresh database. Do not infer the pilot's actual occupancy, rent, acquisition basis or debt from either demo. AppFolio remains the official system until parallel close succeeds.
 
+## Payment decisions
+
+Read [Rent collection and Glen revenue](Rent%20payments.md) and the [pilot gates](MVP%20Spec.md) before changing checkout or settlement. ACH comes first. Additional methods must preserve USD reconciliation. Provider candidates and hypothetical margins are proposals. No new processing or fees were enabled by this specification.
+
 ## Owner overview and listing age
 
 The Overview reads posted cash legs of the owner journal, not scheduled debt or unpaid bills, and pairs a selected-period stacked cash flow chart (`frontend/Owner.jsx`, `frontend/CashflowStackChart.jsx`, `frontend/cashflowStack.js`) with Occupancy and selected-month Rent collected tiles, a prioritized Needs attention queue, and the compact property directory (`frontend/Overview.jsx`). See `frontend/owner.js` for the account mapping. Use account 5000 and a repair-linked bill for reporter attribution. Projections exclude mortgage interest. Migration 017 tracks continuous Glen availability and external Live status, not actual external publication. `/api/state` returns owner-only `listed_days` and `tracked_days`; existing live runs remain unknown until relisted. Apply 017 before deploying this API.

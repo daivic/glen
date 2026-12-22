@@ -18,6 +18,8 @@ Run an occupied apartment building through a full rent cycle without relying on 
 
 Start accounting rules in step 2. Steps 3 and 4 can progress independently once identity and access are in place. Use the [acceptance plan](MVP%20Spec.md) before claiming replacement readiness. If the pilot replaces the accounting system itself, include a balanced general ledger, close controls and accountant validation in the release scope.
 
+Prioritize one-time ACH, authorized autopay, external receipts and payout reconciliation. Validate processor revenue sharing in parallel using shadow calculations. Expand payment choice and enable approved fees independently under the [payment plan](Rent%20payments.md).
+
 ## Next — reduce the work left behind
 
 - Rank the largest measured time sinks. Test invoice coding, suggested payment matches, draft messages and repair grouping. Record corrections, time saved and resident outcomes.

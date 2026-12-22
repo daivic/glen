@@ -2,6 +2,11 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Rent collection strategy and fee economics
+
+- Added a payment specification covering ACH, autopay, agency checks, alternative funding, USD reconciliation and processor selection. Documented revenue sharing, owner-paid fees, cost assumptions, approval gates and a shadow cycle.
+- Updated the PRD baseline, roadmap, backlog, handoff and P3/P6 pilot exercises. Verified local document links. Documentation only. No provider, pricing or runtime changes.
+
 ## Navigation, property gallery, and filter controls pass
 
 - Consolidated host property browsing into Overview (`frontend/main.jsx`, `frontend/Overview.jsx`, `frontend/Complexes.jsx`, `frontend/complex.css`, `frontend/owner.css`): removed the redundant `Properties` sidebar tab (keeping `Overview` active while viewing a complex and returning via `← Back to overview` with scroll restoration), expanded the Overview property directory with search, a collapsible `Filter & sort` panel, and `Show all` / `Show fewer` pagination, and surfaced `Import rent roll` and `Migrate from AppFolio` below the property gallery.
