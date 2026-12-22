@@ -10,6 +10,14 @@ const click = (p, name) =>
   p.getByRole("button", { name, exact: true }).last().click();
 const row = (p, text) =>
   p.locator(".row,.card").filter({ hasText: text }).first().click();
+const groupRow = (p, group, text) =>
+  p
+    .locator(".pvGroup")
+    .filter({ hasText: group })
+    .locator(".row")
+    .filter({ hasText: text })
+    .first()
+    .click();
 async function fill(p, fields) {
   for (const [k, v] of Object.entries(fields))
     await p.locator("[name=" + k + "]").fill(v);
@@ -200,9 +208,9 @@ try {
   await h.locator(".stream .self").getByText(/Read/).waitFor({ timeout: 5000 });
   console.log("Live chat and read receipts passed");
   await nav(h, "Applications");
-  await row(h, name);
+  await groupRow(h, "Example · Unit 301", "River Lee");
   await save(h, "Approve");
-  await row(h, name);
+  await groupRow(h, "Example · Unit 301", "River Lee");
   await click(h, "Set lease terms");
   await fill(h, { end: date.toLocaleDateString("sv-SE"), deposit: "1000" });
   await save(h, "Create lease");
@@ -223,7 +231,8 @@ try {
   assert.equal((await feed()).status(), 401);
   console.log("Messaging, lease, withdrawal and key revocation passed");
   await nav(h, "Leases");
-  await row(h, name);
+  await h.locator(".pvCalendar").waitFor();
+  await row(h, "Example · Unit 301");
   await h.locator("[name=document]").setInputFiles({
     name: "lease.pdf",
     mimeType: "application/pdf",
@@ -904,7 +913,7 @@ try {
     2,
   );
   await nav(h, "Tenants");
-  await row(h, "Test Resident");
+  await groupRow(h, "Park House", "Test Resident");
   await click(h, "Invite resident");
   await click(h, "Create invitation");
   const tenantLink = await h.getByLabel("Invitation link").inputValue();
@@ -946,7 +955,7 @@ try {
   );
   await click(h, "Close");
   await nav(h, "Applications");
-  await row(h, "Private");
+  await groupRow(h, "Private", "Other Lee");
   await click(h, "Set lease terms");
   await h.locator("[name=kind]").selectOption("monthly");
   assert.equal(await h.locator("[name=end]").count(), 0);
@@ -983,7 +992,7 @@ try {
   assert.equal(await api(h, "/api/end-lease", moveOut), false);
   const previous = await installments(lease);
   await nav(h, "Leases");
-  await row(h, name);
+  await row(h, "Example · Unit 301");
   await h.getByText("Continue month-to-month", { exact: true }).click();
   await h
     .locator(".termActions details[open] [name=notes]")
@@ -995,7 +1004,7 @@ try {
   );
   assert.equal(added.length, 25);
   assert.equal(added[0].assistance, previous[0].assistance);
-  await row(h, name);
+  await row(h, "Example · Unit 301");
   await h.getByText("Record move-out", { exact: true }).click();
   await fill(h, { end: lease.end_date, notes: "Signed agreement" });
   await h.getByText(/25 later installments/).waitFor();
@@ -1146,6 +1155,11 @@ try {
   await h.getByText("Trailing 12 months").waitFor();
   assert(!(await h.locator(".performance").innerText()).includes("Park House"));
   await click(h, "← All properties");
+  await click(h, "Import");
+  await h.getByRole("menuitem", { name: "Import rent roll", exact: true }).waitFor();
+  await h.getByRole("menuitem", { name: "Migrate from AppFolio", exact: true }).click();
+  await h.getByLabel("Rent roll CSV").waitFor();
+  await save(h, "Close");
   await click(h, "Open Garden Court");
   await h.getByPlaceholder("Find unit or resident").fill("2A");
   assert.equal(await h.locator(".cxEdit").count(), 1);

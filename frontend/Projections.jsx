@@ -154,8 +154,7 @@ export function Projections(ctx) {
           ))}
         </div>
         <p className="explain">
-          Before debt. Expenses average the prior six full months; month-to-month
-          leases assume continued occupancy until move-out.
+          Before debt · expenses average the prior 6 full months.
         </p>
       </Disclosure>
       <Disclosure summary="Monthly breakdown">

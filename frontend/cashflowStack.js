@@ -60,14 +60,45 @@ export function defaultVisibleKeys(mode) {
  * Toggle a single series key while preserving canonical stack order and
  * preventing the user from hiding every series.
  */
-export function toggleSeriesKey(visibleKeys, key, allKeys) {
-  if (!allKeys.includes(key)) return visibleKeys;
-  const current = allKeys.filter((k) => visibleKeys.includes(k));
-  if (current.includes(key)) {
-    if (current.length <= 1) return current;
-    return current.filter((k) => k !== key);
+export function activeSeriesForPeriod(periodRows, mode) {
+  const series = seriesForMode(mode);
+  if (!periodRows?.length) return [];
+  return series.filter((s) =>
+    periodRows.some((r) => (r[CENTS_KEY[s.key]] || 0) !== 0),
+  );
+}
+
+export function resolveVisibleKeys(visibleKeys, mode, availableKeys) {
+  const synced = syncVisibleKeysForMode(visibleKeys, mode);
+  if (!availableKeys?.length) return [];
+  const filtered = availableKeys.filter((k) => synced.includes(k));
+  return filtered.length ? filtered : [...availableKeys];
+}
+
+export function toggleSeriesKey(
+  visibleKeys,
+  key,
+  allKeys,
+  availableKeys = allKeys,
+) {
+  if (!allKeys.includes(key) || !availableKeys.includes(key)) {
+    return visibleKeys;
   }
-  return allKeys.filter((k) => k === key || current.includes(k));
+  const current = allKeys.filter((k) => visibleKeys.includes(k));
+  const currentAvailable = availableKeys.filter((k) => current.includes(k));
+  const displayedAvailable = currentAvailable.length
+    ? currentAvailable
+    : [...availableKeys];
+  const base = currentAvailable.length
+    ? current
+    : allKeys.filter(
+        (k) => displayedAvailable.includes(k) || current.includes(k),
+      );
+  if (displayedAvailable.includes(key)) {
+    if (displayedAvailable.length <= 1) return current;
+    return base.filter((k) => k !== key);
+  }
+  return allKeys.filter((k) => k === key || base.includes(k));
 }
 
 export function resetSeriesKeys(allKeys) {
@@ -184,11 +215,17 @@ const CENTS_KEY = {
  * would misrepresent revenue).
  */
 export function prepareChartRows(rows, visibleKeys, mode, periodKeys) {
-  const series = seriesForMode(mode);
-  const allKeys = series.map((s) => s.key);
-  const activeKeys = allKeys.filter((k) => visibleKeys.includes(k));
-  const isFullStack = activeKeys.length === allKeys.length;
-  const inPeriodSet = periodKeys instanceof Set ? periodKeys : new Set(periodKeys || []);
+  const inPeriodSet =
+    periodKeys instanceof Set ? periodKeys : new Set(periodKeys || []);
+  const periodRows = inPeriodSet.size
+    ? rows.filter((r) => inPeriodSet.has(r.key))
+    : rows;
+  const availableKeys = activeSeriesForPeriod(periodRows, mode).map(
+    (s) => s.key,
+  );
+  const activeKeys = resolveVisibleKeys(visibleKeys, mode, availableKeys);
+  const isFullStack =
+    availableKeys.length === 0 || activeKeys.length === availableKeys.length;
 
   return rows.map((r) => {
     let posCents = 0;
@@ -208,7 +245,10 @@ export function prepareChartRows(rows, visibleKeys, mode, periodKeys) {
       visibleSumCents,
       visibleSum: visibleSumCents / 100,
       hasMixedSigns,
-      mixedRevenueMarker: isFullStack && hasMixedSigns ? r.income : null,
+      mixedRevenueMarker:
+        isFullStack && hasMixedSigns && visibleSumCents === r.incomeCents
+          ? r.income
+          : null,
     };
   });
 }
@@ -248,9 +288,11 @@ export function computeStackDomain(chartRows) {
  */
 export function summarizeCashflowPeriod(periodRows, visibleKeys, mode) {
   const series = seriesForMode(mode);
-  const allKeys = series.map((s) => s.key);
-  const activeKeys = allKeys.filter((k) => visibleKeys.includes(k));
-  const isFullStack = activeKeys.length === allKeys.length;
+  const availableSeries = activeSeriesForPeriod(periodRows, mode);
+  const availableKeys = availableSeries.map((s) => s.key);
+  const activeKeys = resolveVisibleKeys(visibleKeys, mode, availableKeys);
+  const isFullStack =
+    availableKeys.length === 0 || activeKeys.length === availableKeys.length;
 
   const totalsCents = {
     income: 0,
@@ -313,6 +355,8 @@ export function summarizeCashflowPeriod(periodRows, visibleKeys, mode) {
     isFullStack,
     anyMixedSigns,
     activeKeys,
+    availableKeys,
+    availableSeries,
     visibleLabel,
     totalsCents,
     totals,

@@ -1,18 +1,74 @@
 import Reviews from "./Reviews";
 import { Bills } from "./Bills";
 import Reports, { ExpenseAccount } from "./Reports";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Download } from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  Rectangle,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
+import { formatAxisCurrency } from "./owner";
+import { useCompactChart } from "./Analytics";
+import {
+  INCOME_KINDS,
+  EXPENSE_KINDS,
+  DEPOSIT_KINDS,
+  OTHER_GROUP_ID,
+  cents,
+  booksExportScope,
+  filterBooksRows,
+  getBooksBarOpacity,
+  isChartBarSelected,
+  summarizeBooksCashFlow,
+} from "./booksChart";
 import { date, month, money, Field, sum, Empty, Row, Tag } from "./common";
 import { csv } from "./Payments";
 import { parseBank } from "./statement";
 import "./books.css";
 const defaultBank = "Bank of America";
-const cents = (n) => Math.round(Number(n) * 100);
 const label = (e, prop) => prop(e).name + " · " + e.kind + " · " + e.memo;
+const INITIAL_LEDGER_ROWS = 6;
+
+function BooksChartTooltip({ active, payload, hasInflow, hasOutflow }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  if (!row) return null;
+  return (
+    <div className="chartTip">
+      <div className="chartTipHead">
+        <span>{row.label}</span>
+        <small>
+          {row.count} {row.count === 1 ? "entry" : "entries"}
+        </small>
+      </div>
+      <div className="booksTipLines">
+        {hasInflow && (
+          <span>
+            <i className="booksDot in" /> Cash in <b>{money(row.inflow)}</b>
+          </span>
+        )}
+        {hasOutflow && (
+          <span>
+            <i className="booksDot out" /> Cash out <b>{money(row.outflow)}</b>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 export default function Books(ctx) {
   const { data, prop, props } = ctx;
   const [period, set] = useState(month),
     [unit, scope] = useState(""),
+    [kindFilter, setKindFilter] = useState("all"),
+    [groupFilter, setGroupFilter] = useState(""),
+    [expanded, setExpanded] = useState(false),
     [tab, show] = useState(
       ctx.filter === "Sharing" && ctx.config.private
         ? "Sharing"
@@ -20,17 +76,88 @@ export default function Books(ctx) {
           ? "Bills"
           : "Cash book",
     );
+  const compact = useCompactChart();
+  useEffect(() => {
+    setGroupFilter("");
+    setKindFilter("all");
+    setExpanded(false);
+  }, [period, unit]);
   const rows = data.book.filter(
     (e) => e.posted.startsWith(period) && (!unit || unit === e.property_id),
   );
-  const income = sum(
-      rows.filter((e) =>
-        ["Rent", "Assistance", "Other income"].includes(e.kind),
-      ),
-    ),
-    expenses = -sum(
-      rows.filter((e) => ["Expense", "Bank fee"].includes(e.kind)),
+  const income = sum(rows.filter((e) => INCOME_KINDS.includes(e.kind))),
+    expenses = -sum(rows.filter((e) => EXPENSE_KINDS.includes(e.kind))),
+    deposits = sum(rows.filter((e) => DEPOSIT_KINDS.includes(e.kind)));
+
+  const byComplex = !unit;
+  const {
+    summaryGroups,
+    chartGroups,
+    otherGroup,
+    hasInflow,
+    hasOutflow,
+    hasChartData,
+    resolveGroup,
+  } = summarizeBooksCashFlow({
+    rows,
+    data,
+    prop,
+    byComplex,
+    maxBars: compact ? 5 : 8,
+    maxLabelLen: compact ? 13 : 16,
+  });
+  const activeGroup =
+    summaryGroups.some((g) => g.id === groupFilter) ||
+    (otherGroup && groupFilter === OTHER_GROUP_ID)
+      ? groupFilter
+      : "";
+  const filteredRows = filterBooksRows({
+    rows,
+    activeGroup,
+    kindFilter,
+    otherGroup,
+    resolveGroup,
+  });
+  const hasDeposits = rows.some((e) => DEPOSIT_KINDS.includes(e.kind));
+  const shownRows = expanded
+    ? filteredRows
+    : filteredRows.slice(0, INITIAL_LEDGER_ROWS);
+  const kpis = [
+    ["Cash income", income],
+    ["Expenses", expenses],
+    ["Net income", (cents(income) - cents(expenses)) / 100],
+    ...(hasDeposits || deposits !== 0 ? [["Net deposits", deposits]] : []),
+  ];
+  const exportScope = booksExportScope({ period, unit, props });
+  const toggleGroup = (id) => {
+    if (!id) return;
+    setGroupFilter((cur) => (cur === id ? "" : id));
+    setExpanded(false);
+  };
+  const renderBarShape = (fill, selectedStroke) => (barProps) => {
+    const { x, y, width, height, payload } = barProps;
+    if (!payload || width <= 0 || height <= 0) return null;
+    const selected = isChartBarSelected(payload, activeGroup);
+    const opacity = getBooksBarOpacity(payload, activeGroup);
+    return (
+      <Rectangle
+        x={x}
+        y={y}
+        width={width}
+        height={height}
+        radius={[4, 4, 0, 0]}
+        fill={fill}
+        fillOpacity={opacity}
+        stroke={selected ? selectedStroke : "none"}
+        strokeWidth={selected ? 1.5 : 0}
+        style={{ cursor: "pointer" }}
+        onClick={(e) => {
+          e.stopPropagation();
+          toggleGroup(payload.id);
+        }}
+      />
     );
+  };
   return (
     <div className="books">
       <div className="tools">
@@ -73,8 +200,12 @@ export default function Books(ctx) {
               ))}
             </select>
             <button
+              type="button"
+              className="secondary"
+              aria-label={exportScope.ariaLabel}
+              title={exportScope.ariaLabel}
               onClick={() =>
-                csv("cash-book-" + period, [
+                csv(exportScope.filename, [
                   [
                     "Posted",
                     "Unit",
@@ -96,7 +227,8 @@ export default function Books(ctx) {
                 ])
               }
             >
-              Export
+              <Download size={15} />
+              {exportScope.buttonText}
             </button>
           </>
         )}
@@ -106,31 +238,181 @@ export default function Books(ctx) {
       ) : tab === "Cash book" ? (
         <>
           <div className="panel balances">
-            {[
-              ["Cash income", income],
-              ["Expenses", expenses],
-              ["Net income", (cents(income) - cents(expenses)) / 100],
-            ].map(([k, v]) => (
+            {kpis.map(([k, v]) => (
               <div key={k}>
                 <small>{k}</small>
                 <b>{money(v)}</b>
               </div>
             ))}
           </div>
-          <p>
-            Net deposit activity of{" "}
-            {money(
-              sum(
-                rows.filter((e) =>
-                  ["Deposit", "Deposit refund"].includes(e.kind),
-                ),
-              ),
-            )}{" "}
-            is excluded from income.
-          </p>
+          {hasChartData && (
+            <section className="panel booksChartPanel">
+              <div className="booksChartHead">
+                <div>
+                  <h3>
+                    {byComplex
+                      ? "Cash flow by property"
+                      : "Cash flow by category"}
+                  </h3>
+                  <div className="booksLegend">
+                    {hasInflow && (
+                      <span>
+                        <i className="booksDot in" /> Cash in
+                      </span>
+                    )}
+                    {hasOutflow && (
+                      <span>
+                        <i className="booksDot out" /> Cash out
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {summaryGroups.length > 1 && (
+                  <div className="booksGroupControl">
+                    <select
+                      className="booksGroupSelect"
+                      aria-label={
+                        byComplex
+                          ? "Filter ledger by property"
+                          : "Filter ledger by category"
+                      }
+                      value={activeGroup}
+                      onChange={(e) => {
+                        setGroupFilter(e.target.value);
+                        setExpanded(false);
+                      }}
+                    >
+                      <option value="">
+                        {byComplex
+                          ? `All properties (${rows.length})`
+                          : `All categories (${rows.length})`}
+                      </option>
+                      {summaryGroups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.label} ({g.count})
+                        </option>
+                      ))}
+                      {otherGroup && (
+                        <option value={otherGroup.id}>
+                          {otherGroup.label} ({otherGroup.count})
+                        </option>
+                      )}
+                    </select>
+                  </div>
+                )}
+              </div>
+              <div
+                className="booksChartWrap"
+                role="img"
+                aria-label="Cash in and cash out summary chart"
+              >
+                <ResponsiveContainer width="100%" height={180}>
+                  <BarChart
+                    data={chartGroups}
+                    margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
+                    onClick={(state) => {
+                      const clicked = state?.activeLabel;
+                      if (clicked) toggleGroup(clicked);
+                    }}
+                  >
+                    <CartesianGrid
+                      vertical={false}
+                      stroke="#ece6dd"
+                      strokeDasharray="2 4"
+                    />
+                    <XAxis
+                      dataKey="id"
+                      interval={0}
+                      tickFormatter={(id) =>
+                        chartGroups.find((g) => g.id === id)?.shortLabel || id
+                      }
+                      tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      width={compact ? 44 : 52}
+                      tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+                      tickLine={false}
+                      axisLine={false}
+                      tickFormatter={formatAxisCurrency}
+                    />
+                    <Tooltip
+                      cursor={{ fill: "#f4efe7", radius: 6 }}
+                      content={
+                        <BooksChartTooltip
+                          hasInflow={hasInflow}
+                          hasOutflow={hasOutflow}
+                        />
+                      }
+                      isAnimationActive={false}
+                    />
+                    {hasInflow && (
+                      <Bar
+                        dataKey="inflow"
+                        name="Cash in"
+                        fill="#627251"
+                        maxBarSize={32}
+                        isAnimationActive={false}
+                        shape={renderBarShape("#627251", "#3d4931")}
+                      />
+                    )}
+                    {hasOutflow && (
+                      <Bar
+                        dataKey="outflow"
+                        name="Cash out"
+                        fill="#b6552d"
+                        maxBarSize={32}
+                        isAnimationActive={false}
+                        shape={renderBarShape("#b6552d", "#7d3518")}
+                      />
+                    )}
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </section>
+          )}
           <section className="panel flush">
-            {!rows.length && <Empty>No entries this month.</Empty>}
-            {rows.map((e) => (
+            {rows.length > 0 && (
+              <div className="booksLedgerHead">
+                <span>
+                  <b>Ledger</b>
+                  <small>
+                    {filteredRows.length === rows.length
+                      ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}`
+                      : `${filteredRows.length} of ${rows.length} entries`}
+                  </small>
+                </span>
+                <div className="booksFilterPills" role="group" aria-label="Entry type">
+                  {[
+                    ["all", "All"],
+                    ["income", "Income"],
+                    ["expense", "Expenses"],
+                    ...(hasDeposits ? [["deposit", "Deposits"]] : []),
+                  ].map(([k, text]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={kindFilter === k ? "pill active" : "pill"}
+                      onClick={() => {
+                        setKindFilter(k);
+                        setExpanded(false);
+                      }}
+                    >
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!filteredRows.length && (
+              <Empty>
+                {rows.length
+                  ? "No entries match this filter."
+                  : "No entries this month."}
+              </Empty>
+            )}
+            {shownRows.map((e) => (
               <div className="bookItem" key={e.id}>
                 <span>
                   {prop(e).name} · {e.kind}
@@ -143,9 +425,22 @@ export default function Books(ctx) {
                         : "Unmatched"}
                   </small>
                 </span>
-                <b>{money(e.amount)}</b>
+                <b className={e.amount < 0 ? "neg" : ""}>{money(e.amount)}</b>
               </div>
             ))}
+            {filteredRows.length > INITIAL_LEDGER_ROWS && (
+              <div className="listRevealBar">
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => setExpanded((v) => !v)}
+                >
+                  {expanded
+                    ? "Show fewer entries"
+                    : `Show all ${filteredRows.length} entries`}
+                </button>
+              </div>
+            )}
           </section>
         </>
       ) : tab === "Bills" ? (
@@ -176,10 +471,11 @@ function Reconcile(ctx) {
   return (
     <>
       <label>
-        Bank nickname · use a distinct name for each account
+        Bank account
         <input
           list="banks"
           value={bank}
+          placeholder="Distinct account name"
           maxLength={100}
           onChange={(e) => set(e.target.value)}
         />

@@ -327,7 +327,7 @@ export default function Performance({ report, ctx }) {
         )}
       </div>
 
-      <Disclosure summary="How these figures work" className="perfDisclosure">
+      <Disclosure summary="Calculation basis" className="perfDisclosure">
         <p>
           Collections apply to the rent month (unlike Overview cash flow, which
           uses receipt dates). Potential rent adds prorated vacancy loss at

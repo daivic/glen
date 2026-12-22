@@ -90,9 +90,14 @@ export function Payments({
   setSearch,
 }) {
   const [segment, setSegment] = useState(null);
+  const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     setSegment(null);
+    setExpanded(false);
   }, [filter, period, rentOnly]);
+  useEffect(() => {
+    setExpanded(false);
+  }, [search, segment]);
   const aging = host && filter === "Rent aging";
   const monthMatch = (d) => period === "All dates" || d.startsWith(period);
   const selected = charges.filter(
@@ -147,6 +152,14 @@ export function Payments({
   const visibleRows = activeSegment
     ? filterPaymentRows(rows, activeSegment)
     : rows;
+  const canCollapse =
+    filter === "All" && !activeSegment && !search.trim() && visibleRows.length > 6;
+  const unpaidCount = visibleRows.filter((p) => dueBalance(p) > 0).length;
+  const initialLimit = Math.max(5, unpaidCount + 3);
+  const displayRows =
+    canCollapse && !expanded
+      ? visibleRows.slice(0, initialLimit)
+      : visibleRows;
   return (
     <div className="collections">
       <div className="tools">
@@ -186,6 +199,8 @@ export function Payments({
               onChange={(e) => setPeriod(e.target.value || "All dates")}
             />
             <button
+              type="button"
+              className="secondary"
               onClick={() =>
                 setPeriod(period === "All dates" ? month : "All dates")
               }
@@ -329,11 +344,38 @@ export function Payments({
       )}
       <section className="panel flush">
         {!visibleRows.length && <Empty>No charges match this view.</Empty>}
-        {visibleRows.map((p) => {
+        {displayRows.map((p) => {
           const segView =
             host && filter !== "Collected"
               ? paymentRowSegmentDisplay(p, activeSegment)
               : null;
+          const rowState = paymentState(p, host);
+          const rightFigure = segView ? (
+            <>
+              {money(segView.amount)}
+              {segView.suffix}
+            </>
+          ) : filter === "Collected" ? (
+            <>
+              {money(
+                sum(
+                  p.receipts.filter(
+                    (r) =>
+                      (host || r.kind !== "Assistance") &&
+                      monthMatch(r.posted),
+                  ),
+                ),
+              )}{" "}
+              received
+            </>
+          ) : rowState === "Paid" ? null : rowState === "Agency pending" ? (
+            <>{money(agency(p))} agency due</>
+          ) : (
+            <>
+              {money(p.resident_due)}
+              {host && p.assistance ? " resident due" : " due"}
+            </>
+          );
           return (
             <Row
               key={p.payment_id}
@@ -388,40 +430,27 @@ export function Payments({
               }
               right={
                 <>
-                  <b>
-                    {segView ? (
-                      <>
-                        {money(segView.amount)}
-                        {segView.suffix}
-                      </>
-                    ) : (
-                      <>
-                        {money(
-                          filter === "Collected"
-                            ? sum(
-                                p.receipts.filter(
-                                  (r) =>
-                                    (host || r.kind !== "Assistance") &&
-                                    monthMatch(r.posted),
-                                ),
-                              )
-                            : p.resident_due,
-                        )}
-                        {filter === "Collected"
-                          ? " received"
-                          : host && p.assistance
-                            ? " resident due"
-                            : " due"}
-                      </>
-                    )}
-                  </b>
-                  <Tag>{paymentState(p, host)}</Tag>
+                  {rightFigure && <b>{rightFigure}</b>}
+                  <Tag>{rowState}</Tag>
                 </>
               }
               onClick={() => open("Payment details", p)}
             />
           );
         })}
+        {canCollapse && visibleRows.length > initialLimit && (
+          <div className="listRevealBar">
+            <button
+              type="button"
+              className="link"
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded
+                ? "Show fewer charges"
+                : `Show all ${visibleRows.length} charges`}
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );

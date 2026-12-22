@@ -5,6 +5,7 @@ import {
   filterDataset,
   buildTimeSeries,
   aggregateBreakdown,
+  getAvailableDimensions,
   buildReporterSummary,
   monthBounds,
   defaultDateWindow,
@@ -590,4 +591,102 @@ test("filterAllExpenseRecords retains mortgage interest (6000) and non-5xxx reco
   assert.equal(searched.length, 1);
   assert.equal(searched[0].id, "e_mort");
   assert.equal(searched[0].cents, 142550);
+});
+
+test("getAvailableDimensions omits Requested by when no linked people, includes Property across multi-unit buildings, and prefers multi-slice dimensions", () => {
+  const f = fixture();
+  const multiProps = [
+    ...f.props,
+    { property_id: "u3", name: "Oak 1A" },
+    { property_id: "u4", name: "Oak 2B" },
+  ];
+  const multiGroups = [
+    { property_id: "u1", complex_id: "c1", building: "Maple Court", unit: "1A" },
+    { property_id: "u2", complex_id: "c1", building: "Maple Court", unit: "2B" },
+    { property_id: "u3", complex_id: "c2", building: "Oak Manor", unit: "1A" },
+    { property_id: "u4", complex_id: "c2", building: "Oak Manor", unit: "2B" },
+  ];
+  const complexes = [
+    { id: "c1", building: "Maple Court" },
+    { id: "c2", building: "Oak Manor" },
+  ];
+
+  // Single-category operating expenses across 4 units in 2 buildings, NO linked reporters
+  const singleCatJournal = [
+    { id: "sc1", property_id: "u1", posted: "2026-03-01", kind: "Expense", memo: "Property services", debit: "5090", credit: "1000", amount: 4200 },
+    { id: "sc2", property_id: "u2", posted: "2026-03-02", kind: "Expense", memo: "Property services", debit: "5090", credit: "1000", amount: 5100 },
+    { id: "sc3", property_id: "u3", posted: "2026-03-03", kind: "Expense", memo: "Property services", debit: "5090", credit: "1000", amount: 3600 },
+    { id: "sc4", property_id: "u4", posted: "2026-03-04", kind: "Expense", memo: "Property services", debit: "5090", credit: "1000", amount: 6100 },
+  ];
+  const ds = buildSpendingDataset({
+    mode: "expenses",
+    props: multiProps,
+    groups: multiGroups,
+    complexes,
+    journal: singleCatJournal,
+    chart: f.chart,
+  });
+  const win = filterDataset(ds, { startDate: "2026-03-01", endDate: "2026-03-31" });
+  const avail = getAvailableDimensions(win, { mode: "expenses", metric: "spend" });
+  const keys = avail.dimensions.map((d) => d.key);
+
+  // Requested by omitted (no linked people); single-bucket category & redundant service omitted
+  assert.ok(!keys.includes("reporter"));
+  assert.ok(!keys.includes("category"));
+  assert.ok(!keys.includes("service"));
+  // Both Property (2 buildings) and Unit (4 units) are distinct & useful
+  assert.deepEqual(keys, ["property", "unit"]);
+  assert.equal(avail.defaultDim, "property");
+
+  // Property aggregation & filtering work accurately
+  const byProp = aggregateBreakdown(win, { dim: "property", metric: "spend" });
+  assert.equal(byProp.slices.length, 2);
+  assert.equal(byProp.slices[0].label, "Oak Manor");
+  assert.equal(byProp.slices[0].cents, 970000);
+  const oakOnly = filterDataset(ds, {
+    startDate: "2026-03-01",
+    endDate: "2026-03-31",
+    sliceFilter: { dim: "property", key: "complex:c2" },
+  });
+  assert.equal(oakOnly.totalCents, 970000);
+
+  // Scoped to single building -> Property omitted, Unit auto-selected
+  const singleBuildingDs = buildSpendingDataset({
+    mode: "expenses",
+    props: f.props,
+    groups: multiGroups.slice(0, 2),
+    complexes: [complexes[0]],
+    journal: singleCatJournal.slice(0, 2),
+    chart: f.chart,
+  });
+  const sbWin = filterDataset(singleBuildingDs, { startDate: "2026-03-01", endDate: "2026-03-31" });
+  const sbAvail = getAvailableDimensions(sbWin, { mode: "expenses", metric: "spend" });
+  assert.deepEqual(sbAvail.dimensions.map((d) => d.key), ["unit"]);
+  assert.equal(sbAvail.defaultDim, "unit");
+
+  // Maintenance with linked reporter includes "Requested by"
+  const maintDs = buildSpendingDataset({ mode: "maintenance", ...f });
+  const maintWin = filterDataset(maintDs, { startDate: "2026-01-01", endDate: "2026-03-31" });
+  const maintAvail = getAvailableDimensions(maintWin, { mode: "maintenance", metric: "requests" });
+  const reqBy = maintAvail.dimensions.find((d) => d.key === "reporter");
+  assert.ok(reqBy);
+  assert.equal(reqBy.label, "Requested by");
+});
+
+test("aggregateBreakdown returns signedRows and maxAbsCents for net credits", () => {
+  const f = fixture();
+  const creditJournal = [
+    ...f.journal,
+    { id: "j_cred", property_id: "u2", posted: "2026-03-20", kind: "Expense", memo: "Vendor credit", debit: "1000", credit: "5000", amount: 900.0 },
+  ];
+  const ds = buildSpendingDataset({ mode: "maintenance", ...f, journal: creditJournal });
+  const win = filterDataset(ds, { startDate: "2026-03-01", endDate: "2026-03-31" });
+  const bd = aggregateBreakdown(win, { dim: "unit", metric: "spend" });
+
+  assert.equal(bd.slices.length, 1); // u1 positive ($950.25)
+  assert.equal(bd.adjustments.length, 1); // u2 net credit (-$579.85)
+  assert.equal(bd.signedRows.length, 2);
+  assert.equal(bd.signedRows[0].cents, 95025);
+  assert.equal(bd.signedRows[1].cents, -57985);
+  assert.equal(bd.maxAbsCents, 95025);
 });

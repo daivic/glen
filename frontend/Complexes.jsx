@@ -1,153 +1,229 @@
-import React, { useState } from "react";
-import { ChevronRight, Pencil, Building2 } from "lucide-react";
-import { money, sum, date, status, today, Thumb, Row, Empty } from "./common";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronRight,
+  Pencil,
+  Wrench,
+  FileText,
+  CreditCard,
+  Home,
+  X,
+} from "lucide-react";
+import { money, date, today, Row, Empty, Tag } from "./common";
 import { Listings } from "./Listings";
 import { Documents } from "./Documents";
 import Performance, { usePerformance } from "./Performance";
 import RentRoll from "./RentRoll";
 import SpendingExplorer from "./SpendingExplorer.jsx";
+import {
+  STATUSES,
+  SORT_OPTIONS,
+  MAX_COMPACT_PROPERTIES,
+  balance,
+  monthly,
+  buildPortfolioEntries,
+  filterAndSortEntries,
+  buildComplexUnits,
+  fallbackTone,
+  pickDistinctPhotos,
+} from "./portfolioModel.js";
 import "./complex.css";
 
-const statuses = ["All", "Occupied", "Reserved", "Vacant", "Off market"];
-const balance = (rows) =>
-  sum(
-    rows.map((c) => ({
-      amount: c.resident_due + c.assistance - c.agency_paid,
-    })),
-  );
-const monthly = ({ charges, selected }) =>
-  charges.filter(
-    (c) => c.payment_type === "Rent" && c.payment_date.startsWith(selected),
-  );
-function Search({ query, search, filter, change, placeholder }) {
+const FALLBACK_PALETTES = [
+  { sky: "#efe5d8", wall: "#d7b59a", shadow: "#b87450", arch: "#7c3f26", accent: "#f8f1e6" },
+  { sky: "#e6ebe1", wall: "#bcc8b3", shadow: "#748668", arch: "#48583e", accent: "#f5f7f2" },
+  { sky: "#f2eadb", wall: "#dfc59b", shadow: "#bd8d47", arch: "#7d5822", accent: "#fbf6ec" },
+  { sky: "#eae4de", wall: "#cabfb4", shadow: "#8b7968", arch: "#54473c", accent: "#f6f2ed" },
+  { sky: "#e4eaec", wall: "#b8c7ce", shadow: "#647f8c", arch: "#3c5460", accent: "#f3f6f8" },
+];
+
+function ArchitecturalFallback({ tone = 0 }) {
+  const p = FALLBACK_PALETTES[tone % FALLBACK_PALETTES.length];
   return (
-    <div className="cxSearch">
-      <input
-        type="search"
-        aria-label={placeholder}
-        placeholder={placeholder}
-        value={query}
-        onChange={(e) => search(e.target.value)}
-      />
-      <select
-        aria-label="Unit status"
-        value={filter}
-        onChange={(e) => change(e.target.value)}
-      >
-        {statuses.map((s) => (
-          <option key={s} value={s}>
-            {s === "All" ? "All statuses" : s}
-          </option>
-        ))}
-      </select>
+    <svg
+      className="cxFallback"
+      viewBox="0 0 640 400"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <rect width="640" height="400" fill={p.sky} />
+      <circle cx="525" cy="84" r="46" fill={p.accent} opacity="0.72" />
+      <path d="M0 318 Q180 286 380 312 T640 296 L640 400 L0 400 Z" fill={p.shadow} opacity="0.28" />
+      <rect x="92" y="138" width="248" height="262" fill={p.wall} />
+      <rect x="340" y="176" width="204" height="224" fill={p.shadow} />
+      <rect x="76" y="124" width="280" height="16" fill={p.accent} />
+      <rect x="340" y="164" width="218" height="14" fill={p.wall} />
+      <path d="M132 400 V248 A42 42 0 0 1 216 248 V400 Z" fill={p.arch} opacity="0.88" />
+      <rect x="246" y="196" width="54" height="72" rx="4" fill={p.accent} opacity="0.85" />
+      <rect x="246" y="290" width="54" height="62" rx="4" fill={p.accent} opacity="0.55" />
+      <rect x="378" y="212" width="44" height="58" rx="4" fill={p.accent} opacity="0.82" />
+      <rect x="446" y="212" width="44" height="58" rx="4" fill={p.accent} opacity="0.82" />
+      <rect x="378" y="294" width="44" height="58" rx="4" fill={p.accent} opacity="0.5" />
+      <rect x="446" y="294" width="44" height="58" rx="4" fill={p.accent} opacity="0.5" />
+    </svg>
+  );
+}
+
+function OccupancyBar({ counts }) {
+  const { total, occupied, reserved, vacant, offMarket } = counts;
+  if (!total) return null;
+  const segments = [
+    { key: "occupied", n: occupied, cls: "cxOccSeg--occupied" },
+    { key: "reserved", n: reserved, cls: "cxOccSeg--reserved" },
+    { key: "vacant", n: vacant, cls: "cxOccSeg--vacant" },
+    { key: "off", n: offMarket, cls: "cxOccSeg--off" },
+  ].filter((s) => s.n > 0);
+
+  return (
+    <div
+      className="cxOccBar"
+      role="img"
+      aria-label={`${occupied} of ${total} units occupied`}
+    >
+      {segments.map((s) => (
+        <span
+          key={s.key}
+          className={`cxOccSeg ${s.cls}`}
+          style={{ flexGrow: s.n }}
+        />
+      ))}
     </div>
   );
 }
+
 export function Directory(ctx) {
-  const { data, props, open, go, compact, repairs } = ctx;
-  const [query, search] = useState(""),
-    [filter, change] = useState(
-      statuses.includes(ctx.filter) ? ctx.filter : "All",
-    );
-  const groups = new Map(data.groups.map((g) => [g.property_id, g]));
-  const complexes = new Map(
-    (data.complexes || []).map((c) => [c.id, { ...c, units: [] }]),
+  const { data, props, open, go, compact } = ctx;
+  const [query, search] = useState("");
+  const [filter, change] = useState(
+    STATUSES.includes(ctx.filter) ? ctx.filter : "All",
   );
-  const entries = [...complexes.values()];
-  for (const p of props) {
-    const c = complexes.get(groups.get(p.property_id)?.complex_id);
-    if (c) c.units.push(p);
-    else
-      entries.push({
-        building: p.name,
-        address: p.address_line1,
-        city: p.city,
-        units: [p],
-      });
-  }
-  const visible = entries.filter((c) =>
-    c.units.some(
-      (p) =>
-        (filter === "All" || status(p) === filter) &&
-        [
-          c.building,
-          p.name,
-          p.address_line1,
-          p.city,
-          groups.get(p.property_id)?.unit,
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(query.trim().toLowerCase()),
-    ),
+  const [sort, setSort] = useState("attention");
+
+  const groups = useMemo(
+    () => new Map((data.groups || []).map((g) => [g.property_id, g])),
+    [data.groups],
   );
-  const charges = monthly(ctx);
+  const entries = useMemo(() => buildPortfolioEntries(ctx), [
+    ctx.data,
+    ctx.props,
+    ctx.charges,
+    ctx.repairs,
+    ctx.selected,
+  ]);
+
+  const { items: visible, totalCount, hiddenCount } = useMemo(
+    () =>
+      filterAndSortEntries(entries, {
+        query,
+        filter,
+        sort,
+        compact,
+        maxCompact: MAX_COMPACT_PROPERTIES,
+        groups,
+      }),
+    [entries, query, filter, sort, compact, groups],
+  );
+
+  const count =
+    visible.length + (visible.length === 1 ? " property" : " properties");
+
   return (
     <section className="cxDirectory">
-      <div className="between">
-        <h2>Properties</h2>
+      <div className="between cxDirHead">
+        {compact ? <h2>Properties</h2> : <p className="cxCount">{count}</p>}
         {compact ? (
           <button className="link" onClick={() => go("Properties")}>
-            View all <ChevronRight size={15} />
+            {hiddenCount > 0 ? `View all ${totalCount}` : "View all"}{" "}
+            <ChevronRight size={15} />
           </button>
         ) : (
-          <Search
-            {...{ query, search, filter, change }}
-            placeholder="Search properties or units"
-          />
+          <div className="cxSearch">
+            <input
+              type="search"
+              aria-label="Search properties or units"
+              placeholder="Search properties or units"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            <select
+              aria-label="Unit status"
+              value={filter}
+              onChange={(e) => change(e.target.value)}
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s === "All" ? "All statuses" : s}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Sort properties"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              {SORT_OPTIONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
         )}
       </div>
-      {visible.map((c) => {
-        const ids = new Set(c.units.map((p) => p.property_id)),
-          inBuilding = (r) => ids.has(r.property_id);
-        const outstanding = balance(charges.filter(inBuilding));
-        const tasks = repairs.filter(
-          (r) => inBuilding(r) && r.status !== "Resolved",
-        ).length;
-        const photo = c.units.find((p) => p.images?.length);
-        return (
-          <button
-            className="cxBuilding"
-            key={c.id || c.units[0].property_id}
-            aria-label={"Open " + c.building}
-            onClick={() =>
-              c.id
-                ? go("Properties", c.id)
-                : open("Property details", c.units[0])
-            }
-          >
-            {photo ? (
-              <Thumb p={photo} />
-            ) : (
-              <span className="thumb">
-                <Building2 />
-              </span>
-            )}
-            <span>
-              <b>{c.building}</b>
-              <small>
-                {c.address}, {c.city}
-              </small>
-            </span>
-            <span>
-              <b>
-                {c.units.filter((p) => p.occupied).length} / {ids.size}
-              </b>
-              <small>Occupied today</small>
-            </span>
-            <span>
-              <b>{money(outstanding)}</b>
-              <small>Rent outstanding</small>
-            </span>
-            <span>
-              <b>{tasks}</b>
-              <small>Open requests</small>
-            </span>
-            <ChevronRight size={17} />
-          </button>
-        );
-      })}
-      {!visible.length && (
+
+      {visible.length > 0 ? (
+        <div
+          className={`cxGallery${compact ? " cxGallery--compact" : ""}`}
+          data-count={visible.length}
+        >
+          {visible.map((c) => {
+            const location = [c.address, c.city].filter(Boolean).join(", ");
+            return (
+              <button
+                type="button"
+                className="cxCard cxBuilding"
+                key={c.key}
+                aria-label={"Open " + c.building}
+                onClick={() =>
+                  c.id
+                    ? go("Properties", c.id)
+                    : open("Property details", c.units[0])
+                }
+              >
+                <div className="cxMedia">
+                  {c.heroPhoto ? (
+                    <img src={c.heroPhoto} alt="" decoding="async" />
+                  ) : (
+                    <ArchitecturalFallback tone={c.tone} />
+                  )}
+                </div>
+
+                <div className="cxBody">
+                  <div className="cxTitleRow">
+                    <h3 className="cxName">{c.building}</h3>
+                    <span className="cxOccNum">
+                      {c.counts.occupied}/{c.counts.total} occupied
+                    </span>
+                  </div>
+                  {location && <p className="cxLocation">{location}</p>}
+                  <OccupancyBar counts={c.counts} />
+                  {c.exceptions.length > 0 && (
+                    <div className="cxSignals">
+                      {c.exceptions.map((ex) => (
+                        <span
+                          key={ex.kind}
+                          className={`cxSignal cxSignal--${ex.kind}`}
+                        >
+                          {ex.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
         <Empty>
           {props.length
             ? "No matching properties"
@@ -157,123 +233,329 @@ export function Directory(ctx) {
     </section>
   );
 }
-function Units(ctx) {
-  const { props, leases, open, data } = ctx;
-  const [query, search] = useState(""),
-    [filter, change] = useState("All");
-  const groups = new Map(data.groups.map((g) => [g.property_id, g.unit]));
-  const rents = monthly(ctx);
-  const rows = props
-    .map((p) => ({
-      p,
-      n: groups.get(p.property_id),
-      l: leases.find(
-        (l) =>
-          l.property_id === p.property_id &&
-          l.start_date <= today &&
-          l.end_date >= today,
-      ),
-      charges: rents.filter((c) => c.property_id === p.property_id),
-    }))
-    .filter(
-      ({ p, n, l }) =>
-        (filter === "All" || status(p) === filter) &&
-        [n, p.name, l?.tenant]
-          .join(" ")
-          .toLowerCase()
-          .includes(query.trim().toLowerCase()),
-    )
-    .sort((a, b) => a.n.localeCompare(b.n, undefined, { numeric: true }));
+
+function formatLayout(p) {
+  if (p.bedrooms == null) return "Layout unset";
+  const beds = p.bedrooms === 0 ? "Studio" : `${p.bedrooms} bd`;
+  return p.bathrooms != null ? `${beds} · ${p.bathrooms} ba` : beds;
+}
+
+function UnitInspector({ unit, open, onClose }) {
+  const closeBtnRef = useRef(null);
+
+  useEffect(() => {
+    if (!unit) return;
+    closeBtnRef.current?.focus();
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !document.querySelector(".modal")) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [unit, onClose]);
+
+  if (!unit) return null;
+  const { p, unitLabel, status: unitStatus, lease, charges, due, residentDue, agencyDue, pendingCheck, openRepairs } =
+    unit;
+  const unitPhoto = p.images?.[0]?.url;
+  const primaryCharge = charges.find((c) => balance([c]) > 0) || charges[0];
+
+  return (
+    <div
+      className="cxInspectorLayer"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="cxInspector"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cx-inspector-title"
+      >
+        <div className="cxInspectorHead">
+          <div>
+            <span className="cxInspectorKicker">Unit {unitLabel}</span>
+            <h3 id="cx-inspector-title">{lease ? lease.tenant : unitStatus}</h3>
+          </div>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            className="cxInspectorClose"
+            aria-label="Close unit details"
+            onClick={onClose}
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+      {unitPhoto && (
+        <div className="cxInspectorPhoto">
+          <img src={unitPhoto} alt="" loading="lazy" />
+        </div>
+      )}
+
+      <div className="cxInspectorMeta">
+        <Tag>{unitStatus}</Tag>
+        <span>{formatLayout(p)}</span>
+        <span>{p.rent_amount ? `${money(p.rent_amount)}/mo` : "Rent unset"}</span>
+      </div>
+
+      <div className="cxInspectorSection">
+        <span className="cxInspectorLabel">Lease</span>
+        {lease ? (
+          <button
+            type="button"
+            className="cxInspectorRow"
+            onClick={() => open("Lease details", lease)}
+          >
+            <FileText size={15} />
+            <span>
+              <b>{lease.tenant}</b>
+              <small>
+                {date(lease.start_date)} – {date(lease.end_date)}
+              </small>
+            </span>
+            <ChevronRight size={15} />
+          </button>
+        ) : (
+          <p className="cxInspectorMuted">No active lease today</p>
+        )}
+      </div>
+
+      <div className="cxInspectorSection">
+        <span className="cxInspectorLabel">Monthly rent</span>
+        {charges.length > 0 ? (
+          <button
+            type="button"
+            className="cxInspectorRow"
+            onClick={() => open("Payment details", primaryCharge)}
+          >
+            <CreditCard size={15} />
+            <span>
+              {due > 0 ? (
+                <span className="cxDue">
+                  {residentDue > 0 && <b>{money(residentDue)} resident due</b>}
+                  {agencyDue > 0 && <b>{money(agencyDue)} agency due</b>}
+                  {pendingCheck > 0 && (
+                    <small>{money(pendingCheck)} pending check</small>
+                  )}
+                </span>
+              ) : (
+                <b>Paid in full</b>
+              )}
+            </span>
+            <ChevronRight size={15} />
+          </button>
+        ) : (
+          <p className="cxInspectorMuted">No scheduled rent charge</p>
+        )}
+      </div>
+
+      {openRepairs.length > 0 && (
+        <div className="cxInspectorSection">
+          <span className="cxInspectorLabel">
+            Open maintenance ({openRepairs.length})
+          </span>
+          <div className="cxInspectorList">
+            {openRepairs.slice(0, 3).map((r) => (
+              <button
+                key={r.id || r.repair_id}
+                type="button"
+                className="cxInspectorRow"
+                onClick={() => open("Request details", r)}
+              >
+                <Wrench size={15} />
+                <span>
+                  <b>{r.title}</b>
+                  <small>{r.priority || r.status}</small>
+                </span>
+                <ChevronRight size={15} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="cxInspectorActions">
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => open("Property details", p)}
+        >
+          <Home size={14} /> Unit details
+        </button>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => open("Edit property", p)}
+        >
+          <Pencil size={14} /> Edit unit
+        </button>
+      </div>
+    </section>
+    </div>
+  );
+}
+
+function ComplexUnits({ scoped, model }) {
+  const { open } = scoped;
+  const [query, search] = useState("");
+  const [filter, setFilter] = useState("All");
+  const [selectedId, setSelectedId] = useState(null);
+  const lastTriggerRef = useRef(null);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return model.units.filter((u) => {
+      if (filter === "Attention") {
+        if (!u.hasAttention) return false;
+      } else if (filter !== "All" && u.status !== filter) {
+        return false;
+      }
+      if (!q) return true;
+      return [u.unitLabel, u.p.name, u.lease?.tenant]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [model.units, query, filter]);
+
+  const selectedUnit = useMemo(() => {
+    if (!selectedId) return null;
+    return model.units.find((u) => u.p.property_id === selectedId) || null;
+  }, [model.units, selectedId]);
+
+  const closeInspector = () => {
+    setSelectedId(null);
+    requestAnimationFrame(() => lastTriggerRef.current?.focus());
+  };
+
+  const statusPills = [
+    { key: "All", label: "All", count: model.total },
+    ...["Occupied", "Vacant", "Reserved", "Off market"]
+      .filter((s) => model.counts[s] > 0)
+      .map((s) => ({ key: s, label: s, count: model.counts[s], status: s })),
+    ...(model.attentionCount > 0
+      ? [{ key: "Attention", label: "Needs attention", count: model.attentionCount }]
+      : []),
+  ];
+
+  const renderTile = (u) => {
+    const isSelected = selectedUnit?.p.property_id === u.p.property_id;
+    return (
+      <div
+        key={u.p.property_id}
+        className="cxTile"
+        data-status={u.status}
+        data-selected={isSelected ? "true" : undefined}
+      >
+        <button
+          type="button"
+          className="cxTileMain"
+          aria-pressed={isSelected}
+          aria-label={`Inspect unit ${u.unitLabel}`}
+          onClick={(e) => {
+            lastTriggerRef.current = e.currentTarget;
+            setSelectedId((prev) =>
+              prev === u.p.property_id ? null : u.p.property_id,
+            );
+          }}
+        >
+          <div className="cxTileTop">
+            <span className="cxTileUnit">{u.unitLabel}</span>
+            <span className="cxTileStatus" data-status={u.status}>
+              <span className="cxStatusDot" aria-hidden="true" />
+              {u.status}
+            </span>
+          </div>
+          <div className="cxTileTenant">
+            {u.lease ? u.lease.tenant : formatLayout(u.p)}
+          </div>
+          <div className="cxTileFoot">
+            <span className="cxTileRent">
+              {u.p.rent_amount ? money(u.p.rent_amount) : "Rent unset"}
+            </span>
+            {u.due > 0 && (
+              <span className="cxTileAlert">{money(u.due)} due</span>
+            )}
+            {u.openRepairs.length > 0 && (
+              <span className="cxTileRepair">
+                <Wrench size={12} aria-hidden="true" />
+                {u.openRepairs.length}
+              </span>
+            )}
+          </div>
+        </button>
+        <button
+          type="button"
+          className="cxEdit"
+          aria-label={"Edit unit " + u.unitLabel}
+          onClick={() => open("Edit property", u.p)}
+        >
+          <Pencil size={13} />
+        </button>
+      </div>
+    );
+  };
+
   return (
     <section className="cxUnits">
-      <div className="between">
-        <h2>Units</h2>
-        <Search
-          {...{ query, search, filter, change }}
-          placeholder="Find unit or resident"
-        />
-      </div>
-      <div className="cxLine cxHead">
-        <span>Unit</span>
-        <span>Resident today</span>
-        <span>Layout</span>
-        <span>Asking rent</span>
-        <span>Outstanding</span>
-      </div>
-      {rows.map(({ p, n, l, charges }) => {
-        const due = balance(charges);
-        const resident = sum(charges.map((c) => ({ amount: c.resident_due })));
-        const agency = Math.round((due - resident) * 100) / 100;
-        const pending = sum(charges.map((c) => ({ amount: c.pending_check })));
-        return (
-          <div className="cxLine" key={p.property_id}>
+      <div className="cxUnitBar">
+        <div className="cxFilterPills" role="group" aria-label="Filter units by status">
+          {statusPills.map((pill) => (
             <button
-              className="link"
-              onClick={() => open("Property details", p)}
+              key={pill.key}
+              type="button"
+              className="cxPill"
+              data-status={pill.status}
+              aria-pressed={filter === pill.key}
+              onClick={() => setFilter(pill.key)}
             >
-              {n}
+              {pill.status && (
+                <span className="cxStatusDot" data-status={pill.status} aria-hidden="true" />
+              )}
+              {pill.label} ({pill.count})
             </button>
-            {l ? (
-              <button onClick={() => open("Lease details", l)}>
-                {l.tenant}
-              </button>
-            ) : (
-              <span>{status(p)}</span>
-            )}
-            <span>
-              {p.bedrooms == null
-                ? "—"
-                : (p.bedrooms || "Studio") +
-                  (p.bedrooms ? " bd" : "") +
-                  " · " +
-                  p.bathrooms +
-                  " ba"}
-            </span>
-            <span>{p.rent_amount ? money(p.rent_amount) : "Unset"}</span>
-            {charges.length ? (
-              <button
-                onClick={() =>
-                  open(
-                    "Payment details",
-                    charges.find((c) => balance([c]) > 0) || charges[0],
-                  )
-                }
-                className={due ? "link" : ""}
-              >
-                {due ? (
-                  <span className="cxDue">
-                    {resident > 0 && <span>{money(resident)} resident</span>}
-                    {agency > 0 && <span>{money(agency)} agency</span>}
-                    {pending > 0 && <small>{money(pending)} pending</small>}
-                  </span>
-                ) : (
-                  "Paid"
-                )}
-              </button>
-            ) : (
-              <span>No charge</span>
-            )}
-            <button
-              className="cxEdit"
-              aria-label={"Edit unit " + n}
-              onClick={() => open("Edit property", p)}
-            >
-              <Pencil size={14} /> Edit
-            </button>
-          </div>
-        );
-      })}
-      {!rows.length && <Empty>No matching units</Empty>}
+          ))}
+        </div>
+        <div className="cxUnitSearch">
+          <input
+            type="search"
+            aria-label="Find unit or resident"
+            placeholder="Find unit or resident"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {visible.length > 0 ? (
+        <div className="cxMapGrid">{visible.map(renderTile)}</div>
+      ) : (
+        <Empty>No matching units</Empty>
+      )}
+
+      <UnitInspector
+        unit={selectedUnit}
+        open={open}
+        onClose={closeInspector}
+      />
     </section>
   );
 }
+
 function Landing(ctx) {
   const { complex: c, data, selected, go, open } = ctx;
   const [tab, setTab] = useState("Units");
   const report = usePerformance(selected, data, c.id);
   const groups = data.groups.filter((g) => g.complex_id === c.id);
-  const ids = new Set(groups.map((g) => g.property_id)),
-    within = (x) => ids.has(x.property_id);
+  const ids = new Set(groups.map((g) => g.property_id));
+  const within = (x) => ids.has(x.property_id);
+
   const scoped = {
     ...ctx,
     data: {
@@ -293,7 +575,26 @@ function Landing(ctx) {
     "expenses",
   ])
     scoped[k] = ctx[k].filter(within);
-  const { props, leases, applications, repairs, expenses } = scoped;
+
+  const { props, leases, applications } = scoped;
+  const model = useMemo(() => buildComplexUnits(scoped, today), [
+    scoped.props,
+    scoped.leases,
+    scoped.repairs,
+    scoped.charges,
+    scoped.selected,
+    scoped.data.groups,
+  ]);
+  const { heroPhoto } = useMemo(
+    () => pickDistinctPhotos(props, new Set()),
+    [props],
+  );
+  const tone = fallbackTone(c.id || c.building);
+  const missingRentLabel =
+    model.missingRentCount > 0
+      ? `Asking rent missing on ${model.missingRentCount} ${model.missingRentCount === 1 ? "unit" : "units"}`
+      : null;
+
   const rows = (items, title, info) =>
     items.length ? (
       items.map((x) => (
@@ -313,11 +614,66 @@ function Landing(ctx) {
     ) : (
       <Empty />
     );
+
   return (
     <>
-      <div className="cxIntro">
-        {c.address}, {c.city}, {c.state} {c.zip}
+      <div className="cxHero">
+        <div className="cxHeroMedia">
+          {heroPhoto ? (
+            <img src={heroPhoto} alt="" />
+          ) : (
+            <ArchitecturalFallback tone={tone} />
+          )}
+        </div>
+        <div className="cxHeroContent">
+          <p className="cxIntro">
+            {c.address}, {c.city}, {c.state} {c.zip}
+          </p>
+          <div className="cxHeroStats">
+            <div className="cxHeroStat">
+              <span className="cxHeroStatVal">
+                {model.counts.Occupied} / {model.total}
+              </span>
+              <span className="cxHeroStatKey">
+                Occupied ({model.occupancyPct}%)
+              </span>
+            </div>
+            <div className="cxHeroStat">
+              <span
+                className={`cxHeroStatVal${model.totalDue > 0 ? " cxHeroStatVal--alert" : ""}`}
+              >
+                {model.totalDue > 0
+                  ? money(model.totalDue)
+                  : model.scheduledCount === 0
+                    ? "No charges"
+                    : model.unscheduledOccupiedCount > 0
+                      ? "$0 due"
+                      : "All paid"}
+              </span>
+              <span className="cxHeroStatKey">
+                {model.totalDue > 0
+                  ? model.unscheduledOccupiedCount > 0
+                    ? `Rent due (${model.unscheduledOccupiedCount} unscheduled)`
+                    : "Rent due this month"
+                  : model.unscheduledOccupiedCount > 0
+                    ? `${model.unscheduledOccupiedCount} occupied ${model.unscheduledOccupiedCount === 1 ? "unit" : "units"} unscheduled`
+                    : "Monthly rent"}
+              </span>
+            </div>
+            <div className="cxHeroStat">
+              <span className="cxHeroStatVal">
+                {model.openRepairsCount > 0 ? model.openRepairsCount : "None"}
+              </span>
+              <span className="cxHeroStatKey">
+                {model.urgentRepairsCount > 0
+                  ? `Open repairs (${model.urgentRepairsCount} urgent)`
+                  : "Open repairs"}
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
+
       <div className="cxTabs">
         {[
           "Units",
@@ -334,15 +690,11 @@ function Landing(ctx) {
           </button>
         ))}
       </div>
-      {tab === "Units" && <Units {...scoped} />}
+
+      {tab === "Units" && <ComplexUnits scoped={scoped} model={model} />}
       {tab === "Rent roll" && (
         <>
-          {props.some((p) => !p.rent_amount) && (
-            <p className="cxIntro">
-              Potential rent excludes units with no asking rent or scheduled
-              charges.
-            </p>
-          )}
+          {missingRentLabel && <p className="cxMissing">{missingRentLabel}</p>}
           {monthly(scoped).length ? (
             <RentRoll {...scoped} />
           ) : (
@@ -395,18 +747,14 @@ function Landing(ctx) {
           <button className="link" onClick={() => go("Valuation", c.building)}>
             View property valuation <ChevronRight size={15} />
           </button>
-          {props.some((p) => !p.rent_amount) && (
-            <p className="cxIntro">
-              Potential rent excludes units with no asking rent or scheduled
-              charges.
-            </p>
-          )}
+          {missingRentLabel && <p className="cxMissing">{missingRentLabel}</p>}
           <Performance key={selected} ctx={scoped} report={report} />
         </>
       )}
     </>
   );
 }
+
 export default function Complexes(ctx) {
   return ctx.complex ? <Landing {...ctx} /> : <Directory {...ctx} />;
 }

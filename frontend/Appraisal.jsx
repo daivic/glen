@@ -372,31 +372,23 @@ function Analysis(ctx) {
             <b>{money(a.gross / 12)}</b>
           </div>
       </Disclosure>
-      <Disclosure summary="How Glen estimates value">
+      <Disclosure summary="Valuation basis">
         <p>
           {a.value
-            ? `Estimated value per unit: ${usd(a.value / roll.length)}. `
+            ? `Average value per unit: ${usd(a.value / roll.length)}. `
             : ""}
-          Per-unit value is an average, not a condo price. Stabilized NOI
-          combines active leases and vacant asking rents, less vacancy and
-          credit loss, plus other income, less operating costs (taxes,
-          insurance, management, maintenance, and utilities — excluding debt,
-          depreciation, and capital projects). Recorded expenses cover the prior
-          12 full months.
+          Stabilized NOI uses active leases plus vacant asking rents, less
+          vacancy loss and operating costs (excluding debt and capital
+          projects). Recorded expenses cover the prior 12 full months.
         </p>
         <p>
-          Eligible sales are within 15 miles, 730 days, and 0.25×–4× the unit
-          count, weighted by recency, distance, and size to find the median cap
-          rate. The fallback cap rate applies only when no eligible comparable
-          sales are included. Estimates do not replace recorded valuations.
+          Eligible comps are within 15 miles, 730 days, and 0.25×–4× the unit
+          count, weighted by recency, distance, and size.
+          {a.value
+            ? ` Range reflects ${a.lowRate.toFixed(2)}%–${a.highRate.toFixed(2)}% cap.`
+            : ""}{" "}
+          Scenario estimate, not a certified appraisal.
         </p>
-        {a.value && (
-          <p>
-            Range at {a.lowRate.toFixed(2)}%–{a.highRate.toFixed(2)}% cap
-            (middle half of weighted rates, at least ±{a.count < 3 ? "1" : "0.5"}{" "}
-            pts). Scenario estimate, not a certified appraisal.
-          </p>
-        )}
       </Disclosure>
     </div>
   );

@@ -499,6 +499,29 @@ export function Assistant({
       wait(false);
     }
   }
+  const suggestions = [
+    ctx.host ? "Who is behind on rent?" : "When is my next payment due?",
+    ctx.host
+      ? "Forecast next month’s cash flow"
+      : "Which leases are ending soon?",
+    ...(ctx.host
+      ? [
+          "How much equity do I have?",
+          ...(ctx.data.bills.length ? ["Which bills are due soon?"] : []),
+          ...(ctx.data.groups.length ? ["What is my complex worth?"] : []),
+        ]
+      : []),
+    "Any urgent repairs?",
+  ];
+  const ideaButtons = (inline) => (
+    <div className={inline ? "ideas ideasInline" : "ideas"}>
+      {suggestions.map((q) => (
+        <button key={q} disabled={busy} onClick={() => send(q)}>
+          {q}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div
       className="shade ai"
@@ -515,13 +538,14 @@ export function Assistant({
         </div>
         <div className="talk">
           {!dialogue.length && (
-            <>
+            <div className="askIntro">
               <h1>What would you like to know?</h1>
               <p>
                 Ask about your {ctx.host ? "portfolio" : "rental"} or mention a
-                property by name. Questions are processed on this device.
+                property by name.
               </p>
-            </>
+              {ideaButtons(true)}
+            </div>
           )}
           {dialogue.map((m, i) => (
             <div key={i} className={m.question ? "question" : "reply"}>
@@ -543,32 +567,7 @@ export function Assistant({
           {busy && <p>Checking your records…</p>}
           <div ref={end} />
         </div>
-        <div className="ideas">
-          {[
-            ctx.host
-              ? "Who is behind on rent?"
-              : "When is my next payment due?",
-            ctx.host
-              ? "Forecast next month’s cash flow"
-              : "Which leases are ending soon?",
-            ...(ctx.host
-              ? [
-                  "How much equity do I have?",
-                  ...(ctx.data.bills.length
-                    ? ["Which bills are due soon?"]
-                    : []),
-                  ...(ctx.data.groups.length
-                    ? ["What is my complex worth?"]
-                    : []),
-                ]
-              : []),
-            "Any urgent repairs?",
-          ].map((q) => (
-            <button key={q} disabled={busy} onClick={() => send(q)}>
-              {q}
-            </button>
-          ))}
-        </div>
+        {dialogue.length > 0 && ideaButtons(false)}
         <form
           className="flex"
           onSubmit={(e) => {

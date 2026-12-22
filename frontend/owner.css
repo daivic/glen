@@ -661,9 +661,15 @@ details.scenario[open] > summary .foldChevron {
 }
 
 /* Shared Analytics module (Overview Cash flow & Projections) */
-.ownerLayout {
-  padding-top: 4px;
+.overview.ownerLayout {
+  grid-template-columns: minmax(0, 1.82fr) minmax(320px, 1fr);
+  gap: clamp(28px, 3.2vw, 56px);
+  padding-block: 18px 26px;
   align-items: start;
+}
+.overview.ownerLayout + .homes {
+  border-top: 0;
+  padding-top: 12px;
 }
 .ownerCash {
   min-width: 0;
@@ -815,61 +821,242 @@ details.scenario[open] > summary .foldChevron {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* Today & Unpaid rent hierarchy */
-.todo button {
-  padding: 0 8px;
-  margin: 0 -8px;
-  width: calc(100% + 16px);
-  border-radius: var(--r-sm);
+/* Portfolio command center (Overview right column — whitespace, zero dividers) */
+.cmdPanel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.cmdPulse {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.cmdTile {
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px 15px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--surface-muted);
+  text-align: left;
+  cursor: pointer;
   transition: background var(--t-fast) var(--ease);
 }
-.todo button:hover {
-  background: #faf6f0;
+.cmdTile:hover {
+  background: var(--surface-hover);
 }
-.todo button > b {
-  font-variant-numeric: tabular-nums lining-nums;
-}
-.todo button svg:last-child,
-.settleRow svg {
-  transition: transform var(--t-fast) var(--ease);
-}
-.todo button:hover svg:last-child,
-.settleRow:hover svg {
-  transform: translateX(2px);
-}
-.settleRow {
+.cmdTileTop {
   width: 100%;
-  margin-top: 16px;
-  padding: 14px 16px;
-  border-radius: var(--r-md);
-  border: 1px solid #e7dfd4;
-  background: var(--surface-muted);
   display: flex;
   align-items: center;
-  gap: 12px;
-  text-align: left;
-  font-size: 13px;
-  color: var(--ink);
-  transition:
-    background var(--t-fast) var(--ease),
-    border-color var(--t-fast) var(--ease);
+  justify-content: space-between;
+  gap: 6px;
 }
-.settleRow:hover {
-  background: var(--surface-hover);
-  border-color: #d7cabe;
+.cmdTileLabel {
+  font-size: 12px;
+  font-weight: 540;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.settleRow .grow b {
-  font-weight: 560;
-}
-.settleRow > b {
-  font: 500 20px var(--serif);
+.cmdTileVal {
+  font: 540 clamp(24px, 2.2vw, 30px) / 1.08 var(--serif);
   font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.cmdBar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: #e8e0d4;
+  overflow: hidden;
+}
+.cmdBarFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: #627251;
+  transition: width var(--t-med) var(--ease);
+}
+.cmdTileSub {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.cmdTileSub b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.cmdTileSub b.isAlert {
+  color: #963919;
+}
+.cmdQueue {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cmdQueueHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.cmdQueueHead h2 {
+  margin: 0;
+}
+.cmdCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-muted);
+  color: #6f6255;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.cmdList {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cmdItem {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px;
+  margin: 0 -10px;
+  width: calc(100% + 20px);
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease);
+}
+.cmdItem:hover {
+  background: var(--surface-muted);
+}
+.cmdItemIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: var(--surface-muted);
+  color: #746759;
+  transition: background var(--t-fast) var(--ease);
+}
+.cmdItem:hover .cmdItemIcon {
+  background: var(--surface-hover);
+}
+.cmdItem[data-tone="urgent"] .cmdItemIcon {
+  background: #f8e6de;
+  color: #a34321;
+}
+.cmdItem[data-tone="urgent"]:hover .cmdItemIcon {
+  background: #f4dbd0;
+}
+.cmdItemBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.cmdItemBody strong {
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.cmdItemBody span {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.cmdItemVal {
+  font: 540 16px / 1.1 var(--serif);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ink);
   white-space: nowrap;
 }
-.settleRow svg {
+.cmdItem[data-tone="urgent"] .cmdItemVal {
+  color: #963919;
+}
+.cmdChevron {
   width: 15px;
+  height: 15px;
   color: #9c8f7d;
   flex: none;
+  transition: transform var(--t-fast) var(--ease);
+}
+.cmdTile:hover .cmdChevron,
+.cmdItem:hover .cmdChevron {
+  transform: translateX(2px);
+}
+.cmdMore {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 0 0 -8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: #8f3d21;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease);
+}
+.cmdMore:hover {
+  background: var(--surface-muted);
+}
+.cmdMore svg {
+  transition: transform var(--t-fast) var(--ease);
+}
+.cmdMore[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.cmdClear {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 2px 0 0;
+}
+@media (max-width: 1100px) {
+  .overview.ownerLayout {
+    grid-template-columns: minmax(0, 1.55fr) minmax(290px, 1fr);
+    gap: 24px;
+  }
+}
+@media (max-width: 820px) {
+  .overview.ownerLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-block: 14px 20px;
+  }
+}
+@media (max-width: 360px) {
+  .cmdPulse {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Progressive disclosures (Lucide rotating chevron, zero native triangles) */
@@ -1203,10 +1390,13 @@ details.scenario[open] > summary .foldChevron {
   .modal .panel,
   .foldChevron,
   .chartBarCell,
-  .todo button,
-  .todo button svg:last-child,
-  .settleRow,
-  .settleRow svg,
+  .cmdTile,
+  .cmdBarFill,
+  .cmdItem,
+  .cmdItemIcon,
+  .cmdChevron,
+  .cmdMore,
+  .cmdMore svg,
   .dialogRow,
   .dialogRow .rowChevron,
   .finderItem,
@@ -1221,8 +1411,9 @@ details.scenario[open] > summary .foldChevron {
   }
   button.primary:active:not(:disabled),
   button.secondary:active:not(:disabled),
-  .todo button:hover svg:last-child,
-  .settleRow:hover svg,
+  .cmdTile:hover .cmdChevron,
+  .cmdItem:hover .cmdChevron,
+  .cmdMore[aria-expanded="true"] svg,
   .dialogRow:hover .rowChevron {
     transform: none !important;
   }

@@ -179,10 +179,12 @@ export function buildSpendingDataset({
   repairs = [],
   chart = [],
   groups = [],
+  complexes = [],
 }) {
   const propIds = new Set(props.map((p) => p.property_id));
   const propById = new Map(props.map((p) => [p.property_id, p]));
   const groupByProp = new Map(groups.map((g) => [g.property_id, g]));
+  const complexById = new Map(complexes.map((c) => [c.id, c]));
   const chartByCode = new Map(chart.map((c) => [c.code, c.name]));
   const bookById = new Map(book.map((b) => [b.id, b]));
   const expenseById = new Map(expenses.map((e) => [e.id, e]));
@@ -205,9 +207,23 @@ export function buildSpendingDataset({
   const unitInfo = (propertyId) => {
     const p = propById.get(propertyId);
     const g = groupByProp.get(propertyId);
+    const c = g?.complex_id ? complexById.get(g.complex_id) : null;
     const name = p?.name || "Unknown unit";
     const short = g?.unit ? `Unit ${g.unit}` : name;
-    return { unitId: propertyId, unitName: name, unitLabel: short };
+    const buildingName =
+      c?.building?.trim() || g?.building?.trim() || name;
+    const buildingId = g?.complex_id
+      ? `complex:${g.complex_id}`
+      : g?.building?.trim()
+        ? `building:${g.building.trim().toLowerCase()}`
+        : `unit:${propertyId}`;
+    return {
+      unitId: propertyId,
+      unitName: name,
+      unitLabel: short,
+      buildingId,
+      buildingName,
+    };
   };
 
   // 1. Extract posted cash-leg spend entries in integer cents
@@ -264,7 +280,9 @@ export function buildSpendingDataset({
           ? `expense:${expense.id}`
           : `entry:${e.reversal_of || e.id}`;
 
-    const { unitId, unitName, unitLabel } = unitInfo(e.property_id);
+    const { unitId, unitName, unitLabel, buildingId, buildingName } = unitInfo(
+      e.property_id,
+    );
 
     spendEntries.push({
       id: e.id,
@@ -280,6 +298,8 @@ export function buildSpendingDataset({
       unitId,
       unitName,
       unitLabel,
+      buildingId,
+      buildingName,
       reporterId,
       reporterKey: reporterId || "__unlinked__",
       reporterName,
@@ -307,7 +327,9 @@ export function buildSpendingDataset({
     const createdDate = isoDate(r.created);
     const service =
       repairTrade.get(r.id) || r.title?.trim() || "Unlabeled";
-    const { unitId, unitName, unitLabel } = unitInfo(r.property_id);
+    const { unitId, unitName, unitLabel, buildingId, buildingName } = unitInfo(
+      r.property_id,
+    );
     const reporterId = r.reporter || null;
     const reporterName = r.name || "No linked reporter";
     return {
@@ -323,6 +345,8 @@ export function buildSpendingDataset({
       unitId,
       unitName,
       unitLabel,
+      buildingId,
+      buildingName,
       reporterId,
       reporterKey: reporterId || "__unlinked__",
       reporterName,
@@ -383,6 +407,7 @@ function matchesDimension(item, sliceFilter) {
   const { dim, key } = sliceFilter;
   if (dim === "category") return item.categoryCode === key;
   if (dim === "service") return item.serviceKey === key;
+  if (dim === "property") return item.buildingId === key;
   if (dim === "unit") return item.unitId === key;
   if (dim === "reporter") return item.reporterKey === key;
   return true;
@@ -589,6 +614,8 @@ export function aggregateBreakdown(
   const keyOf = (item) => {
     if (dim === "category")
       return { key: item.categoryCode, label: item.categoryName };
+    if (dim === "property")
+      return { key: item.buildingId, label: item.buildingName };
     if (dim === "unit")
       return { key: item.unitId, label: item.unitName, sub: item.unitLabel };
     if (dim === "reporter")
@@ -652,7 +679,9 @@ export function aggregateBreakdown(
     .filter((g) => (metric === "requests" ? g.requestCount > 0 : g.cents > 0))
     .sort((a, b) => b.metricValue - a.metricValue || a.label.localeCompare(b.label));
 
-  const adjustments = all.filter((g) => metric === "spend" && g.cents < 0);
+  const adjustments = all
+    .filter((g) => metric === "spend" && g.cents < 0)
+    .sort((a, b) => a.cents - b.cents || a.label.localeCompare(b.label));
 
   const positiveTotal = positive.reduce((s, g) => s + g.metricValue, 0);
   const slices = positive.map((g) => ({
@@ -660,7 +689,152 @@ export function aggregateBreakdown(
     share: positiveTotal > 0 ? g.metricValue / positiveTotal : 0,
   }));
 
-  return { slices, adjustments, positiveTotal };
+  const signedRows =
+    metric === "spend"
+      ? [...positive, ...adjustments]
+      : slices;
+  const maxAbsCents = signedRows.reduce(
+    (m, g) => Math.max(m, Math.abs(g.cents || 0)),
+    0,
+  );
+
+  return { slices, adjustments, positiveTotal, signedRows, maxAbsCents };
+}
+
+const DIM_CANDIDATES = {
+  maintenance: [
+    ["service", "Service"],
+    ["property", "Property"],
+    ["unit", "Unit"],
+    ["reporter", "Requested by"],
+  ],
+  expenses: [
+    ["category", "Category"],
+    ["property", "Property"],
+    ["unit", "Unit"],
+    ["service", "Service"],
+    ["reporter", "Requested by"],
+  ],
+};
+
+function itemKeyForDim(item, dim) {
+  if (dim === "category") return item.categoryCode;
+  if (dim === "property") return item.buildingId;
+  if (dim === "unit") return item.unitId;
+  if (dim === "reporter") return item.reporterKey;
+  return item.serviceKey;
+}
+
+function partitionSignature(items, dim) {
+  const buckets = new Map();
+  for (let i = 0; i < items.length; i++) {
+    const k = itemKeyForDim(items[i], dim);
+    let list = buckets.get(k);
+    if (!list) {
+      list = [];
+      buckets.set(k, list);
+    }
+    list.push(items[i].id ?? String(i));
+  }
+  return [...buckets.values()]
+    .map((ids) => ids.sort().join(","))
+    .sort()
+    .join("|");
+}
+
+/**
+ * Determine meaningful, non-redundant breakdown dimensions for the current
+ * filtered window. Omits "Requested by" when no linked people exist, omits
+ * "Property" when only one property/building is present, omits dimensions
+ * whose partition duplicates a higher-priority dimension, and omits 1-bucket
+ * dimensions when richer splits exist.
+ */
+export function getAvailableDimensions(
+  baseFiltered,
+  { mode = "maintenance", metric = "spend" } = {},
+) {
+  const candidates = DIM_CANDIDATES[mode] || DIM_CANDIDATES.maintenance;
+  const activeItems =
+    metric === "requests"
+      ? baseFiltered?.requests || []
+      : baseFiltered?.spend || [];
+
+  const fallbackKey = mode === "expenses" ? "category" : "service";
+  const fallbackLabel = mode === "expenses" ? "Category" : "Service";
+
+  if (activeItems.length === 0) {
+    return {
+      dimensions: [{ key: fallbackKey, label: fallbackLabel, groupCount: 0, hasNetCredits: false }],
+      defaultDim: fallbackKey,
+    };
+  }
+
+  const hasLinkedPeople = activeItems.some((item) => Boolean(item.reporterId));
+  const distinctBuildings = new Set(activeItems.map((item) => item.buildingId));
+  const distinctUnits = new Set(activeItems.map((item) => item.unitId));
+
+  const evaluated = [];
+  let categoryPartition = null;
+  let categoryLabels = null;
+
+  for (const [key, label] of candidates) {
+    if (key === "reporter" && !hasLinkedPeople) continue;
+    if (
+      key === "property" &&
+      (distinctBuildings.size < 2 || distinctUnits.size <= distinctBuildings.size)
+    ) {
+      continue;
+    }
+
+    const bd = aggregateBreakdown(baseFiltered, { dim: key, metric });
+    const groupCount = bd.slices.length + bd.adjustments.length;
+    if (groupCount === 0) continue;
+
+    if (key === "category") {
+      categoryPartition = partitionSignature(activeItems, key);
+      categoryLabels = [...bd.slices, ...bd.adjustments]
+        .map((g) => g.label.toLowerCase())
+        .sort()
+        .join("|");
+    } else if (key === "service" && mode === "expenses" && categoryPartition) {
+      const svcPart = partitionSignature(activeItems, key);
+      const svcLabels = [...bd.slices, ...bd.adjustments]
+        .map((g) => g.label.toLowerCase())
+        .sort()
+        .join("|");
+      if (svcPart === categoryPartition && svcLabels === categoryLabels) {
+        continue;
+      }
+    }
+
+    evaluated.push({
+      key,
+      label,
+      groupCount,
+      hasNetCredits: bd.adjustments.length > 0,
+    });
+  }
+
+  const hasMultiGroup = evaluated.some((d) => d.groupCount >= 2);
+  let dimensions;
+  if (hasMultiGroup) {
+    dimensions = evaluated.filter(
+      (d) => d.groupCount >= 2 || d.key === "reporter",
+    );
+  } else if (evaluated.length > 0) {
+    const primary = evaluated[0];
+    const reporter = evaluated.find((d) => d.key === "reporter" && d.key !== primary.key);
+    dimensions = reporter ? [primary, reporter] : [primary];
+  } else {
+    dimensions = [{ key: fallbackKey, label: fallbackLabel, groupCount: 0, hasNetCredits: false }];
+  }
+
+  const defaultDim =
+    dimensions.find((d) => d.groupCount >= 2)?.key ||
+    dimensions[0]?.key ||
+    fallbackKey;
+
+  return { dimensions, defaultDim };
 }
 
 /**

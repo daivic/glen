@@ -277,11 +277,14 @@ export function Investment({ record: i, property, open, run, busy }) {
         ]}
       />
       {i.financing === "fixed" ? (
-        <p>
-          {money(i.principal)} at {i.rate}% over {i.months} months ·{" "}
-          {money(a.monthly)}/mo principal and interest. Estimated principal
-          repaid {money(a.paid)}.
-        </p>
+        <>
+          <p>
+            {money(i.principal)} at {i.rate}% over {i.months} months ·{" "}
+            {money(a.monthly)}/mo P&amp;I · {money(a.paid)} est. principal
+            repaid.
+          </p>
+          <small>Scheduled P&amp;I basis (excludes extra principal).</small>
+        </>
       ) : (
         <p>
           {i.financing === "cash"
@@ -289,9 +292,6 @@ export function Investment({ record: i, property, open, run, busy }) {
             : "Add financing details to estimate equity."}
         </p>
       )}
-      <small>
-        Assumes scheduled on-time payments without extra principal.
-      </small>
       {i.history.length > 0 && (
         <div className="value-log">
           {i.history

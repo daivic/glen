@@ -22,7 +22,8 @@ export default function Reports(ctx) {
   const [report, choose] = useState("Income statement"),
     [scope, filter] = useState(""),
     [span, range] = useState("Month"),
-    [account, select] = useState("");
+    [account, select] = useState(""),
+    [glExpanded, setGlExpanded] = useState(false);
   const end = periodEnd(period),
     start =
       (span === "Month"
@@ -195,7 +196,7 @@ export default function Reports(ctx) {
               </p>
             )}
             {!entries.length && <Empty>No entries in this range.</Empty>}
-            {entries.map((e) => (
+            {(glExpanded ? entries : entries.slice(0, 10)).map((e) => (
               <div className="bookItem" key={e.id}>
                 <span>
                   {ctx.readOnly ? prop(e).name : e.memo + " · " + prop(e).name}
@@ -219,6 +220,19 @@ export default function Reports(ctx) {
                 <b>{money(e.amount)}</b>
               </div>
             ))}
+            {entries.length > 10 && (
+              <div className="listRevealBar">
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => setGlExpanded((v) => !v)}
+                >
+                  {glExpanded
+                    ? "Show fewer entries"
+                    : `Show all ${entries.length} entries`}
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <div className="scroll">
@@ -352,10 +366,8 @@ function Entry({ units, run, busy, data }) {
     <details className="panel">
       <summary>New journal entry</summary>
       <p>
-        Opening balances establish starting amounts without adding bank
-        transactions. For cash movements, debit cash for deposits or credit cash
-        for withdrawals. Record mortgage principal here and interest separately
-        in Expenses. Use Payments for rent and resident deposits.
+        Opening balances set starting amounts without bank entries. Use Payments
+        for rent or deposits and Expenses for mortgage interest.
       </p>
       <form
         key={request}

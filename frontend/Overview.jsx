@@ -1,9 +1,10 @@
 import PropertyStart from "./PropertyStart";
 import Owner from "./Owner.jsx";
 import { Directory } from "./Complexes";
-import React from "react";
+import React, { useState } from "react";
 import {
   ArrowRight,
+  ChevronDown,
   ChevronRight,
   KeyRound,
   Wrench,
@@ -13,16 +14,35 @@ import {
 } from "lucide-react";
 import { money, sum, today } from "./common";
 import { label } from "./finance";
+const DEFAULT_VISIBLE_EXCEPTIONS = 3;
+
 export default function Overview(ctx) {
   const { props, leases, repairs, payments, applications, selected, go, open } =
     ctx;
-  const rent = payments.filter(
+  const [showAll, setShowAll] = useState(false);
+
+  const monthRent = payments.filter(
     (x) =>
-      x.payment_type === "Rent" &&
-      x.payment_date.startsWith(selected) &&
-      !x.paid_on,
+      x.payment_type === "Rent" && x.payment_date.startsWith(selected),
   );
+  const unpaidRent = monthRent.filter((x) => !x.paid_on);
+  const paidRent = monthRent.filter((x) => Boolean(x.paid_on));
+  const billedTotal = sum(monthRent);
+  const collectedTotal = sum(paidRent);
+  const unpaidTotal = sum(unpaidRent);
+  const rawCollectPct =
+    billedTotal > 0
+      ? Math.min(100, Math.max(0, Math.round((collectedTotal / billedTotal) * 100)))
+      : null;
+  const collectPct =
+    rawCollectPct === 100 && (unpaidTotal > 0 || unpaidRent.length > 0)
+      ? 99
+      : rawCollectPct;
+
   const occupied = props.filter((p) => p.occupied).length;
+  const occPct = props.length
+    ? Math.round((occupied / props.length) * 100)
+    : 0;
   const expiring = leases.filter(
     (l) =>
       l.end_date >= today &&
@@ -41,45 +61,91 @@ export default function Overview(ctx) {
   const vacantParts = [];
   if (liveVacant) vacantParts.push(`${liveVacant} live`);
   if (bookedVacant) vacantParts.push(`${bookedVacant} booked`);
-  const vacantLabel = vacantParts.length
-    ? `Vacant today (${vacantParts.join(", ")})`
-    : "Vacant today";
   const openRepairs = repairs.filter((r) => r.status !== "Resolved");
   const urgentRepairs = openRepairs.filter((r) => r.priority === "Urgent").length;
   const pendingApps = applications.filter((a) => a.status === "PENDING").length;
-  const todo = [
-    [DoorOpen, vacantLabel, vacant.length, vacant.length, "Listings", "Vacant"],
-    ...(bills.length
-      ? [
-          [
-            Files,
-            `${bills.length} ${bills.length === 1 ? "bill" : "bills"} due within 7 days`,
-            bills.length,
-            money(sum(bills.map((b) => ({ amount: b.balance })))),
-            "Books",
-            "Bills",
-          ],
-        ]
-      : []),
-    [
-      Clock3,
-      `${late.length} overdue resident ${late.length === 1 ? "payment" : "payments"}`,
-      late.length,
-      money(sum(late)),
-      "Payments",
-      "Overdue",
-    ],
-    [
-      Wrench,
-      urgentRepairs ? `Open maintenance (${urgentRepairs} urgent)` : "Open maintenance",
-      openRepairs.length,
-      openRepairs.length,
-      "Maintenance",
-      "Open",
-    ],
-    [Files, "Pending applications", pendingApps, pendingApps, "Applications", "Pending"],
-    [KeyRound, "Leases expiring in 30 days", expiring.length, expiring.length, "Leases", "Expiring"],
-  ];
+
+  const exceptions = [
+    late.length
+      ? {
+          id: "overdue",
+          Icon: Clock3,
+          title: "Overdue payments",
+          detail: `${late.length} resident ${late.length === 1 ? "payment" : "payments"}`,
+          value: money(sum(late)),
+          tone: "urgent",
+          page: "Payments",
+          filter: "Overdue",
+        }
+      : null,
+    bills.length
+      ? {
+          id: "bills",
+          Icon: Files,
+          title: "Bills due soon",
+          detail: `${bills.length} due within 7 days`,
+          value: money(sum(bills.map((b) => ({ amount: b.balance })))),
+          tone: "urgent",
+          page: "Books",
+          filter: "Bills",
+        }
+      : null,
+    openRepairs.length
+      ? {
+          id: "maintenance",
+          Icon: Wrench,
+          title: "Open maintenance",
+          detail: urgentRepairs ? `${urgentRepairs} urgent` : "",
+          value: openRepairs.length,
+          tone: urgentRepairs ? "urgent" : "normal",
+          page: "Maintenance",
+          filter: "Open",
+        }
+      : null,
+    vacant.length
+      ? {
+          id: "vacant",
+          Icon: DoorOpen,
+          title: "Vacant units",
+          detail: vacantParts.length ? vacantParts.join(" · ") : "",
+          value: vacant.length,
+          tone: "normal",
+          page: "Listings",
+          filter: "Vacant",
+        }
+      : null,
+    pendingApps
+      ? {
+          id: "applications",
+          Icon: Files,
+          title: "Pending applications",
+          value: pendingApps,
+          tone: "quiet",
+          page: "Applications",
+          filter: "Pending",
+        }
+      : null,
+    expiring.length
+      ? {
+          id: "expiring",
+          Icon: KeyRound,
+          title: "Expiring leases",
+          detail: "Within 30 days",
+          value: expiring.length,
+          tone: "quiet",
+          page: "Leases",
+          filter: "Expiring",
+        }
+      : null,
+  ].filter(Boolean);
+
+  const visibleExceptions = showAll
+    ? exceptions
+    : exceptions.slice(0, DEFAULT_VISIBLE_EXCEPTIONS);
+  const hiddenCount = Math.max(
+    0,
+    exceptions.length - DEFAULT_VISIBLE_EXCEPTIONS,
+  );
   if (!props.length)
     return (
       <section className="welcomeProperty">
@@ -109,41 +175,124 @@ export default function Overview(ctx) {
     <>
       <div className="overview ownerLayout">
         <Owner ctx={ctx} />
-        <div>
-          <section className="todo">
-            <h2>Today</h2>
-            <button onClick={() => go("Properties", "Occupied")}>
-              <DoorOpen />
-              <span className="grow">
-                <b>
-                  {occupied} of {props.length} occupied
-                </b>
+        <div
+          className="cmdPanel"
+          role="region"
+          aria-label="Portfolio command center"
+        >
+          <div className="cmdPulse">
+            <button
+              type="button"
+              className="cmdTile"
+              onClick={() => go("Properties", "Occupied")}
+            >
+              <span className="cmdTileTop">
+                <span className="cmdTileLabel">Occupancy</span>
+                <ChevronRight className="cmdChevron" />
               </span>
-              <ChevronRight />
+              <strong className="cmdTileVal">{occPct}%</strong>
+              <span className="cmdBar" aria-hidden="true">
+                <span
+                  className="cmdBarFill"
+                  style={{ width: `${occPct}%` }}
+                />
+              </span>
+              <span className="cmdTileSub">
+                <b>
+                  {occupied} of {props.length}
+                </b>{" "}
+                units occupied
+              </span>
             </button>
-            {todo
-              .filter((t) => t[2] > 0)
-              .map(([Icon, name, , value, page, filter]) => (
-                <button key={name} onClick={() => go(page, filter)}>
-                  <Icon />
-                  <span className="grow">
-                    <b>{name}</b>
-                  </span>
-                  <b>{value}</b>
-                  <ChevronRight />
-                </button>
-              ))}
+
+            <button
+              type="button"
+              className="cmdTile"
+              onClick={() => go("Payments", "Unpaid")}
+            >
+              <span className="cmdTileTop">
+                <span className="cmdTileLabel">Rent collected</span>
+                <ChevronRight className="cmdChevron" />
+              </span>
+              <strong className="cmdTileVal">
+                {collectPct !== null ? `${collectPct}%` : "—"}
+              </strong>
+              <span className="cmdBar" aria-hidden="true">
+                <span
+                  className="cmdBarFill"
+                  style={{ width: `${collectPct ?? 0}%` }}
+                />
+              </span>
+              <span className="cmdTileSub">
+                {unpaidTotal > 0 ? (
+                  <>
+                    <b className="isAlert">{money(unpaidTotal)}</b> unpaid ·{" "}
+                    {label(selected)}
+                  </>
+                ) : billedTotal > 0 ? (
+                  <>
+                    <b>{money(collectedTotal)}</b> collected ·{" "}
+                    {label(selected)}
+                  </>
+                ) : (
+                  `No rent billed · ${label(selected)}`
+                )}
+              </span>
+            </button>
+          </div>
+
+          <section className="cmdQueue">
+            <div className="cmdQueueHead">
+              <h2>Needs attention</h2>
+              {exceptions.length > 0 && (
+                <span className="cmdCount">{exceptions.length}</span>
+              )}
+            </div>
+
+            {exceptions.length ? (
+              <>
+                <div className="cmdList">
+                  {visibleExceptions.map(
+                    ({ id, Icon, title, detail, value, tone, page, filter }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className="cmdItem"
+                        data-tone={tone}
+                        onClick={() => go(page, filter)}
+                      >
+                        <span className="cmdItemIcon" aria-hidden="true">
+                          <Icon size={16} strokeWidth={1.7} />
+                        </span>
+                        <span className="cmdItemBody">
+                          <strong>{title}</strong>
+                          {detail && <span>{detail}</span>}
+                        </span>
+                        <b className="cmdItemVal">{value}</b>
+                        <ChevronRight className="cmdChevron" />
+                      </button>
+                    ),
+                  )}
+                </div>
+
+                {hiddenCount > 0 && (
+                  <button
+                    type="button"
+                    className="cmdMore"
+                    aria-expanded={showAll}
+                    onClick={() => setShowAll((v) => !v)}
+                  >
+                    <span>
+                      {showAll ? "Show fewer" : `Show ${hiddenCount} more`}
+                    </span>
+                    <ChevronDown size={14} strokeWidth={1.8} />
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="cmdClear">All caught up for today.</p>
+            )}
           </section>
-          <button
-            className="settleRow"
-            onClick={() => go("Payments", "Unpaid")}
-          >
-            <span className="grow">
-              <b>Unpaid rent · {label(selected, true)}</b>
-            </span>
-            <b>{money(sum(rent))}</b>
-            <ChevronRight />
-          </button>
         </div>
       </div>
       <Directory {...ctx} compact />

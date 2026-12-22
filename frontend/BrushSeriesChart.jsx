@@ -26,20 +26,23 @@ const shortDate = utc({ month: "short", day: "numeric", year: "numeric" });
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const clean = (value) => Number(value.toPrecision(12));
 
-function niceTop(high) {
-  const hi = Math.max(high, 1);
-  const magnitude = 10 ** Math.floor(Math.log10(hi / 4));
-  for (const factor of [1, 2, 2.5, 5, 10]) {
-    const step = factor * magnitude;
+function niceTop(high, integerOnly = false) {
+  const hi = Math.max(high, integerOnly ? 4 : 1);
+  const rawMag = 10 ** Math.floor(Math.log10(hi / 4));
+  const magnitude = integerOnly ? Math.max(1, rawMag) : rawMag;
+  const factors = integerOnly ? [1, 2, 5, 10] : [1, 2, 2.5, 5, 10];
+  for (const factor of factors) {
+    const step = integerOnly ? Math.max(1, Math.round(factor * magnitude)) : factor * magnitude;
     const top = Math.ceil(hi / step) * step;
     if (top / step <= 4 + 1e-9) return { top: clean(top), step: clean(step) };
   }
-  return { top: hi, step: hi / 4 };
+  const step = integerOnly ? Math.max(1, Math.ceil(hi / 4)) : hi / 4;
+  return { top: clean(step * 4), step: clean(step) };
 }
 
-function niceRange(minVal, maxVal) {
+function niceRange(minVal, maxVal, integerOnly = false) {
   if (minVal >= 0) {
-    const { top, step } = niceTop(Math.max(maxVal, 0) * 1.06);
+    const { top, step } = niceTop(Math.max(maxVal, 0) * (integerOnly ? 1 : 1.06), integerOnly);
     return { min: 0, max: top, step };
   }
   const hi = Math.max(0, maxVal * 1.06);
@@ -163,11 +166,14 @@ function useWidth() {
   useLayoutEffect(() => {
     const el = node.current;
     if (!el) return;
-    setWidth(el.clientWidth);
+    setWidth(Math.round(el.clientWidth));
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect?.width;
-      if (typeof w === "number") setWidth(w);
+      if (typeof w === "number") {
+        const rounded = Math.round(w);
+        setWidth((prev) => (prev === rounded ? prev : rounded));
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -187,8 +193,9 @@ export default function BrushSeriesChart({
   onWindowChange,
   onPointClick,
   onReset,
-  height = 188,
-  overviewHeight = 38,
+  integerTicks = false,
+  height = 196,
+  overviewHeight = 36,
   emptyLabel = "No activity recorded in this period.",
 }) {
   const uid = useId();
@@ -217,7 +224,7 @@ export default function BrushSeriesChart({
   const span = Math.max(DAY, end - start);
   const minVal = points.reduce((m, p) => Math.min(m, p.value), 0);
   const maxVal = points.reduce((m, p) => Math.max(m, p.value), 0);
-  const scale = niceRange(minVal, maxVal);
+  const scale = niceRange(minVal, maxVal, integerTicks);
   const plotH = height;
   const bottomPad = scale.min < 0 ? 10 : 0;
   const ySpan = Math.max(1e-9, scale.max - scale.min);

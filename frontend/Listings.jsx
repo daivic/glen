@@ -156,8 +156,7 @@ function Pricing({ p }) {
       {valid && (
         <small>
           Break-even: {(365 * (1 - rent / p.rent_amount)).toFixed(1)} days
-          vacant. Assumes daily proration, full collection and no additional
-          costs. Asking rent stays unchanged.
+          vacant · daily proration, asking rent unchanged.
         </small>
       )}
     </Disclosure>

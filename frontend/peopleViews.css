@@ -1,0 +1,509 @@
+/* People & Leasing views (Host Tenants, Applications, Leases) and Import menu */
+
+.pvStack {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.pvControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pvControls input[type="search"] {
+  flex: 1 1 240px;
+  max-width: 340px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 13px;
+  font-size: 13.5px;
+}
+
+.pvControls select {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 13px;
+  font-size: 13.5px;
+  min-width: 120px;
+}
+
+/* Property drill pills for Tenants at scale */
+.pvPills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pvPill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 520;
+  color: #5c5147;
+  background: #f6f2eb;
+  gap: 6px;
+}
+
+.pvPill:hover {
+  background: #ede6da;
+  color: var(--ink);
+}
+
+.pvPill.active {
+  background: var(--ink);
+  color: var(--ivory);
+}
+
+.pvPill span {
+  font-size: 11.5px;
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Grouped sections: whitespace over rules */
+.pvGroups {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.pvGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pvGroupHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 4px 2px 6px;
+}
+
+.pvGroupToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  color: var(--ink);
+}
+
+.pvGroupToggle:hover {
+  color: var(--green);
+}
+
+.pvGroupTitle {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 520;
+  letter-spacing: -0.02em;
+  color: inherit;
+}
+
+.pvGroupMeta {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pvGroupToggle .pvChevron {
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.pvGroupToggle[aria-expanded="false"] .pvChevron {
+  transform: rotate(-90deg);
+}
+
+/* Rows inside groups: clean whitespace, subtle hover wash, no heavy borders */
+.pvList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pvList .row {
+  width: 100%;
+  padding: 12px 14px;
+  margin: 0 -14px;
+  width: calc(100% + 28px);
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  gap: 14px;
+}
+
+.pvList .row:hover {
+  background: #faf7f2;
+  color: inherit;
+}
+
+.pvList .row .grow {
+  min-width: 0;
+}
+
+.pvList .row .grow b {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14.5px;
+  font-weight: 580;
+  color: var(--ink);
+}
+
+.pvUnitTag {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pvSub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.pvDot {
+  opacity: 0.45;
+}
+
+.pvRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.pvRent {
+  font-size: 13.5px;
+  font-weight: 580;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.pvUrgent {
+  font-size: 12px;
+  font-weight: 580;
+  color: #9e3d1c;
+  white-space: nowrap;
+}
+
+/* People initials avatars (Tenants & Applications) */
+.pvAvatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  user-select: none;
+}
+
+.pvAvatar.clay {
+  background: #f3e2d7;
+  color: #7c381e;
+}
+
+.pvAvatar.sage {
+  background: #e4eadf;
+  color: #3d4d32;
+}
+
+.pvAvatar.ochre {
+  background: #f3ead3;
+  color: #70501b;
+}
+
+.pvAvatar.stone {
+  background: #ebe6de;
+  color: #4d443b;
+}
+
+/* Lease expiry date badge */
+.pvDateBadge {
+  width: 46px;
+  min-height: 44px;
+  border-radius: 10px;
+  background: #f5f0e8;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 5px 4px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pvDateBadge.urgent {
+  background: #faebe4;
+  color: #993919;
+}
+
+.pvDateBadge.muted {
+  background: #f2efea;
+  color: var(--muted);
+}
+
+.pvDateBadge span {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.82;
+}
+
+.pvDateBadge strong {
+  font-size: 15px;
+  font-weight: 640;
+  margin-top: 2px;
+}
+
+/* Leases Renewal Calendar */
+.pvCalendar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pvCalendarHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pvMetrics {
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.pvMetric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.pvMetricBtn {
+  padding: 4px 8px;
+  margin: -4px -8px;
+  border-radius: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.pvMetricBtn:hover {
+  background: #faf7f2;
+  color: inherit;
+}
+
+.pvMetricBtn.active {
+  background: #faebe4;
+}
+
+.pvMetric strong {
+  font-family: var(--serif);
+  font-size: clamp(26px, 2.6vw, 34px);
+  font-weight: 540;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ink);
+}
+
+.pvMetricBtn.urgent strong {
+  color: #ab4826;
+}
+
+.pvMetric span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.pvChartWrap {
+  width: 100%;
+  height: 196px;
+}
+
+.pvDrillHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pvDrillTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pvDrillTitle h2 {
+  font-size: 20px;
+  margin: 0;
+}
+
+.pvDrillActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pvMonthSelect {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 11px;
+  font-size: 13px;
+  font-weight: 520;
+  color: var(--ink);
+}
+
+.pvClearBtn {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--green);
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.pvClearBtn:hover {
+  background: #faf3ee;
+}
+
+.pvHistoryRow {
+  padding-top: 6px;
+}
+
+.pvHistoryBtn {
+  font-size: 13px;
+  font-weight: 530;
+  color: var(--muted);
+  padding: 6px 0;
+}
+
+.pvHistoryBtn:hover {
+  color: var(--ink);
+}
+
+/* Properties Header Import Menu */
+.pvMenuWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.pvMenuTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pvMenuTrigger .lucide {
+  width: 15px;
+  height: 15px;
+}
+
+.pvMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 214px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 12px 30px rgba(40, 28, 18, 0.12);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pvMenuItem {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 520;
+  color: var(--ink);
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+.pvMenuItem:hover,
+.pvMenuItem:focus-visible {
+  background: #f6f2eb;
+  color: var(--ink);
+}
+
+@media (max-width: 720px) {
+  .pvControls input[type="search"] {
+    max-width: none;
+    flex: 1 1 180px;
+  }
+
+  .pvList .row {
+    margin: 0 -8px;
+    width: calc(100% + 16px);
+    padding: 12px 8px;
+    gap: 11px;
+  }
+
+  .pvRight {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  .pvMetrics {
+    gap: 20px;
+  }
+
+  .pvChartWrap {
+    height: 180px;
+  }
+
+  .pvDot {
+    display: none;
+  }
+
+  .pvSub {
+    gap: 2px 12px;
+  }
+
+  .pvMenu {
+    right: auto;
+    left: 0;
+  }
+}

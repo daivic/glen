@@ -1,0 +1,357 @@
+/* Shared surface refinement — interaction stability, reduced rule clutter, and cohesive Books/Payments/Listings polish */
+
+/* 1. Stable interactions: eliminate jittery hover/active transforms and icon nudges */
+button.primary:active:not(:disabled),
+button.secondary:active:not(:disabled) {
+  transform: none;
+}
+
+.dialogRow:hover .rowChevron,
+.todo button:hover svg:last-child,
+.settleRow:hover svg {
+  transform: none;
+  color: var(--ink);
+}
+
+button.primary,
+button.secondary,
+select,
+input {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+/* 2. Cohesive toolbar alignment on Books & Payments */
+.books .tools,
+.collections .tools {
+  align-items: center;
+  gap: 8px;
+}
+
+.books .tools > button,
+.books .tools > select,
+.books .tools > input,
+.collections .tools > button,
+.collections .tools > select,
+.collections .tools > input {
+  min-height: 36px;
+}
+
+/* 3. Books interactive summary chart & filter pills */
+.booksChartPanel {
+  display: grid;
+  gap: 14px;
+}
+
+.booksChartHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.booksChartHead h3 {
+  margin: 0;
+  font: 550 15px / 1.3 var(--serif);
+  color: var(--ink);
+}
+
+.booksLegend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.booksLegend span,
+.booksTipLines span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.booksDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.booksDot.in {
+  background: #627251;
+}
+
+.booksDot.out {
+  background: #b6552d;
+}
+
+.booksTipLines {
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.booksTipLines b {
+  margin-left: auto;
+  padding-left: 10px;
+}
+
+.booksChartWrap {
+  width: 100%;
+  height: 180px;
+  cursor: pointer;
+}
+
+.booksGroupControl {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.booksGroupSelect {
+  height: 32px;
+  min-width: 180px;
+  max-width: 280px;
+  padding: 0 28px 0 10px;
+  border-radius: 8px;
+  border: 1px solid #e4dbce;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.booksGroupSelect:hover {
+  border-color: #cfc1b0;
+}
+
+.booksFilterPills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.booksFilterPills .pill {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid #e4dbce;
+  background: var(--surface);
+  color: #5c5045;
+  font-size: 12px;
+  font-weight: 520;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.booksFilterPills .pill:hover {
+  background: #faf6f0;
+  border-color: #cfc1b0;
+  color: var(--ink);
+}
+
+.booksFilterPills .pill.active {
+  background: var(--terracotta, #b6552d);
+  border-color: var(--terracotta, #b6552d);
+  color: #fffbf6;
+}
+
+/* 4. Books ledger header & softened row dividers */
+.booksLedgerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-bottom: 1px solid #f0e9df;
+}
+
+.booksLedgerHead > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.booksLedgerHead > span b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.booksLedgerHead > span small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.books .bookItem {
+  border-top: 1px solid #f0e9df;
+  padding: 13px 20px;
+  transition: background-color 140ms ease;
+}
+
+.booksLedgerHead + .bookItem,
+.books .panel.flush > .bookItem:first-child {
+  border-top: 0;
+}
+
+.books .bookItem:hover {
+  background: #fcfaf6;
+}
+
+.books .bookItem b {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.books .bookItem b.neg {
+  color: #a3371c;
+}
+
+/* 5. Shared bounded-list progressive reveal bar (Books, Payments, Reports GL) */
+.listRevealBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 20px;
+  border-top: 1px solid #f0e9df;
+  background: #fcfaf7;
+}
+
+.listRevealBar .link {
+  font-size: 13px;
+  font-weight: 560;
+}
+
+/* 6. Payments list clarity & alignment */
+.collections .panel.flush .row {
+  border-top-color: #f0e9df;
+}
+
+.collections .panel.flush .row > b {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+/* 7. Listings uniform grid heights & reduced horizontal rule clutter */
+.marketGrid {
+  align-items: stretch;
+}
+
+.marketGrid .listing-unit {
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 1px 4px #52341306;
+}
+
+.marketGrid .listing-unit:hover {
+  border-color: #d6c9ba;
+  box-shadow: 0 3px 12px #5234130a;
+}
+
+.marketGrid .channel {
+  border-bottom: 1px solid #f0e9df;
+  padding: 10px 0;
+}
+
+.marketGrid .channel:last-of-type {
+  border-bottom: 0;
+}
+
+.marketGrid .listingMore {
+  margin-top: auto;
+  border-top-color: #f0e9df;
+  padding-top: 4px;
+}
+
+/* 8. Softer dividers & reduced card soup across Reports, Projections, Valuation, Performance */
+.analysis .fold,
+.projection .fold,
+.performance .perfDisclosure {
+  border-top-color: #ece4d9;
+}
+
+.performance .gapRows button {
+  font-variant-numeric: tabular-nums lining-nums;
+  transition: background-color 140ms ease;
+}
+
+.books details.panel {
+  border-color: #ece4d9;
+}
+
+.books details.panel > summary {
+  padding: 4px 0;
+}
+
+/* 8b. Mobile drawer, notifications wrapping & Ask Glen empty-state rhythm */
+.noticesDialog .dialogGroup .row .grow > b {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+}
+
+.ai .askIntro p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.ai .ideasInline {
+  margin-top: 20px;
+}
+
+@media (max-width: 1020px) {
+  aside .bottom .sideAccountName small {
+    display: none;
+  }
+}
+
+
+/* 9. Mobile spacing & overflow safety */
+@media (max-width: 640px) {
+  .booksLedgerHead {
+    padding: 12px 14px;
+  }
+  .books .bookItem {
+    padding: 12px 14px;
+  }
+  .booksChartWrap {
+    height: 165px;
+  }
+  .booksGroupControl,
+  .booksGroupSelect {
+    width: 100%;
+    max-width: 100%;
+  }
+  .listRevealBar {
+    padding: 10px 14px;
+  }
+}
+
+/* 10. Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

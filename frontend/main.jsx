@@ -38,6 +38,7 @@ import "./style.css";
 import "@fontsource-variable/source-serif-4/index.css";
 import "./earth.css";
 import "./owner.css";
+import "./refinement.css";
 import { Documents } from "./Documents";
 import { Projections } from "./Projections";
 import { Assistant } from "./Assistant";
@@ -63,6 +64,7 @@ const Complexes = React.lazy(() => import("./Complexes"));
 const Overview = React.lazy(() => import("./Overview"));
 const SpendingExplorer = React.lazy(() => import("./SpendingExplorer.jsx"));
 import Details from "./Details";
+import { PeopleViews, ImportMenu } from "./PeopleViews.jsx";
 const params = new URLSearchParams(location.search);
 const invite = params.get("invite");
 const listing = params.get("listing");
@@ -809,23 +811,16 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                 </div>
               )}
               {host && page === "Properties" && !activeComplex && (
+                <ImportMenu open={open} />
+              )}
+              {host && !activeComplex && page === "Tenants" && (
                 <button
-                  className="secondary migrationShortcut"
-                  onClick={() => open("Migrate from AppFolio")}
+                  className="secondary"
+                  onClick={() => open("Import rent roll")}
                 >
-                  Migrate from AppFolio
+                  Import rent roll
                 </button>
               )}
-              {host &&
-                !activeComplex &&
-                ["Properties", "Tenants"].includes(page) && (
-                  <button
-                    className="secondary"
-                    onClick={() => open("Import rent roll")}
-                  >
-                    Import rent roll
-                  </button>
-                )}
               {action && (
                 <button
                   className="primary"
@@ -909,6 +904,17 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                 initialFilter={filter}
               />
             </React.Suspense>
+          ) : host &&
+            (page === "Tenants" ||
+              page === "Applications" ||
+              page === "Leases") ? (
+            <PeopleViews
+              {...context}
+              page={page}
+              search={search}
+              setSearch={setSearch}
+              setFilter={setFilter}
+            />
           ) : page === "Messages" ? (
             <Inbox
               {...{
