@@ -2,6 +2,10 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Listings pricing removal
+
+- Removed the "Would a lower rent pay off?" (`Pricing`) disclosure component and its invocation from `frontend/Listings.jsx` (affecting both global and property Listings views), along with the unused `leaseTradeoff` import and `.pricing` styles in `frontend/owner.css`, while preserving `leaseTradeoff` in `frontend/owner.js` and its unit tests in `frontend/owner.test.js`.
+
 ## Portfolio command views redesign
 
 - Redesigned Overview (`frontend/Overview.jsx`, `frontend/Owner.jsx`, `frontend/CashflowStackChart.jsx`, `frontend/cashflowStack.js`, `frontend/cashflowStack.css`, `frontend/owner.css`) with Occupancy and selected-month Rent collected tiles, a prioritized Needs attention exception queue (top 3 with expand), and the compact property directory. Scoped the stacked cash flow chart to plot only the selected period, hiding zero-only series for that period while preserving offsetting positive/negative series and user toggle preferences, with regression tests in `frontend/cashflowStack.test.js`.

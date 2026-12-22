@@ -1,4 +1,4 @@
-import { inListingsQueue, leaseTradeoff, listingAlert } from "./owner";
+import { inListingsQueue, listingAlert } from "./owner";
 import React, { useEffect, useState } from "react";
 import { ArrowUpRight, Copy, Download, Plus } from "lucide-react";
 import { Disclosure, Field, Thumb, download, money, date, Empty, status } from "./common";
@@ -101,66 +101,6 @@ function exportRows(rows) {
     )
     .join("\r\n");
   download(new Blob([csv], { type: "text/csv" }), "glen-listings.csv");
-}
-function Pricing({ p }) {
-  const [rent, setRent] = useState(String(Math.round(p.rent_amount * 0.95))),
-    [days, setDays] = useState("30");
-  const valid =
-    +rent > 0 &&
-    +rent <= p.rent_amount &&
-    days !== "" &&
-    Number.isInteger(+days) &&
-    +days >= 0 &&
-    +days <= 365;
-  const delta = leaseTradeoff(p.rent_amount, +rent, +days);
-  return (
-    <Disclosure summary="Would a lower rent pay off?" className="pricing">
-      <div className="pair">
-        <label>
-          Rent if filled now ($/mo)
-          <input
-            type="number"
-            min="0.01"
-            step="0.01"
-            max={p.rent_amount}
-            value={rent}
-            onChange={(e) => setRent(e.target.value)}
-          />
-        </label>
-        <label>
-          Days to wait at full rent
-          <input
-            type="number"
-            min="0"
-            max="365"
-            value={days}
-            onChange={(e) => setDays(e.target.value)}
-          />
-        </label>
-      </div>
-      <p aria-live="polite">
-        {!valid ? (
-          "Enter a positive rent up to asking and 0–365 whole days."
-        ) : delta === 0 ? (
-          "Both options bring in the same rent."
-        ) : (
-          <>
-            Filling now brings in{" "}
-            <b>
-              {money(Math.abs(delta))} {delta > 0 ? "more" : "less"}
-            </b>{" "}
-            over the next year.
-          </>
-        )}
-      </p>
-      {valid && (
-        <small>
-          Break-even: {(365 * (1 - rent / p.rent_amount)).toFixed(1)} days
-          vacant · daily proration, asking rent unchanged.
-        </small>
-      )}
-    </Disclosure>
-  );
 }
 export function Listings({
   filter: initial,
@@ -319,9 +259,6 @@ export function Listings({
                   Track ad
                 </button>
               </div>
-            {!p.occupied && !p.booked && p.rent_amount > 0 && (
-              <Pricing key={p.rent_amount} p={p} />
-            )}
             <div className="channel">
               <b>Glen</b>
               <span>

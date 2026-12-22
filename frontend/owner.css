@@ -756,8 +756,7 @@ details.scenario[open] > summary .foldChevron {
   margin-top: 4px;
 }
 .ownerCash p,
-.forecast p,
-.pricing p {
+.forecast p {
   font-size: 13px;
   line-height: 1.55;
   color: #685c51;
@@ -1299,26 +1298,6 @@ details.scenario[open] > summary .foldChevron {
 }
 .marketGrid .channel:last-child {
   border: 0;
-}
-.marketGrid .pricing {
-  background: var(--surface-muted);
-  border: 0;
-  border-radius: var(--r-md);
-  padding: 0 14px;
-  margin: 14px 0 8px;
-}
-.marketGrid .pricing > summary {
-  min-height: 44px;
-  padding: 10px 0;
-  font-size: 13px;
-}
-.marketGrid .pricing > summary:hover {
-  background: transparent;
-}
-.pricing input,
-.pricing label {
-  min-width: 0;
-  width: 100%;
 }
 .feed.fold {
   border: 1px solid var(--line);
