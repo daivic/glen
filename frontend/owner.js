@@ -148,23 +148,23 @@ export function cashFlowAnswer(question, { host, journal = [], end, scope = "" }
   if (isAfterDebt) {
     if (hasDebt) {
       return {
-        body: `${prefix}Cash flow after debt service for ${periodLabel} (${range}) is ${formatUsd(total("cash"))} (${formatUsd(total("net"))} NOI less ${formatUsd(debt)} in recorded loan payments). Posted Books cash entries only.`,
+        body: `${prefix}Cash flow after debt service for ${periodLabel} (${range}) is ${formatUsd(total("cash"))} (${formatUsd(total("net"))} NOI less ${formatUsd(debt)} in recorded loan payments).`,
         page: "Overview",
       };
     }
     return {
-      body: `${prefix}Net operating income for ${periodLabel} (${range}) is ${formatUsd(total("net"))}. No loan payments are recorded in Books for this period, so cash flow after debt service is not separately reduced.`,
+      body: `${prefix}Net operating income for ${periodLabel} (${range}) is ${formatUsd(total("net"))}. No loan payments are recorded for this period.`,
       page: "Overview",
     };
   }
   if (isNoi) {
     return {
-      body: `${prefix}Net operating income for ${periodLabel} (${range}) is ${formatUsd(total("net"))} (${formatUsd(total("income"))} revenue less ${formatUsd(total("operations"))} operating expenses). Posted Books cash entries only.`,
+      body: `${prefix}Net operating income for ${periodLabel} (${range}) is ${formatUsd(total("net"))} (${formatUsd(total("income"))} revenue less ${formatUsd(total("operations"))} operating expenses).`,
       page: "Overview",
     };
   }
   return {
-    body: `${prefix}Recorded revenue for ${periodLabel} (${range}) is ${formatUsd(total("income"))}. Posted Books cash entries only.`,
+    body: `${prefix}Recorded revenue for ${periodLabel} (${range}) is ${formatUsd(total("income"))}.`,
     page: "Overview",
   };
 }

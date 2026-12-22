@@ -412,12 +412,9 @@ export function Listings({
       {!complex && (
         <Disclosure summary="Partner inventory feed" className="feed">
           <p>
-            Connect your own integration using GET {location.origin}
-            /api/inventory with a bearer key. It includes all tracked external
-            channels except drafts. Live ads for unbooked units include current
-            listing content. Booked, paused and removed ads request withdrawal.
-            A receiving partner must process these requests. No direct platform
-            connection is enabled by Glen.
+            Read-only feed at GET {location.origin}/api/inventory with a bearer
+            key (excludes drafts; booked, paused, and removed ads request
+            withdrawal). Glen does not push directly to external platforms.
           </p>
           {data.distribution.length ? (
             <>

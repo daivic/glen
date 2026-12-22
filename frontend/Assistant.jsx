@@ -591,7 +591,6 @@ export function Assistant({
             <ArrowUp />
           </button>
         </form>
-        <small>Local AI · Check amounts against the source records.</small>
       </section>
     </div>
   );

@@ -139,11 +139,6 @@ export default function Owner({ ctx }) {
               <b>{v}</b>
             </div>
           ))}
-          <p>
-            {range}. Cash entries posted to Books only. Excludes deposits,
-            capital spending, unpaid bills, and scheduled loan payments not
-            posted to Books.
-          </p>
           <button
             type="button"
             className="link"

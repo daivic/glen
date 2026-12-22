@@ -222,15 +222,10 @@ function Analysis(ctx) {
       >
           <div className="between">
             <p>
-              {a.count} eligible sales.{" "}
               {a.salesValue
-                ? "At comparable prices per unit, the complex would be worth " +
-                  usd(a.salesValue) +
-                  ". "
+                ? `Comparable price-per-unit cross-check: ${usd(a.salesValue)}. `
                 : ""}
-              {a.count < 3 ? "Limited evidence. Verify the rate locally. " : ""}
-              Use sales of similar buildings in the same submarket. Demo sales
-              are fictional.
+              {a.count < 3 ? "Limited evidence. Verify the rate locally." : ""}
             </p>
             <button
               type="button"
@@ -315,9 +310,8 @@ function Analysis(ctx) {
           )}
           <Disclosure summary="Import sales from CSV" className="comp-import">
             <p>
-              Use one row per sale. Enter dates as YYYY-MM-DD, distance in miles
-              and either annual NOI or a cap rate in percentage points. Review
-              imported sales and save your changes.
+              One row per sale (YYYY-MM-DD dates, distance in miles, and annual
+              NOI or cap rate %). Review and save after importing.
             </p>
             <button
               type="button"
@@ -395,37 +389,27 @@ function Analysis(ctx) {
       </Disclosure>
       <Disclosure summary="How Glen estimates value">
         <p>
-          Operating costs should include taxes, insurance, management,
-          maintenance and utilities, and exclude loan payments, depreciation and
-          capital projects. Recorded expenses cover the previous 12 full months.
-          The fallback cap rate applies only when no eligible comparable sales
-          are included. Estimates do not replace recorded valuations.
-        </p>
-        <p>
           {a.value
             ? `Estimated value per unit: ${usd(a.value / roll.length)}. `
             : ""}
-          Potential rent combines active leases with asking rents for vacant
-          units. Glen subtracts expected vacancy and credit losses, adds other
-          income and deducts operating costs. Dividing that stabilized NOI by
-          the cap rate estimates the entire building’s value. Per-unit value is
-          an average, not a condo price.
+          Per-unit value is an average, not a condo price. Stabilized NOI
+          combines active leases and vacant asking rents, less vacancy and
+          credit loss, plus other income, less operating costs (taxes,
+          insurance, management, maintenance, and utilities — excluding debt,
+          depreciation, and capital projects). Recorded expenses cover the prior
+          12 full months.
         </p>
         <p>
-          Sales must be within 15 miles, 730 days and one quarter to four times
-          the unit count. Glen uses the weighted median of reported rates or
-          sale NOI divided by price. Weight halves after one year, falls with
-          distance and favors similar unit counts. Price per unit is a separate
-          cross-check. Check condition, concessions and taxes before relying on
-          results.
+          Eligible sales are within 15 miles, 730 days, and 0.25×–4× the unit
+          count, weighted by recency, distance, and size to find the median cap
+          rate. The fallback cap rate applies only when no eligible comparable
+          sales are included. Estimates do not replace recorded valuations.
         </p>
         {a.value && (
           <p>
-            Range at {a.lowRate.toFixed(2)}% to {a.highRate.toFixed(2)}% cap.
-            Glen uses the middle half of weighted rates and at least ±
-            {a.count < 3 ? "1" : "0.5"} percentage points, with a lower bound of
-            half the base rate. This is a scenario estimate, not a certified
-            appraisal or statistical confidence interval.
+            Range at {a.lowRate.toFixed(2)}%–{a.highRate.toFixed(2)}% cap
+            (middle half of weighted rates, at least ±{a.count < 3 ? "1" : "0.5"}{" "}
+            pts). Scenario estimate, not a certified appraisal.
           </p>
         )}
       </Disclosure>

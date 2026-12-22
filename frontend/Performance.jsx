@@ -178,12 +178,7 @@ export default function Performance({ report, ctx }) {
           </ResponsiveContainer>
         </div>
         <div className="between">
-          <p>
-            {vacancy
-              ? "Vacant days ÷ tracked unit-days"
-              : "Green bars show collections. The clay line shows potential rent."}{" "}
-            · {months.filter((x) => x.unit_days).length} of 12 months tracked
-          </p>
+          <p>{months.filter((x) => x.unit_days).length} of 12 months tracked</p>
           <button
             className="link"
             onClick={() =>
@@ -338,14 +333,12 @@ export default function Performance({ report, ctx }) {
       <details>
         <summary>How these figures work</summary>
         <p>
-          Collections are applied to the rent month, including later receipts.
-          Portfolio cash flow uses receipt dates. Potential is scheduled rent
-          plus estimated vacancy loss at the current asking rent, prorated by
-          vacant days and capped at the unbilled portion. Prepayments reduce
-          balances separately. Vacancy uses lease dates through today. History
-          begins at unit creation or the earliest known lease. Missing history
-          can understate vacancy. {t12.missing_schedules} occupied unit-months
-          have no scheduled rent. Pending checks remain in agency balances.
+          Collections apply to the rent month (unlike Overview cash flow, which
+          uses receipt dates). Potential rent adds prorated vacancy loss at
+          current asking rent. Pending checks remain in agency balances.
+          {t12.missing_schedules > 0
+            ? ` ${t12.missing_schedules} occupied unit-months have no scheduled rent.`
+            : ""}
         </p>
       </details>
     </section>

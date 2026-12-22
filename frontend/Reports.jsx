@@ -187,16 +187,11 @@ export default function Reports(ctx) {
         </p>
         {journal ? (
           <>
-            <p>
-              Each entry debits the first account and credits the second for the
-              same amount.
-            </p>
             {ctx.readOnly && (
               <p>
                 Current bank matches ·{" "}
                 {entries.filter((e) => e.bank_status === "Unmatched").length}{" "}
-                unmatched cash entries. Opening deposits and manual journals are
-                excluded from matching.
+                unmatched cash entries.
               </p>
             )}
             {!entries.length && <Empty>No entries in this range.</Empty>}
@@ -251,15 +246,9 @@ export default function Reports(ctx) {
             </table>
           </div>
         )}
-        <p>
-          {pnl
-            ? "Cash basis. Deposits, capital and loan principal are excluded."
-            : trial
-              ? "Cumulative balances since the first posting."
-              : journal
-                ? ""
-                : "Includes recorded balances only. Enter opening balances before relying on these totals."}
-        </p>
+        {!pnl && !trial && !journal && (
+          <p>Enter opening balances before relying on balance sheet totals.</p>
+        )}
       </section>
       {!ctx.readOnly && (
         <>

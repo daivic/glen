@@ -160,6 +160,10 @@ test("cashFlowAnswer answers recorded NOI, revenue and after-debt across periods
   assert.match(withDebt.body, /Cash flow after debt service/);
   assert.match(withDebt.body, /\$4,800/);
   assert.match(withDebt.body, /\$1,200 in recorded loan payments/);
+  assert.doesNotMatch(noDebt.body, /not separately reduced/i);
+  for (const reply of [ytd, t12, lastMonth, thisMonth, noDebt, withDebt]) {
+    assert.doesNotMatch(reply.body, /Posted Books cash entries only/i);
+  }
 
   // Renter isolation and non-cash-flow exclusions
   assert.equal(cashFlowAnswer("What is my net operating income this year?", { host: false, journal, end: "2026-02" }), null);

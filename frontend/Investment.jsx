@@ -289,8 +289,7 @@ export function Investment({ record: i, property, open, run, busy }) {
         </p>
       )}
       <small>
-        Equity uses the latest value or purchase price, less scheduled debt
-        today. Assumes on-time payments without extra principal.
+        Assumes scheduled on-time payments without extra principal.
       </small>
       {i.history.length > 0 && (
         <div className="value-log">
@@ -424,10 +423,8 @@ export function Growth({ records, prop, open, horizon }) {
         />
       </label>
       <p>
-        Based on {rows.length} saved purchase{rows.length === 1 ? "" : "s"}.
-        Latest values are carried forward to today, then compounded. Equity
-        deducts scheduled loan balances. Missing financing leaves equity blank.
-        The cash flow table excludes automatic mortgage deductions.
+        Compounds latest values and deducts scheduled loan balances across{" "}
+        {rows.length} saved purchase{rows.length === 1 ? "" : "s"}.
       </p>
       {rows.map(({ i, a, equity }) => (
         <button

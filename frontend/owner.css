@@ -33,7 +33,7 @@ aside > .logo {
   height: 82px;
   padding: 0 15px;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   display: flex;
   flex: none;
 }
@@ -46,9 +46,8 @@ aside > .logo svg {
 }
 aside .logo svg,
 header .brand-mobile .logo svg {
-  color: #daa68d;
-  color: color-mix(in srgb, var(--ivory) 50%, var(--terracotta));
-  filter: blur(0.45px) drop-shadow(0 1px 2.5px #8e3b1b30);
+  color: #393535;
+  filter: blur(0.45px) drop-shadow(0 1px 2.5px #241f1e38);
 }
 .auth .logo svg,
 .empty .logo svg {

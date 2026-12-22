@@ -2,6 +2,12 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Copy and wordmark polish
+
+- Removed the Books cash-flow disclaimer paragraph from the Overview breakdown disclosure (`frontend/Owner.jsx`) while keeping missing-loan data, empty states, Review books, and accessible chart labels; removed the "Posted Books cash entries only." suffix and shortened missing-loan wording in Ask Glen cash-flow replies (`frontend/owner.js`) with regression assertions in `frontend/owner.test.js`.
+- Trimmed repetitive boilerplate and footer disclaimers across `frontend/Projections.jsx`, `frontend/Investment.jsx`, `frontend/Listings.jsx`, `frontend/Reports.jsx`, `frontend/Performance.jsx`, `frontend/Appraisal.jsx`, and `frontend/Assistant.jsx` while preserving calculation assumptions (before-debt basis, rent tradeoff break-even, non-certified appraisal, and on-demand methodology) and action/financial-safety warnings.
+- Updated the terracotta shadow-only Glen wordmark (`frontend/owner.css`) to left-align (`justify-content: flex-start`) with sidebar navigation icons (17px aside + 15px inner padding) and shifted its fill from peach to warm charcoal gray (`#393535`) with subtle feathering on desktop and mobile while keeping terracotta on light auth/empty surfaces. Verified `npm run build`, 36/36 JS unit tests (`node --test *.test.js`), and 72/72 desktop + mobile Playwright QA checks (0 warnings, 0 failures).
+
 ## Owner workspace redesign
 
 - Unified the top header into a single full-width "Search or ask Glen" trigger (Cmd/Ctrl K and click) with Ask Glen as the first actionable result—carrying typed questions directly into the assistant while preserving search, keyboard navigation, renter, and mobile support. Moved Account next to Settings in the bottom-left sidebar and placed Notifications with an unread badge directly under Messages while preserving seen tracking and restoring a separate lease-expiry reminder indicator dot when no notices are unread.

@@ -154,12 +154,8 @@ export function Projections(ctx) {
           ))}
         </div>
         <p className="explain">
-          Scheduled rent includes unpaid installments from next month.
-          Month-to-month leases assume continued occupancy until a move-out is
-          recorded. Renewals assume continued occupancy after expiration at the
-          probability above. Operating expenses exclude mortgage interest and
-          use the previous six full months, including months without entries.
-          Deposits, arrears and new listings are excluded.
+          Before debt. Expenses average the prior six full months; month-to-month
+          leases assume continued occupancy until move-out.
         </p>
       </Disclosure>
       <Disclosure summary="Monthly breakdown">
