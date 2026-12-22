@@ -8,7 +8,7 @@ import { PaymentDetails, paymentState } from "./Payments";
 import { ChannelForm } from "./Listings";
 import { ListingIntegration } from "./ListingIntegration.jsx";
 import { PurchaseFields, Investment } from "./Investment.jsx";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Bell,
   Feather,
@@ -19,7 +19,6 @@ import {
   UserRound,
   LogOut,
   ArrowLeftRight,
-  Copy,
   Download,
   MessageSquare,
   ChevronRight,
@@ -27,7 +26,10 @@ import {
   ShieldCheck,
   Settings,
   X,
+  CornerDownLeft,
 } from "lucide-react";
+import { CopyButton, TraySurface } from "./DialogCraft.jsx";
+import { computeHighlightRect } from "./dialogCraft.js";
 import "./operations.css";
 import {
   Field,
@@ -73,7 +75,17 @@ function CommandPalette({
   const [q, setQ] = useState("");
   const [pick, setPick] = useState(0);
   const itemRefs = useRef([]);
+  const listRef = useRef(null);
   const inputRef = useRef(null);
+  const highlightReadyRef = useRef(false);
+  const [highlight, setHighlight] = useState({
+    top: 0,
+    left: 0,
+    width: 0,
+    height: 0,
+    ready: false,
+    animated: false,
+  });
 
   const raw = q.trim();
   const term = raw.toLowerCase();
@@ -148,6 +160,22 @@ function CommandPalette({
     }
   }, [cursor]);
 
+  useLayoutEffect(() => {
+    const measure = () => {
+      const rect = computeHighlightRect(listRef.current, itemRefs.current[cursor]);
+      if (!rect) return;
+      const animated = highlightReadyRef.current;
+      highlightReadyRef.current = true;
+      setHighlight({ ...rect, ready: true, animated });
+    };
+    measure();
+    const listEl = listRef.current;
+    if (!listEl || typeof ResizeObserver !== "function") return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(listEl);
+    return () => ro.disconnect();
+  }, [cursor, raw, results.length, visiblePages.length]);
+
   return (
     <div className="finder paletteInner">
       <div className="paletteHead">
@@ -208,7 +236,27 @@ function CommandPalette({
           <X size={16} />
         </button>
       </div>
-      <div id="palette-listbox" role="listbox" className="paletteList">
+      <div
+        id="palette-listbox"
+        role="listbox"
+        ref={listRef}
+        className={highlight.ready ? "paletteList hasHighlight" : "paletteList"}
+      >
+        {highlight.ready && (
+          <div
+            className={
+              "paletteHighlight" +
+              (cursor === 0 ? " isAccent" : "") +
+              (highlight.animated ? " isAnimated" : "")
+            }
+            aria-hidden="true"
+            style={{
+              transform: `translate3d(${highlight.left}px, ${highlight.top}px, 0)`,
+              width: `${highlight.width}px`,
+              height: `${highlight.height}px`,
+            }}
+          />
+        )}
         <div
           id="palette-opt-0"
           role="option"
@@ -232,6 +280,13 @@ function CommandPalette({
               <span className="rowIcon accent" aria-hidden="true">
                 <Feather size={16} />
               </span>
+            }
+            right={
+              cursor === 0 ? (
+                <span className="paletteEnter" aria-hidden="true">
+                  <CornerDownLeft size={13} />
+                </span>
+              ) : null
             }
             onClick={() => askGlen(raw, Boolean(raw))}
           />
@@ -263,6 +318,13 @@ function CommandPalette({
                         )}
                       </span>
                     }
+                    right={
+                      cursor === idx ? (
+                        <span className="paletteEnter" aria-hidden="true">
+                          <CornerDownLeft size={13} />
+                        </span>
+                      ) : null
+                    }
                     onClick={() => open(t, a)}
                   />
                 </div>
@@ -291,6 +353,13 @@ function CommandPalette({
                       <span className="rowIcon" aria-hidden="true">
                         <ArrowRight size={15} />
                       </span>
+                    }
+                    right={
+                      cursor === idx ? (
+                        <span className="paletteEnter" aria-hidden="true">
+                          <CornerDownLeft size={13} />
+                        </span>
+                      ) : null
                     }
                     onClick={() => jump(name)}
                   />
@@ -464,19 +533,13 @@ export default function Details({
               readOnly
               onFocus={(e) => e.target.select()}
             />
-            <button
+            <CopyButton
               className="primary"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(q);
-                  toast("Invitation copied");
-                } catch {
-                  setError("Select and copy the link above.");
-                }
-              }}
-            >
-              Copy invitation
-            </button>
+              text={q}
+              label="Copy invitation"
+              onCopied={() => toast("Invitation copied")}
+              onError={() => setError("Select and copy the link above.")}
+            />
           </>
         );
       return submit("Create invitation", async (v) => {
@@ -543,7 +606,7 @@ export default function Details({
         location.assign("/");
       };
       return (
-        <div className="prefs opsDialog">
+        <TraySurface title="Account" className="prefs opsDialog">
           <div className="profile">
             <span className="avatar">{initial(me.name)}</span>
             <div className="profileMeta">
@@ -586,13 +649,13 @@ export default function Details({
               <span className="grow">Sign out</span>
             </button>
           </div>
-        </div>
+        </TraySurface>
       );
     }
     case "Settings": {
       const hasSecurity = !me.email.endsWith("@demo.glen.invalid");
       return (
-        <div className="prefs opsDialog">
+        <TraySurface title="Settings" className="prefs opsDialog">
           <h3 className="opsSectionLabel">Workspace</h3>
           <div className="opsRows">
             <button type="button" className="dialogRow" onClick={switchRole}>
@@ -714,7 +777,7 @@ export default function Details({
               <span className="grow">Sign out</span>
             </button>
           </div>
-        </div>
+        </TraySurface>
       );
     }
     case "Change password":
@@ -1111,21 +1174,13 @@ export default function Details({
                 Edit property
               </button>
               {p.is_available && !p.booked && (
-                <button
+                <CopyButton
                   className="secondary"
-                  onClick={async () => {
-                    const url = location.origin + "/?listing=" + property;
-                    try {
-                      await navigator.clipboard.writeText(url);
-                      toast("Listing link copied");
-                    } catch {
-                      setQ(url);
-                    }
-                  }}
-                >
-                  <Copy />
-                  Copy listing link
-                </button>
+                  text={location.origin + "/?listing=" + property}
+                  label="Copy listing link"
+                  onCopied={() => toast("Listing link copied")}
+                  onError={() => setQ(location.origin + "/?listing=" + property)}
+                />
               )}
               {q && (
                 <input readOnly value={q} onFocus={(e) => e.target.select()} />

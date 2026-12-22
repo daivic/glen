@@ -1,0 +1,233 @@
+/* Scoped dashboard chart refinements — warm sage + clay, quiet guides, tabular values */
+
+.glenChartFrame {
+  position: relative;
+}
+
+.glenChartFrame .recharts-wrapper,
+.glenChartFrame .recharts-surface,
+.glenChartFrame .recharts-layer:focus,
+.glenChartFrame svg:focus {
+  outline: none;
+}
+
+.glenChartFrame .recharts-cartesian-axis-tick-value {
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
+}
+
+.glenChartFrame .recharts-tooltip-wrapper {
+  pointer-events: none !important;
+  outline: none;
+}
+
+.glenBarShape {
+  transition:
+    fill-opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke-opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glenDot {
+  transition:
+    fill-opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke-opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    r 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glenRefGuide {
+  transition: opacity 150ms ease;
+}
+
+/* Unified quiet tooltip card */
+@keyframes glenTipIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.glenTip {
+  background: rgba(255, 253, 249, 0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(122, 108, 93, 0.18);
+  border-radius: 12px;
+  padding: 10px 13px;
+  box-shadow:
+    0 12px 28px -6px rgba(48, 29, 14, 0.14),
+    0 2px 6px rgba(48, 29, 14, 0.05);
+  min-width: 152px;
+  max-width: 268px;
+  color: var(--ink, #322921);
+  pointer-events: none;
+  font-family: var(--sans, "Inter Variable", system-ui, sans-serif);
+  text-align: left;
+  animation: glenTipIn 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.glenTipHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.glenTipTitle {
+  font-size: 12px;
+  font-weight: 620;
+  line-height: 1.3;
+  font-family: inherit;
+  color: var(--ink, #322921);
+  letter-spacing: -0.01em;
+}
+
+.glenTipBadge {
+  font-size: 10.5px;
+  font-weight: 540;
+  color: #8b7e71;
+  white-space: nowrap;
+}
+
+.glenTipHero {
+  margin-top: 3px;
+  font-size: 16px;
+  font-weight: 640;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--ink, #322921);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.glenTipHero.is-negative {
+  color: #a13d1e;
+}
+
+.glenTipRows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 7px;
+}
+
+.glenTipSummary {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(122, 108, 93, 0.14);
+}
+
+.glenTipRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #5b4f44;
+}
+
+.glenTipRow.isMuted {
+  color: #8e8174;
+}
+
+.glenTipLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.glenTipSwatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2.5px;
+  flex: none;
+}
+
+.glenTipVal {
+  font-weight: 600;
+  color: var(--ink, #322921);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.glenTipRow.isMuted .glenTipVal {
+  color: #776b5f;
+  font-weight: 540;
+}
+
+.glenTipNote {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #8b5b3e;
+}
+
+/* Quiet touch-tap readout for charts without a dedicated detail drawer */
+.glenTouchReadout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: rgba(122, 108, 93, 0.075);
+  font-size: 12px;
+  color: #5c5045;
+  animation: glenTipIn 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.glenTouchReadoutMain {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.glenTouchReadoutMain b {
+  font-weight: 620;
+  color: var(--ink, #322921);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.glenTouchReadoutClose {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: #7d7266;
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.glenTouchReadoutClose:hover {
+  background: rgba(122, 108, 93, 0.12);
+  color: var(--ink, #322921);
+}
+
+@media (max-width: 640px) {
+  .glenTip {
+    min-width: 140px;
+    max-width: 224px;
+    padding: 9px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glenBarShape,
+  .glenDot,
+  .glenRefGuide,
+  .glenTip,
+  .glenTouchReadout {
+    transition: none;
+    animation: none;
+  }
+}

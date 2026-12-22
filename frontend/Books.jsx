@@ -1,7 +1,7 @@
 import Reviews from "./Reviews";
 import { Bills } from "./Bills";
 import Reports, { ExpenseAccount } from "./Reports";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { Download } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -14,7 +14,15 @@ import {
   Tooltip,
 } from "recharts";
 import { formatAxisCurrency } from "./owner";
-import { useCompactChart } from "./Analytics";
+import {
+  CHART_PALETTE,
+  chartAnimationProps,
+  chartAxisTick,
+  chartGridProps,
+  chartTooltipProps,
+  useChartInput,
+} from "./chartTheme";
+import ChartTooltip from "./ChartTooltip.jsx";
 import {
   INCOME_KINDS,
   EXPENSE_KINDS,
@@ -33,6 +41,7 @@ import { csv } from "./Payments";
 import { parseBank } from "./statement";
 import "./books.css";
 import "./booksWalk.css";
+import "./charts.css";
 const defaultBank = "Bank of America";
 const label = (e, prop) => prop(e).name + " · " + e.kind + " · " + e.memo;
 const INITIAL_LEDGER_ROWS = 6;
@@ -41,27 +50,34 @@ function BooksChartTooltip({ active, payload, hasInflow, hasOutflow }) {
   if (!active || !payload?.length) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
+  const rows = [
+    ...(hasInflow
+      ? [
+          {
+            key: "in",
+            label: "Cash in",
+            value: money(row.inflow),
+            color: CHART_PALETTE.sage,
+          },
+        ]
+      : []),
+    ...(hasOutflow
+      ? [
+          {
+            key: "out",
+            label: "Cash out",
+            value: money(row.outflow),
+            color: CHART_PALETTE.clay,
+          },
+        ]
+      : []),
+  ];
   return (
-    <div className="chartTip">
-      <div className="chartTipHead">
-        <span>{row.label}</span>
-        <small>
-          {row.count} {row.count === 1 ? "entry" : "entries"}
-        </small>
-      </div>
-      <div className="booksTipLines">
-        {hasInflow && (
-          <span>
-            <i className="booksDot in" /> Cash in <b>{money(row.inflow)}</b>
-          </span>
-        )}
-        {hasOutflow && (
-          <span>
-            <i className="booksDot out" /> Cash out <b>{money(row.outflow)}</b>
-          </span>
-        )}
-      </div>
-    </div>
+    <ChartTooltip
+      title={row.label}
+      badge={`${row.count} ${row.count === 1 ? "entry" : "entries"}`}
+      rows={rows}
+    />
   );
 }
 export default function Books(ctx) {
@@ -78,11 +94,16 @@ export default function Books(ctx) {
           ? "Bills"
           : "Cash book",
     );
-  const compact = useCompactChart();
+  const { compact, allowHover, reducedMotion } = useChartInput();
+  const [hoveredGroup, setHoveredGroup] = useState(null);
+  const booksUid = useId().replace(/:/g, "");
+  const inGradId = `${booksUid}-in`;
+  const outGradId = `${booksUid}-out`;
   useEffect(() => {
     setGroupFilter("");
     setKindFilter("all");
     setExpanded(false);
+    setHoveredGroup(null);
   }, [period, unit]);
   const rows = data.book.filter(
     (e) => e.posted.startsWith(period) && (!unit || unit === e.property_id),
@@ -137,27 +158,49 @@ export default function Books(ctx) {
     setExpanded(false);
   };
   const renderBarShape = (fill, selectedStroke) => (barProps) => {
-    const { x, y, width, height, payload } = barProps;
-    if (!payload || width <= 0 || height <= 0) return null;
+    const { x, y, width, height, payload, background } = barProps;
+    if (!payload || width <= 0) return null;
     const selected = isChartBarSelected(payload, activeGroup);
-    const opacity = getBooksBarOpacity(payload, activeGroup);
+    const baseOpacity = getBooksBarOpacity(payload, activeGroup);
+    const isHovered = allowHover && hoveredGroup === payload.id;
+    const opacity =
+      allowHover && hoveredGroup
+        ? isHovered
+          ? 1
+          : Math.min(baseOpacity, 0.38)
+        : baseOpacity;
+    const bgY = background?.y ?? 0;
+    const bgH = background?.height ?? Math.max(height, 0);
     return (
-      <Rectangle
-        x={x}
-        y={y}
-        width={width}
-        height={height}
-        radius={[4, 4, 0, 0]}
-        fill={fill}
-        fillOpacity={opacity}
-        stroke={selected ? selectedStroke : "none"}
-        strokeWidth={selected ? 1.5 : 0}
+      <g
         style={{ cursor: "pointer" }}
         onClick={(e) => {
           e.stopPropagation();
           toggleGroup(payload.id);
         }}
-      />
+      >
+        <rect
+          x={x}
+          y={bgY}
+          width={width}
+          height={Math.max(0, bgH)}
+          fill="transparent"
+        />
+        {height > 0 && (
+          <Rectangle
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            radius={[5, 5, 2, 2]}
+            fill={fill}
+            fillOpacity={opacity}
+            stroke={selected ? selectedStroke : "none"}
+            strokeWidth={selected ? 1.5 : 0}
+            className="chartBarCell glenBarShape"
+          />
+        )}
+      </g>
     );
   };
   return (
@@ -294,69 +337,122 @@ export default function Books(ctx) {
                   )}
                 </div>
                 <div
-                  className="booksChartWrap"
+                  className="booksChartWrap glenChartFrame"
                   role="img"
                   aria-label="Cash in and cash out summary chart"
                 >
                   <ResponsiveContainer width="100%" height={180}>
                     <BarChart
                       data={chartGroups}
-                      margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
+                      margin={{ left: 0, right: 8, top: 10, bottom: 0 }}
+                      onMouseMove={
+                        allowHover
+                          ? (state) => {
+                              const next = state?.activeLabel ?? null;
+                              setHoveredGroup((prev) =>
+                                prev === next ? prev : next,
+                              );
+                            }
+                          : undefined
+                      }
+                      onMouseLeave={
+                        allowHover ? () => setHoveredGroup(null) : undefined
+                      }
                       onClick={(state) => {
                         const clicked = state?.activeLabel;
                         if (clicked) toggleGroup(clicked);
                       }}
                     >
-                      <CartesianGrid
-                        vertical={false}
-                        stroke="#ece6dd"
-                        strokeDasharray="2 4"
-                      />
+                      <defs>
+                        <linearGradient
+                          id={inGradId}
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="0%"
+                            stopColor={CHART_PALETTE.sage}
+                            stopOpacity={1}
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor={CHART_PALETTE.sage}
+                            stopOpacity={0.82}
+                          />
+                        </linearGradient>
+                        <linearGradient
+                          id={outGradId}
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="1"
+                        >
+                          <stop
+                            offset="0%"
+                            stopColor={CHART_PALETTE.clay}
+                            stopOpacity={1}
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor={CHART_PALETTE.clay}
+                            stopOpacity={0.82}
+                          />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid {...chartGridProps()} />
                       <XAxis
                         dataKey="id"
                         interval={0}
                         tickFormatter={(id) =>
                           chartGroups.find((g) => g.id === id)?.shortLabel || id
                         }
-                        tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+                        tick={chartAxisTick(compact)}
                         tickLine={false}
                         axisLine={false}
+                        dy={4}
                       />
                       <YAxis
                         width={compact ? 44 : 52}
-                        tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+                        tick={chartAxisTick(compact)}
                         tickLine={false}
                         axisLine={false}
                         tickFormatter={formatAxisCurrency}
                       />
                       <Tooltip
-                        cursor={{ fill: "#f4efe7", radius: 6 }}
+                        {...chartTooltipProps({ allowHover })}
                         content={
                           <BooksChartTooltip
                             hasInflow={hasInflow}
                             hasOutflow={hasOutflow}
                           />
                         }
-                        isAnimationActive={false}
                       />
                       {hasInflow && (
                         <Bar
                           dataKey="inflow"
                           name="Cash in"
-                          fill="#627251"
+                          fill={`url(#${inGradId})`}
                           maxBarSize={32}
-                          isAnimationActive={false}
-                          shape={renderBarShape("#627251", "#3d4931")}
+                          {...chartAnimationProps(reducedMotion)}
+                          shape={renderBarShape(
+                            `url(#${inGradId})`,
+                            CHART_PALETTE.sageDeep,
+                          )}
                         />
                       )}
                       {hasOutflow && (
                         <Bar
                           dataKey="outflow"
                           name="Cash out"
-                          fill="#b6552d"
+                          fill={`url(#${outGradId})`}
                           maxBarSize={32}
-                          isAnimationActive={false}
-                          shape={renderBarShape("#b6552d", "#7d3518")}
+                          {...chartAnimationProps(reducedMotion)}
+                          shape={renderBarShape(
+                            `url(#${outGradId})`,
+                            CHART_PALETTE.clayDeep,
+                          )}
                         />
                       )}
                     </BarChart>

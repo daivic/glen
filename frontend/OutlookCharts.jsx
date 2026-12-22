@@ -13,7 +13,13 @@ import {
 import { RotateCcw } from "lucide-react";
 import { money, date } from "./common";
 import { formatAxisCurrency } from "./owner";
-import { useCompactChart } from "./Analytics.jsx";
+import {
+  CHART_PALETTE,
+  chartAnimationProps,
+  chartAxisTick,
+  chartGridProps,
+  useChartInput,
+} from "./chartTheme";
 import {
   buildValuationSensitivity,
   capIndexFromPointer,
@@ -24,6 +30,7 @@ import {
   visibleGrowthSeries,
 } from "./outlook";
 import "./investment.css";
+import "./charts.css";
 
 const usd = (n) => money(Math.round(n));
 const signedMoney = (n) =>
@@ -48,7 +55,7 @@ function clampIndex(clientX, rect, last, leftInset, rightInset) {
  */
 export function GrowthTimelineChart({ timeline, horizon }) {
   const id = useId().replace(/:/g, "");
-  const compact = useCompactChart();
+  const { compact, allowHover, reducedMotion } = useChartInput();
   const plotRef = useRef(null);
 
   const { points, complete, unknownCount, hasNegativeEquity, domain } = timeline;
@@ -132,7 +139,7 @@ export function GrowthTimelineChart({ timeline, horizon }) {
     if (e.pointerType !== "mouse" && !e.buttons) return;
     const idx = pointFromClientX(e.clientX);
     if (e.pointerType === "mouse") {
-      setHovered(idx);
+      if (allowHover) setHovered(idx);
     } else {
       setPinned(idx);
     }
@@ -166,7 +173,10 @@ export function GrowthTimelineChart({ timeline, horizon }) {
     {
       key: "equity",
       label: "Equity",
-      color: hasNegativeEquity && active.equity < 0 ? "#a3371c" : "#5b6e49",
+      color:
+        hasNegativeEquity && active.equity < 0
+          ? CHART_PALETTE.clayAlert
+          : CHART_PALETTE.sage,
       dashed: false,
       available: complete,
       valueText: complete ? money(active.equity) : "—",
@@ -262,7 +272,7 @@ export function GrowthTimelineChart({ timeline, horizon }) {
 
       <div
         ref={plotRef}
-        className="outlookPlot"
+        className="outlookPlot glenChartFrame"
         role="slider"
         tabIndex={0}
         aria-label="Property value and equity timeline. Use Left and Right arrows to inspect each month."
@@ -284,58 +294,76 @@ export function GrowthTimelineChart({ timeline, horizon }) {
           >
             <defs>
               <linearGradient id={`${id}-val`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#b6552d" stopOpacity={0.2} />
-                <stop offset="100%" stopColor="#b6552d" stopOpacity={0.01} />
+                <stop
+                  offset="0%"
+                  stopColor={CHART_PALETTE.clay}
+                  stopOpacity={0.18}
+                />
+                <stop
+                  offset="100%"
+                  stopColor={CHART_PALETTE.clay}
+                  stopOpacity={0.01}
+                />
               </linearGradient>
               <linearGradient id={`${id}-eq`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#5b6e49" stopOpacity={0.22} />
-                <stop offset="100%" stopColor="#5b6e49" stopOpacity={0.01} />
+                <stop
+                  offset="0%"
+                  stopColor={CHART_PALETTE.sage}
+                  stopOpacity={0.2}
+                />
+                <stop
+                  offset="100%"
+                  stopColor={CHART_PALETTE.sage}
+                  stopOpacity={0.01}
+                />
               </linearGradient>
             </defs>
-            <CartesianGrid
-              vertical={false}
-              stroke="#ece6dd"
-              strokeDasharray="2 4"
-            />
+            <CartesianGrid {...chartGridProps()} />
             <XAxis
               dataKey="key"
               ticks={ticks}
               interval={0}
               tickFormatter={(k) => tickMap.get(k) || k}
-              tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+              tick={chartAxisTick(compact)}
               tickLine={false}
               axisLine={false}
-              dy={4}
+              dy={5}
             />
             <YAxis
               width={leftInset}
               domain={domain}
-              tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+              tick={chartAxisTick(compact)}
               tickLine={false}
               axisLine={false}
               tickFormatter={formatAxisCurrency}
             />
             <ReferenceLine
               y={0}
-              stroke={hasNegativeEquity ? "#b88a78" : "#d8cfc3"}
+              stroke={
+                hasNegativeEquity
+                  ? CHART_PALETTE.zeroLineAlert
+                  : CHART_PALETTE.zeroLine
+              }
               strokeWidth={hasNegativeEquity ? 1.25 : 1}
             />
             <ReferenceLine
               x={active.key}
-              stroke="#9b8b7c"
+              stroke={CHART_PALETTE.activeGuide}
               strokeDasharray="3 3"
+              strokeWidth={1.25}
+              className="glenRefGuide"
             />
             {isVisible("value") && (
               <Area
                 type="monotone"
                 dataKey="value"
                 name="Value"
-                stroke="#b6552d"
+                stroke={CHART_PALETTE.clay}
                 strokeWidth={2.2}
                 fill={`url(#${id}-val)`}
                 dot={false}
                 activeDot={false}
-                isAnimationActive={false}
+                {...chartAnimationProps(reducedMotion, 360)}
               />
             )}
             {complete && isVisible("equity") && (
@@ -343,12 +371,12 @@ export function GrowthTimelineChart({ timeline, horizon }) {
                 type="monotone"
                 dataKey="equity"
                 name="Equity"
-                stroke="#5b6e49"
+                stroke={CHART_PALETTE.sage}
                 strokeWidth={2.2}
                 fill={`url(#${id}-eq)`}
                 dot={false}
                 activeDot={false}
-                isAnimationActive={false}
+                {...chartAnimationProps(reducedMotion, 360)}
               />
             )}
             {complete && isVisible("debt") && (
@@ -356,44 +384,74 @@ export function GrowthTimelineChart({ timeline, horizon }) {
                 type="monotone"
                 dataKey="debt"
                 name="Debt"
-                stroke="#7c6d5f"
+                stroke={CHART_PALETTE.stone}
                 strokeWidth={1.75}
                 strokeDasharray="5 4"
                 fill="none"
                 dot={false}
                 activeDot={false}
-                isAnimationActive={false}
+                {...chartAnimationProps(reducedMotion, 360)}
               />
             )}
             {isVisible("value") && (
-              <ReferenceDot
-                x={active.key}
-                y={active.value}
-                r={4.5}
-                fill="#fffdf9"
-                stroke="#b6552d"
-                strokeWidth={2.2}
-                isFront
-              />
+              <>
+                <ReferenceDot
+                  x={active.key}
+                  y={active.value}
+                  r={8.5}
+                  fill={CHART_PALETTE.clay}
+                  fillOpacity={0.14}
+                  stroke="none"
+                  isFront
+                />
+                <ReferenceDot
+                  x={active.key}
+                  y={active.value}
+                  r={4.5}
+                  fill={CHART_PALETTE.ivory}
+                  stroke={CHART_PALETTE.clay}
+                  strokeWidth={2.2}
+                  isFront
+                />
+              </>
             )}
             {complete && isVisible("equity") && active.equity !== null && (
-              <ReferenceDot
-                x={active.key}
-                y={active.equity}
-                r={4.5}
-                fill="#fffdf9"
-                stroke={active.equity < 0 ? "#a3371c" : "#5b6e49"}
-                strokeWidth={2.2}
-                isFront
-              />
+              <>
+                <ReferenceDot
+                  x={active.key}
+                  y={active.equity}
+                  r={8.5}
+                  fill={
+                    active.equity < 0
+                      ? CHART_PALETTE.clayAlert
+                      : CHART_PALETTE.sage
+                  }
+                  fillOpacity={0.14}
+                  stroke="none"
+                  isFront
+                />
+                <ReferenceDot
+                  x={active.key}
+                  y={active.equity}
+                  r={4.5}
+                  fill={CHART_PALETTE.ivory}
+                  stroke={
+                    active.equity < 0
+                      ? CHART_PALETTE.clayAlert
+                      : CHART_PALETTE.sage
+                  }
+                  strokeWidth={2.2}
+                  isFront
+                />
+              </>
             )}
             {complete && isVisible("debt") && active.debt !== null && (
               <ReferenceDot
                 x={active.key}
                 y={active.debt}
                 r={3.5}
-                fill="#fffdf9"
-                stroke="#7c6d5f"
+                fill={CHART_PALETTE.ivory}
+                stroke={CHART_PALETTE.stone}
                 strokeWidth={2}
                 isFront
               />
@@ -419,7 +477,7 @@ export function ValuationRangeChart({
   dirty,
 }) {
   const id = useId().replace(/:/g, "");
-  const compact = useCompactChart();
+  const { compact, allowHover, reducedMotion } = useChartInput();
   const plotRef = useRef(null);
 
   const curve = useMemo(
@@ -487,7 +545,7 @@ export function ValuationRangeChart({
     if (e.pointerType !== "mouse" && !e.buttons) return;
     const idx = pointFromClientX(e.clientX);
     if (e.pointerType === "mouse") {
-      setHovered(idx);
+      if (allowHover) setHovered(idx);
     } else {
       setExplored(idx === curve.baseIndex ? null : idx);
     }
@@ -575,7 +633,7 @@ export function ValuationRangeChart({
         <div className="valChartWrap">
           <div
             ref={plotRef}
-            className="outlookPlot valPlot"
+            className="outlookPlot valPlot glenChartFrame"
             role="slider"
             tabIndex={0}
             aria-label="Cap-rate valuation sensitivity. Use Left and Right arrows to test illustrative cap rates without saving."
@@ -597,20 +655,24 @@ export function ValuationRangeChart({
               >
                 <defs>
                   <linearGradient id={`${id}-valRange`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#914122" stopOpacity={0.18} />
-                    <stop offset="100%" stopColor="#914122" stopOpacity={0.02} />
+                    <stop
+                      offset="0%"
+                      stopColor={CHART_PALETTE.clay}
+                      stopOpacity={0.17}
+                    />
+                    <stop
+                      offset="100%"
+                      stopColor={CHART_PALETTE.clay}
+                      stopOpacity={0.01}
+                    />
                   </linearGradient>
                 </defs>
-                <CartesianGrid
-                  vertical={false}
-                  stroke="#e8dfd3"
-                  strokeDasharray="2 4"
-                />
+                <CartesianGrid {...chartGridProps()} />
                 <ReferenceArea
                   x1={curve.points[curve.lowIndex].cap}
                   x2={curve.points[curve.highIndex].cap}
-                  fill="#b6552d"
-                  fillOpacity={0.08}
+                  fill={CHART_PALETTE.clay}
+                  fillOpacity={0.065}
                 />
                 <XAxis
                   dataKey="cap"
@@ -620,71 +682,83 @@ export function ValuationRangeChart({
                   ticks={[...new Set([curve.lowRate, curve.baseCap, curve.highRate])]}
                   interval={0}
                   tickFormatter={(v) => formatCapRate(Number(v))}
-                  tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+                  tick={chartAxisTick(compact)}
                   tickLine={false}
                   axisLine={false}
-                  dy={4}
+                  dy={5}
                 />
                 <YAxis
                   width={leftInset}
                   domain={["auto", "auto"]}
                   tickCount={4}
-                  tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+                  tick={chartAxisTick(compact)}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={formatAxisCurrency}
                 />
                 <ReferenceLine
                   x={curve.points[curve.baseIndex].cap}
-                  stroke="#914122"
+                  stroke={CHART_PALETTE.clayDeep}
                   strokeDasharray="3 3"
-                  strokeWidth={1.5}
+                  strokeWidth={1.35}
                 />
                 {showSavedMarker && (
                   <ReferenceLine
                     x={curve.points[curve.savedIndex].cap}
-                    stroke="#7c6d5f"
+                    stroke={CHART_PALETTE.stone}
                     strokeDasharray="2 3"
-                    strokeWidth={1.2}
+                    strokeWidth={1.15}
                   />
                 )}
                 {isIllustrative && (
                   <ReferenceLine
                     x={active.cap}
-                    stroke="#5b6e49"
-                    strokeWidth={1.6}
+                    stroke={CHART_PALETTE.sageGuide}
+                    strokeWidth={1.5}
+                    className="glenRefGuide"
                   />
                 )}
                 <Area
                   type="monotone"
                   dataKey="value"
                   name="Implied value"
-                  stroke="#914122"
+                  stroke={CHART_PALETTE.clayDeep}
                   strokeWidth={2.2}
                   fill={`url(#${id}-valRange)`}
                   dot={false}
                   activeDot={false}
-                  isAnimationActive={false}
+                  {...chartAnimationProps(reducedMotion, 320)}
                 />
                 <ReferenceDot
                   x={curve.points[curve.baseIndex].cap}
                   y={curve.points[curve.baseIndex].value}
                   r={4}
-                  fill="#fffdf9"
-                  stroke="#914122"
+                  fill={CHART_PALETTE.ivory}
+                  stroke={CHART_PALETTE.clayDeep}
                   strokeWidth={2}
                   isFront
                 />
                 {isIllustrative && (
-                  <ReferenceDot
-                    x={active.cap}
-                    y={active.value}
-                    r={5}
-                    fill="#fffdf9"
-                    stroke="#5b6e49"
-                    strokeWidth={2.4}
-                    isFront
-                  />
+                  <>
+                    <ReferenceDot
+                      x={active.cap}
+                      y={active.value}
+                      r={9}
+                      fill={CHART_PALETTE.sage}
+                      fillOpacity={0.16}
+                      stroke="none"
+                      isFront
+                    />
+                    <ReferenceDot
+                      x={active.cap}
+                      y={active.value}
+                      r={5}
+                      fill={CHART_PALETTE.ivory}
+                      stroke={CHART_PALETTE.sage}
+                      strokeWidth={2.4}
+                      isFront
+                    />
+                  </>
                 )}
               </AreaChart>
             </ResponsiveContainer>

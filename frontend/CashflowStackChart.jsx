@@ -12,11 +12,21 @@ import {
   YAxis,
 } from "recharts";
 import { chartTicks, formatAxisCurrency } from "./owner";
-import { useCompactChart } from "./Analytics.jsx";
+import {
+  CHART_PALETTE,
+  chartAnimationProps,
+  chartAxisTick,
+  chartGridProps,
+  chartTooltipProps,
+  resolveTooltipIndex,
+  useChartInput,
+} from "./chartTheme";
+import ChartTooltip from "./ChartTooltip.jsx";
 import { money } from "./common";
 import { label } from "./finance";
 import { computeStackDomain, seriesForMode } from "./cashflowStack";
 import "./cashflowStack.css";
+import "./charts.css";
 
 /**
  * Adapted from EvilCharts (MIT, legions-developer/evilcharts
@@ -86,7 +96,7 @@ function CustomStackSegment({
         radius={radius}
         fill={fill}
         fillOpacity={opacity}
-        className="cfSegRect"
+        className="cfSegRect glenBarShape"
       />
     </g>
   );
@@ -144,71 +154,58 @@ function CashflowTooltip({
   const activeSeries = series.filter((s) => visibleKeys.includes(s.key));
   const hasLoan = row.principalCents !== 0 || row.interestCents !== 0;
 
+  const rows = activeSeries.map((s) => ({
+    key: s.key,
+    label: s.label,
+    value: money(row[s.key]),
+    color: s.color,
+  }));
+
+  const summaryRows = [
+    ...(!isFullStack && activeSeries.length > 1
+      ? [{ key: "visible", label: visibleLabel, value: money(row.visibleSum) }]
+      : []),
+    { key: "revenue", label: "Revenue", value: money(row.income) },
+    ...(mode === "operating" &&
+    series.some((s) => s.key === "noi") &&
+    !visibleKeys.includes("noi")
+      ? [{ key: "noi-op", label: "NOI", value: money(row.noi), muted: true }]
+      : []),
+    ...(mode === "afterDebt"
+      ? [{ key: "noi-ad", label: "NOI", value: money(row.noi), muted: true }]
+      : []),
+    ...(hasLoan
+      ? [
+          {
+            key: "loan",
+            label: "Loan (P&I)",
+            value: `${money(row.principal)} + ${money(row.interest)}`,
+            muted: true,
+          },
+          ...(mode === "operating"
+            ? [
+                {
+                  key: "afterDebt",
+                  label: "After debt",
+                  value: money(row.afterDebt),
+                  muted: true,
+                },
+              ]
+            : []),
+        ]
+      : []),
+  ];
+
   return (
-    <div className="cfTip">
-      <div className="cfTipHead">
-        <strong>{label(row.key, true)}</strong>
-        {!row.inPeriod && <span className="cfTipTag">Outside period</span>}
-      </div>
-      {activeSeries.length > 0 && (
-        <div className="cfTipRows">
-          {activeSeries.map((s) => (
-            <div className="cfTipRow" key={s.key}>
-              <span className="cfTipLabel">
-                <span className="cfSwatch" style={{ background: s.color }} />
-                {s.label}
-              </span>
-              <b>{money(row[s.key])}</b>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="cfTipRows cfTipSummary">
-        {!isFullStack && activeSeries.length > 1 && (
-          <div className="cfTipRow">
-            <span>{visibleLabel}</span>
-            <b>{money(row.visibleSum)}</b>
-          </div>
-        )}
-        <div className="cfTipRow">
-          <span>Revenue</span>
-          <b>{money(row.income)}</b>
-        </div>
-        {mode === "operating" &&
-          series.some((s) => s.key === "noi") &&
-          !visibleKeys.includes("noi") && (
-            <div className="cfTipRow isMuted">
-              <span>NOI</span>
-              <b>{money(row.noi)}</b>
-            </div>
-          )}
-        {mode === "afterDebt" && (
-          <div className="cfTipRow isMuted">
-            <span>NOI</span>
-            <b>{money(row.noi)}</b>
-          </div>
-        )}
-        {hasLoan && (
-          <>
-            <div className="cfTipRow isMuted">
-              <span>Loan (P&amp;I)</span>
-              <b>
-                {money(row.principal)} + {money(row.interest)}
-              </b>
-            </div>
-            {mode === "operating" && (
-              <div className="cfTipRow isMuted">
-                <span>After debt</span>
-                <b>{money(row.afterDebt)}</b>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-      {row.hasMixedSigns && isFullStack && (
-        <div className="cfTipNote">Tick marks net revenue</div>
-      )}
-    </div>
+    <ChartTooltip
+      title={label(row.key, true)}
+      badge={!row.inPeriod ? "Outside period" : undefined}
+      rows={rows}
+      summaryRows={summaryRows}
+      note={
+        row.hasMixedSigns && isFullStack ? "Tick marks net revenue" : undefined
+      }
+    />
   );
 }
 
@@ -224,8 +221,7 @@ export default function CashflowStackChart({
   onNavigate,
   compact: compactProp,
 }) {
-  const detectedCompact = useCompactChart();
-  const compact = compactProp ?? detectedCompact;
+  const { compact, allowHover, reducedMotion } = useChartInput(compactProp);
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const [pinnedKey, setPinnedKey] = useState(null);
 
@@ -263,7 +259,8 @@ export default function CashflowStackChart({
     [rows, pinnedKey],
   );
   const pinnedRow = pinnedIndex >= 0 ? rows[pinnedIndex] : null;
-  const activeIndex = pinnedIndex >= 0 ? pinnedIndex : hoveredIdx;
+  const activeIndex =
+    pinnedIndex >= 0 ? pinnedIndex : allowHover ? hoveredIdx : null;
 
   const togglePin = useCallback((key) => {
     setHoveredIdx(null);
@@ -384,64 +381,66 @@ export default function CashflowStackChart({
         }
         onKeyDown={handleKeyDown}
       >
-        <div className="cfChart">
+        <div className="cfChart glenChartFrame">
           <ResponsiveContainer>
             <ComposedChart
               key={mode}
               data={rows}
               stackOffset="sign"
               margin={{ left: 0, right: 6, top: 10, bottom: 0 }}
-              onMouseMove={(state) => {
-                if (
-                  !pinnedRow &&
-                  state &&
-                  typeof state.activeTooltipIndex === "number"
-                ) {
-                  const idx = state.activeTooltipIndex;
-                  setHoveredIdx((prev) => (prev === idx ? prev : idx));
-                }
-              }}
-              onMouseLeave={() => setHoveredIdx((prev) => (prev === null ? prev : null))}
+              onMouseMove={
+                allowHover
+                  ? (state) => {
+                      if (!pinnedRow) {
+                        const idx = resolveTooltipIndex(state);
+                        if (idx !== null) {
+                          setHoveredIdx((prev) => (prev === idx ? prev : idx));
+                        }
+                      }
+                    }
+                  : undefined
+              }
+              onMouseLeave={
+                allowHover
+                  ? () => setHoveredIdx((prev) => (prev === null ? prev : null))
+                  : undefined
+              }
               onClick={(state) => {
                 if (state && state.activeLabel) {
                   togglePin(String(state.activeLabel));
                 }
               }}
             >
-              <CartesianGrid
-                vertical={false}
-                stroke="#f1ebe2"
-                strokeDasharray="2 5"
-              />
+              <CartesianGrid {...chartGridProps()} />
               <XAxis
                 dataKey="key"
                 ticks={ticks}
                 interval={0}
                 tickFormatter={(k) => label(k, rows.length === 1)}
-                tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+                tick={chartAxisTick(compact)}
                 tickLine={false}
                 axisLine={false}
-                dy={4}
+                dy={5}
               />
               <YAxis
                 width={compact ? 46 : 54}
                 domain={domain}
                 allowDataOverflow={false}
-                tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+                tick={chartAxisTick(compact)}
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={formatAxisCurrency}
               />
               <Tooltip
-                active={pinnedRow ? false : undefined}
-                cursor={
-                  pinnedRow
-                    ? false
-                    : { fill: "rgba(182, 85, 45, 0.045)", radius: 8 }
-                }
-                offset={14}
-                allowEscapeViewBox={{ x: false, y: true }}
-                isAnimationActive={false}
+                {...chartTooltipProps({
+                  allowHover,
+                  disabled: Boolean(pinnedRow),
+                  cursor: {
+                    stroke: CHART_PALETTE.cursorStroke,
+                    strokeDasharray: "3 3",
+                    strokeWidth: 1,
+                  },
+                })}
                 content={
                   <CashflowTooltip
                     mode={mode}
@@ -453,7 +452,20 @@ export default function CashflowStackChart({
                   />
                 }
               />
-              <ReferenceLine y={0} stroke="#dfd6c9" strokeWidth={1} />
+              <ReferenceLine
+                y={0}
+                stroke={CHART_PALETTE.zeroLine}
+                strokeWidth={1}
+              />
+              {pinnedRow && (
+                <ReferenceLine
+                  x={pinnedRow.key}
+                  stroke={CHART_PALETTE.activeGuide}
+                  strokeDasharray="3 3"
+                  strokeWidth={1.25}
+                  className="glenRefGuide"
+                />
+              )}
               {activeSeries.map((s) => (
                 <Bar
                   key={s.key}
@@ -462,7 +474,7 @@ export default function CashflowStackChart({
                   stackId="cashflow"
                   fill={s.color}
                   maxBarSize={maxBarSize}
-                  isAnimationActive={false}
+                  {...chartAnimationProps(reducedMotion)}
                   shape={renderSegment}
                 />
               ))}

@@ -1,6 +1,8 @@
 /* Scoped non-dropdown filter controls — Glen earth palette */
 
 .choiceSeg {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -11,7 +13,39 @@
   flex-wrap: wrap;
 }
 
+.choiceSegThumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 6px;
+  background: var(--surface, #fffdf9);
+  box-shadow:
+    0 1px 2px #5733161c,
+    0 0 0 0.5px #d7cdc059;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width, height;
+}
+
+.choiceSeg[data-thumb-ready="true"] .choiceSegThumb {
+  opacity: 1;
+}
+
+.choiceSegThumb[data-animate="true"] {
+  transition:
+    transform 210ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    width 210ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    height 210ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.choiceSegThumb[data-animate="false"] {
+  transition: none;
+}
+
 .choiceSegBtn {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -27,10 +61,7 @@
   color: #62544b;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
-    color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
-    box-shadow var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+  transition: color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 
 .choiceSegBtn:hover:not(:disabled) {
@@ -38,8 +69,11 @@
 }
 
 .choiceSegBtn[aria-pressed="true"] {
-  background: var(--surface, #fffdf9);
   color: #8f3d21;
+}
+
+.choiceSeg:not([data-thumb-ready="true"]) .choiceSegBtn[aria-pressed="true"] {
+  background: var(--surface, #fffdf9);
   box-shadow: 0 1px 2px #5733161c;
 }
 
@@ -117,7 +151,7 @@
 }
 
 /* Centered picker dialog (desktop) / bottom sheet (mobile) */
-body:has(.choiceBackdrop) {
+body:has(.choiceBackdrop[data-state="open"]) {
   overflow: hidden;
 }
 
@@ -130,7 +164,15 @@ body:has(.choiceBackdrop) {
   padding: 20px;
   background: #2b1a0e4d;
   overscroll-behavior: contain;
-  animation: choiceFadeIn var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.choiceBackdrop[data-state="open"] {
+  animation: choiceFadeIn 150ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.choiceBackdrop[data-state="closing"] {
+  pointer-events: none;
+  animation: choiceFadeOut 140ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards;
 }
 
 .choiceDialog {
@@ -145,7 +187,14 @@ body:has(.choiceBackdrop) {
     0 18px 50px #2b1a0e29,
     0 0 0 1px #e7dfd4;
   overflow: hidden;
+}
+
+.choiceDialog[data-state="open"] {
   animation: choicePopIn var(--t-med, 180ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.choiceDialog[data-state="closing"] {
+  animation: choicePopOut 140ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards;
 }
 
 .choiceSheetGrab {
@@ -307,6 +356,15 @@ body:has(.choiceBackdrop) {
   }
 }
 
+@keyframes choiceFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes choicePopIn {
   from {
     opacity: 0;
@@ -318,14 +376,36 @@ body:has(.choiceBackdrop) {
   }
 }
 
+@keyframes choicePopOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.988);
+  }
+}
+
 @keyframes choiceSheetIn {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(22px);
   }
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes choiceSheetOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(18px);
   }
 }
 
@@ -341,7 +421,14 @@ body:has(.choiceBackdrop) {
     max-height: 82dvh;
     border-radius: 18px 18px 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    animation: choiceSheetIn var(--t-med, 180ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+
+  .choiceDialog[data-state="open"] {
+    animation: choiceSheetIn 210ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+
+  .choiceDialog[data-state="closing"] {
+    animation: choiceSheetOut 140ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards;
   }
 
   .choiceSheetGrab {
@@ -361,6 +448,7 @@ body:has(.choiceBackdrop) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .choiceSegThumb,
   .choiceSegBtn,
   .choiceTrigger,
   .choiceBackdrop,

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import {
   Bar,
@@ -10,7 +10,16 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useCompactChart } from "./Analytics";
+import {
+  CHART_PALETTE,
+  chartAnimationProps,
+  chartAxisTick,
+  chartGridProps,
+  chartTooltipProps,
+  resolveTooltipIndex,
+  useChartInput,
+} from "./chartTheme";
+import ChartTooltip from "./ChartTooltip.jsx";
 import { getBarOpacity } from "./collectionsChart";
 import { Empty, Row, Tag, date, initial, money, today } from "./common";
 import { Choice } from "./Choice.jsx";
@@ -24,6 +33,7 @@ import {
   shouldShowLeaseTag,
 } from "./peopleViews.js";
 import "./peopleViews.css";
+import "./charts.css";
 
 const TENANT_FILTERS = [
   { value: "All", label: "All statuses" },
@@ -109,49 +119,25 @@ function ExpiryBadge({ endDate, urgent, muted, expired }) {
   );
 }
 
-function useHoverCapable() {
-  const [hoverable, setHoverable] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(hover: hover) and (pointer: fine)").matches,
-  );
-  useEffect(() => {
-    if (
-      typeof window === "undefined" ||
-      typeof window.matchMedia !== "function"
-    ) {
-      return;
-    }
-    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const update = () => setHoverable(mq.matches);
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return hoverable;
-}
-
 function RenewalTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
   return (
-    <div className="chartTip">
-      <div className="chartTipHead">
-        <span>{row.fullLabel}</span>
-      </div>
-      <b>
-        {row.count} {row.count === 1 ? "lease ending" : "leases ending"}
-      </b>
-    </div>
+    <ChartTooltip
+      title={row.fullLabel}
+      badge={row.urgent ? "Soonest" : undefined}
+      hero={`${row.count} ${row.count === 1 ? "lease ending" : "leases ending"}`}
+    />
   );
 }
 
 function RenewalChart({ series, selectedMonth, onSelectMonth }) {
-  const compact = useCompactChart();
-  const hoverCapable = useHoverCapable();
-  const allowHover = hoverCapable && !compact;
+  const { compact, allowHover, reducedMotion } = useChartInput();
   const [hovered, setHovered] = useState(null);
+  const uid = useId().replace(/:/g, "");
+  const sageGradId = `${uid}-ren-sage`;
+  const urgentGradId = `${uid}-ren-urg`;
   const ticks = compact
     ? series.filter((_, i) => i % 2 === 0).map((d) => d.key)
     : series.map((d) => d.key);
@@ -174,62 +160,88 @@ function RenewalChart({ series, selectedMonth, onSelectMonth }) {
   } ending`;
 
   return (
-    <div className="pvChartWrap" role="img" aria-label={ariaLabel}>
+    <div
+      className="pvChartWrap glenChartFrame"
+      role="img"
+      aria-label={ariaLabel}
+    >
       <ResponsiveContainer>
         <BarChart
           data={series}
-          margin={{ top: 8, right: 12, bottom: 0, left: -12 }}
+          margin={{ top: 10, right: 12, bottom: 0, left: -12 }}
           onMouseMove={
             allowHover
               ? (state) => {
-                  if (state && typeof state.activeTooltipIndex === "number") {
-                    setHovered(state.activeTooltipIndex);
+                  const idx = resolveTooltipIndex(state);
+                  if (idx !== null) {
+                    setHovered((prev) => (prev === idx ? prev : idx));
                   }
                 }
               : undefined
           }
           onMouseLeave={allowHover ? () => setHovered(null) : undefined}
           onClick={(state) => {
-            if (state && typeof state.activeTooltipIndex === "number") {
-              toggleByIndex(state.activeTooltipIndex);
+            const idx = resolveTooltipIndex(state);
+            if (idx !== null) {
+              toggleByIndex(idx);
             }
           }}
           style={{ cursor: "pointer" }}
         >
-          <CartesianGrid
-            vertical={false}
-            stroke="#ece6dd"
-            strokeDasharray="2 4"
-          />
+          <defs>
+            <linearGradient id={sageGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0%"
+                stopColor={CHART_PALETTE.sage}
+                stopOpacity={1}
+              />
+              <stop
+                offset="100%"
+                stopColor={CHART_PALETTE.sage}
+                stopOpacity={0.82}
+              />
+            </linearGradient>
+            <linearGradient id={urgentGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0%"
+                stopColor={CHART_PALETTE.clayAlert}
+                stopOpacity={1}
+              />
+              <stop
+                offset="100%"
+                stopColor={CHART_PALETTE.clayAlert}
+                stopOpacity={0.82}
+              />
+            </linearGradient>
+          </defs>
+          <CartesianGrid {...chartGridProps()} />
           <XAxis
             dataKey="key"
             ticks={ticks}
             interval={0}
             tickFormatter={(k) => series.find((d) => d.key === k)?.label || k}
-            tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+            tick={chartAxisTick(compact)}
             tickLine={false}
             axisLine={false}
-            dy={4}
+            dy={5}
           />
           <YAxis
             width={compact ? 34 : 40}
             allowDecimals={false}
             domain={[0, maxCount]}
-            tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+            tick={chartAxisTick(compact)}
             tickLine={false}
             axisLine={false}
           />
           <Tooltip
-            trigger={allowHover ? "hover" : "click"}
-            cursor={{ fill: "#f4efe7", radius: 6 }}
+            {...chartTooltipProps({ allowHover })}
             content={<RenewalTooltip />}
-            isAnimationActive={false}
           />
           <Bar
             name="Expiring leases"
             dataKey="count"
-            maxBarSize={34}
-            isAnimationActive={false}
+            maxBarSize={32}
+            {...chartAnimationProps(reducedMotion)}
             shape={(props) => {
               const { x, y, width, height, index, payload, background } = props;
               if (width <= 0) return null;
@@ -241,8 +253,12 @@ function RenewalChart({ series, selectedMonth, onSelectMonth }) {
               });
               const bgY = background?.y ?? 0;
               const bgH = background?.height ?? Math.max(height, 0);
-              const fill = payload?.urgent ? "#ab4826" : "#627251";
-              const stroke = payload?.urgent ? "#782f15" : "#3d4931";
+              const fill = payload?.urgent
+                ? `url(#${urgentGradId})`
+                : `url(#${sageGradId})`;
+              const stroke = payload?.urgent
+                ? CHART_PALETTE.clayAlertDeep
+                : CHART_PALETTE.sageDeep;
               return (
                 <g
                   style={{ cursor: "pointer" }}
@@ -269,7 +285,7 @@ function RenewalChart({ series, selectedMonth, onSelectMonth }) {
                       fillOpacity={opacity}
                       stroke={isSelected ? stroke : "none"}
                       strokeWidth={isSelected ? 1.5 : 0}
-                      className="chartBarCell"
+                      className="chartBarCell glenBarShape"
                     />
                   )}
                 </g>

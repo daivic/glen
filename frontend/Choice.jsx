@@ -1,6 +1,12 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Search, X } from "lucide-react";
+import {
+  measureRelativeBox,
+  prefersReducedMotion,
+  trapFocusKeyDown,
+  usePresence,
+} from "./controlMotion.js";
 import "./choice.css";
 
 const SEARCH_THRESHOLD = 7;
@@ -39,6 +45,12 @@ export function Choice({
   const dialogRef = useRef(null);
   const searchRef = useRef(null);
   const optionRefs = useRef([]);
+  const segRef = useRef(null);
+  const thumbRef = useRef(null);
+  const segBtnRefs = useRef(new Map());
+  const prevActiveRef = useRef(null);
+  const thumbReadyRef = useRef(false);
+  const presence = usePresence(open, 150);
 
   const resolvedMode =
     mode === "inline" || mode === "dialog"
@@ -49,6 +61,11 @@ export function Choice({
 
   const activeItem =
     items.find(([v]) => v === current) || items[0] || ["", ""];
+  const activeVal = activeItem[0];
+  const itemsKey = useMemo(
+    () => items.map(([v, l]) => `${v}\u0001${l}`).join("\u0000"),
+    [items],
+  );
   const showSearch = items.length >= SEARCH_THRESHOLD;
 
   const filtered = useMemo(() => {
@@ -62,11 +79,16 @@ export function Choice({
 
   const closeDialog = (restoreFocus = true) => {
     setOpen(false);
-    setQuery("");
     if (restoreFocus) {
       triggerRef.current?.focus();
     }
   };
+
+  useEffect(() => {
+    if (!presence.mounted) {
+      setQuery("");
+    }
+  }, [presence.mounted]);
 
   const choose = (nextVal) => {
     if (nextVal !== current) {
@@ -85,21 +107,7 @@ export function Choice({
         closeDialog(true);
         return;
       }
-      if (e.key === "Tab" && dialogRef.current) {
-        const focusables = dialogRef.current.querySelectorAll(
-          'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
-        );
-        if (!focusables.length) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
+      trapFocusKeyDown(e, dialogRef.current);
     };
 
     window.addEventListener("keydown", onKeyDown, true);
@@ -121,20 +129,89 @@ export function Choice({
     }
   }, [open]);
 
+  useLayoutEffect(() => {
+    if (resolvedMode !== "inline") {
+      prevActiveRef.current = null;
+      thumbReadyRef.current = false;
+      return;
+    }
+    const seg = segRef.current;
+    const thumb = thumbRef.current;
+    const btn = segBtnRefs.current.get(activeVal);
+    const box = measureRelativeBox(seg, btn);
+    if (!seg || !thumb || !box) {
+      if (seg) delete seg.dataset.thumbReady;
+      thumbReadyRef.current = false;
+      return;
+    }
+    const shouldAnimate =
+      thumbReadyRef.current &&
+      prevActiveRef.current !== null &&
+      prevActiveRef.current !== activeVal &&
+      !prefersReducedMotion();
+    thumb.dataset.animate = shouldAnimate ? "true" : "false";
+    thumb.style.width = `${box.w}px`;
+    thumb.style.height = `${box.h}px`;
+    thumb.style.transform = `translate3d(${box.x}px, ${box.y}px, 0)`;
+    if (!shouldAnimate) {
+      void thumb.offsetWidth;
+    }
+    seg.dataset.thumbReady = "true";
+    thumbReadyRef.current = true;
+    prevActiveRef.current = activeVal;
+  }, [resolvedMode, activeVal, itemsKey]);
+
+  useEffect(() => {
+    if (resolvedMode !== "inline") return;
+    const seg = segRef.current;
+    if (!seg || typeof ResizeObserver === "undefined") return;
+    const syncThumb = () => {
+      const thumb = thumbRef.current;
+      const btn = segBtnRefs.current.get(prevActiveRef.current);
+      const box = measureRelativeBox(seg, btn);
+      if (!thumb || !box) return;
+      thumb.dataset.animate = "false";
+      thumb.style.width = `${box.w}px`;
+      thumb.style.height = `${box.h}px`;
+      thumb.style.transform = `translate3d(${box.x}px, ${box.y}px, 0)`;
+      seg.dataset.thumbReady = "true";
+      thumbReadyRef.current = true;
+    };
+    const ro = new ResizeObserver(syncThumb);
+    ro.observe(seg);
+    for (const el of segBtnRefs.current.values()) {
+      if (el) ro.observe(el);
+    }
+    let cancelled = false;
+    document.fonts?.ready?.then(() => {
+      if (!cancelled) syncThumb();
+    });
+    return () => {
+      cancelled = true;
+      ro.disconnect();
+    };
+  }, [resolvedMode, itemsKey]);
+
   if (!items.length) return null;
 
   if (resolvedMode === "inline") {
     return (
       <div
+        ref={segRef}
         className={`choiceSeg${className ? ` ${className}` : ""}`}
         role="group"
         aria-label={label}
       >
+        <span ref={thumbRef} className="choiceSegThumb" aria-hidden="true" />
         {items.map(([optVal, optLabel]) => {
-          const selected = optVal === activeItem[0];
+          const selected = optVal === activeVal;
           return (
             <button
               key={optVal}
+              ref={(el) => {
+                if (el) segBtnRefs.current.set(optVal, el);
+                else segBtnRefs.current.delete(optVal);
+              }}
               type="button"
               className="choiceSegBtn"
               aria-pressed={selected}
@@ -190,10 +267,11 @@ export function Choice({
 
   optionRefs.current = [];
 
-  const dialog = open
+  const dialog = presence.mounted
     ? createPortal(
         <div
           className="choiceBackdrop"
+          data-state={presence.state}
           onPointerDown={(e) => {
             if (e.target === e.currentTarget) closeDialog(true);
           }}
@@ -201,8 +279,10 @@ export function Choice({
           <div
             ref={dialogRef}
             className="choiceDialog"
-            role="dialog"
-            aria-modal="true"
+            data-state={presence.state}
+            role={presence.isClosing ? undefined : "dialog"}
+            aria-modal={presence.isClosing ? undefined : "true"}
+            aria-hidden={presence.isClosing ? "true" : undefined}
             aria-labelledby={titleId}
           >
             <div className="choiceSheetGrab" aria-hidden="true" />

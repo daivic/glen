@@ -1,0 +1,611 @@
+/* First impressions & memorable empty states:
+   Shared architectural motif across Sign-in (.auth), First Property Onboarding
+   (.welcomeProperty / .propertyStart), and Documents empty/upload (.documents).
+   Timing: 140-200ms direct manipulation, up to 320ms rare state arrival.
+   Zero idle animation; full prefers-reduced-motion support. */
+
+/* --------------------------------------------------------------------------
+   1. Shared SVG motif primitives
+   -------------------------------------------------------------------------- */
+.impMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.impMark svg {
+  display: block;
+  overflow: visible;
+}
+
+/* ThresholdMark (PropertyStart) */
+.impThreshold {
+  width: 84px;
+  height: 46px;
+}
+
+.impThreshold.is-compact {
+  width: 48px;
+  height: 26px;
+}
+
+.impThreshold .impCypress {
+  opacity: 0.72;
+  transition: opacity 200ms ease;
+}
+
+.impThreshold .impWin {
+  fill: #55382c;
+  transition:
+    fill 200ms ease,
+    opacity 200ms ease;
+}
+
+.impThreshold .impWinSide {
+  fill: #6a4534;
+}
+
+.impThreshold.is-lit .impWin {
+  fill: #f3d6a5;
+}
+
+.impThreshold.is-lit .impWinSide {
+  fill: #f7e1b9;
+}
+
+.impThreshold.is-lit .impCypress {
+  opacity: 0.9;
+}
+
+.impThreshold .impDoorGlow {
+  opacity: 0.25;
+  transition: opacity 200ms ease;
+}
+
+.impThreshold.is-open .impDoorGlow,
+.impThreshold.is-arrived .impDoorGlow {
+  opacity: 1;
+}
+
+.impThreshold .impDoorLeaf {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.impThreshold.is-open .impDoorLeaf {
+  transform: scaleX(0.42);
+}
+
+.impThreshold.is-arrived .impDoorLeaf {
+  transform: scaleX(0.32);
+  transition-duration: 280ms;
+}
+
+.impThreshold .impKey {
+  transform-box: fill-box;
+  transform-origin: 72% 50%;
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.impThreshold.is-lit .impKey {
+  transform: translateX(-2px) rotate(-12deg);
+}
+
+.impThreshold.is-open .impKey {
+  transform: translateX(-4px) rotate(-22deg);
+}
+
+.impThreshold.is-arrived .impKey {
+  transform: translateX(-5px) rotate(-26deg);
+  transition-duration: 260ms;
+}
+
+.impThreshold .impMemoSheet {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  opacity: 0.86;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.impThreshold.is-memo .impMemoSheet {
+  transform: translate(2px, -5px) rotate(6deg);
+  opacity: 1;
+}
+
+/* FilingCabinetMark (Documents empty states) */
+.impFolio {
+  width: 72px;
+  height: 56px;
+  margin-bottom: 2px;
+}
+
+.impFolio--select {
+  width: 60px;
+  height: 46px;
+  margin-bottom: 0;
+}
+
+.impFolio .impSheet {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.impFolio .impFolioTab {
+  opacity: 0.82;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+/* Empty documents: sheets fan upward on intentional hover/focus */
+.impFolio--empty.is-active .impSheet--back {
+  transform: translate(-2px, -5px) rotate(-5deg);
+}
+
+.impFolio--empty.is-active .impSheet--mid {
+  transform: translate(0, -6.5px);
+}
+
+.impFolio--empty.is-active .impSheet--front {
+  transform: translate(2px, -4px) rotate(4.5deg);
+}
+
+.impFolio--empty.is-active .impFolioTab {
+  opacity: 1;
+  transform: scaleX(1.12);
+}
+
+.impFolio--empty.is-pressed .impSheet--back {
+  transform: translate(-1px, -2px) rotate(-2deg);
+  transition-duration: 140ms;
+}
+
+.impFolio--empty.is-pressed .impSheet--mid {
+  transform: translate(0, -2.5px);
+  transition-duration: 140ms;
+}
+
+.impFolio--empty.is-pressed .impSheet--front {
+  transform: translate(1px, -1.5px) rotate(2deg);
+  transition-duration: 140ms;
+}
+
+/* Search empty: front sheet rests slightly askew, aligns when Clear search is focused/hovered */
+.impFolio--search .impSheet--front {
+  transform: translate(2.5px, -2px) rotate(6deg);
+}
+
+.impFolio--search.is-active .impSheet--front {
+  transform: translate(0, -3.5px) rotate(0deg);
+}
+
+.impFolio--search.is-active .impSheet--mid {
+  transform: translate(0, -2px);
+}
+
+/* Select-a-file empty: subtle lift on hover or when hovering a document row */
+.impFolio--select.is-active .impSheet--front,
+.documents .file-grid:has(.docRowWrap:hover) .impFolio--select .impSheet--front {
+  transform: translateY(-4px);
+}
+
+.impFolio--select.is-active .impSheet--mid,
+.documents .file-grid:has(.docRowWrap:hover) .impFolio--select .impSheet--mid {
+  transform: translateY(-2px);
+}
+
+.impFolio--select.is-active .impFolioTab,
+.documents .file-grid:has(.docRowWrap:hover) .impFolio--select .impFolioTab {
+  opacity: 1;
+  transform: scaleX(1.15);
+}
+
+/* UploadFolioMark (Documents dropzone) */
+.impUploadFolio {
+  width: 38px;
+  height: 30px;
+}
+
+.impUploadFolio .impUploadSheet {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.impUploadFolio .impUploadSeal {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 220ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.impUploadFolio.is-hover .impUploadSheet,
+.documents .opsUpload .drop:focus-within .impUploadFolio .impUploadSheet {
+  transform: translateY(-2.5px);
+}
+
+.impUploadFolio.is-drag .impUploadSheet {
+  transform: translateY(-5px) rotate(-3deg);
+}
+
+.impUploadFolio.is-picked .impUploadSheet {
+  transform: translateY(3px);
+  transition-duration: 240ms;
+}
+
+.impUploadFolio.is-picked .impUploadSeal {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* --------------------------------------------------------------------------
+   2. First Property Onboarding (.welcomeProperty & .propertyStart)
+   -------------------------------------------------------------------------- */
+.propertyStart {
+  border: 1px solid var(--line);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.propertyStart:focus-within {
+  border-color: #d7beab;
+  box-shadow: 0 2px 12px rgba(182, 85, 45, 0.06);
+}
+
+.propertyStartHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.propertyStart--welcome {
+  padding: 18px 20px;
+  background: #faf6f0;
+  border-color: #e6ddd1;
+}
+
+.propertyStart .lookup input {
+  background: #fffdf9;
+  border: 1px solid #dfd6ca;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.propertyStart .lookup input:hover:not(:focus) {
+  border-color: #cbbba9;
+}
+
+.propertyStart .lookup input:focus {
+  background: #ffffff;
+  border-color: var(--terracotta);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(182, 85, 45, 0.18);
+}
+
+.propertyStart .lookup button.secondary {
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 140ms ease;
+}
+
+.propertyStart .lookup button.secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.propertyStart .startActions label,
+.propertyStart .startActions button.link {
+  border-radius: 6px;
+  padding: 2px 0;
+  transition: color 150ms ease;
+}
+
+.propertyStart .startActions label:hover,
+.propertyStart .startActions button.link:hover {
+  color: #7c3114;
+}
+
+.propertyStart .startActions label:focus-within {
+  outline: 2px solid rgba(182, 85, 45, 0.45);
+  outline-offset: 3px;
+}
+
+.propertyStart .draftResult {
+  animation: impRise 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: border-color 160ms ease;
+}
+
+.propertyStart .draftResult:hover {
+  border-color: #d6c3b0;
+}
+
+.welcomeProperty {
+  background: #fffdf9;
+  box-shadow: 0 1px 2px rgba(50, 41, 33, 0.04);
+}
+
+.welcomeProperty > img {
+  transition: filter 280ms ease;
+}
+
+.welcomeProperty:has(.propertyStart input:focus) > img {
+  filter: saturate(1.06) brightness(1.02);
+}
+
+/* --------------------------------------------------------------------------
+   3. Documents Empty States & Upload Dropzone
+   -------------------------------------------------------------------------- */
+.documents .opsEmpty {
+  background: #fffdf9;
+  border-color: #e6ddd1;
+  transition:
+    border-color 170ms ease,
+    box-shadow 170ms ease;
+  animation: impRise 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.documents .opsEmpty:hover {
+  border-color: #d8c7b6;
+  box-shadow: 0 4px 16px rgba(50, 41, 33, 0.04);
+}
+
+.documents .opsEmpty button.primary:active:not(:disabled),
+.documents .opsEmpty button.secondary:active:not(:disabled) {
+  transform: translateY(1px);
+  transition: transform 140ms ease;
+}
+
+.documents .docSelectEmpty {
+  border-color: #dcd1c3;
+  background: #fcfaf6;
+  transition:
+    border-color 170ms ease,
+    background-color 170ms ease,
+    color 170ms ease;
+}
+
+.documents .docSelectEmpty:hover,
+.documents .file-grid:has(.docRowWrap:hover) .docSelectEmpty {
+  border-color: #cbb8a4;
+  background: #faf6ef;
+  color: var(--ink);
+}
+
+.documents .opsUpload {
+  animation: impRise 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.documents .opsUpload .drop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px dashed #d2c4b3;
+  border-radius: 10px;
+  background: #fffdf9;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.documents .opsUpload .dropHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.documents .opsUpload .drop:hover,
+.documents .opsUpload .drop:focus-within {
+  border-color: var(--terracotta);
+  background: #fffaf3;
+}
+
+.documents .opsUpload .drop[data-drag="true"] {
+  border-style: solid;
+  border-color: var(--terracotta);
+  background: #f8eee2;
+  box-shadow: 0 0 0 3px rgba(182, 85, 45, 0.12);
+}
+
+.documents .opsUpload .drop[data-picked="true"] {
+  border-style: solid;
+  border-color: #c78b68;
+  background: #fffaf3;
+}
+
+/* --------------------------------------------------------------------------
+   4. Sign-in (.auth) — Architectural Motif via CSS only (no main.jsx edits)
+   -------------------------------------------------------------------------- */
+.auth .art::before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border: 1px solid rgba(255, 248, 238, 0.32);
+  border-radius: 10px;
+  z-index: 2;
+  pointer-events: none;
+  transition: border-color 240ms ease;
+}
+
+.auth .art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 56% 44% at 48% 58%,
+      rgba(243, 214, 165, 0.24) 0%,
+      rgba(243, 214, 165, 0) 72%
+    ),
+    linear-gradient(
+      to top,
+      rgba(85, 56, 44, 0.12) 0%,
+      rgba(85, 56, 44, 0) 28%
+    );
+  opacity: 0.45;
+  transition: opacity 280ms ease;
+}
+
+.auth .art img {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* When stepping up to sign in (focusing an input), warm hillside window light rises */
+.auth:has(form input:focus) .art::after {
+  opacity: 1;
+}
+
+.auth:has(form input:focus) .art::before {
+  border-color: rgba(255, 248, 238, 0.56);
+}
+
+.auth:has(form button.primary:hover:not(:disabled)) .art img {
+  transform: scale(1.012);
+}
+
+/* Restrained architectural terracotta lintel above the sign-in form */
+.auth form::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--terracotta) 0%, #d59b70 100%);
+  margin-bottom: -4px;
+  transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth form:focus-within::before {
+  width: 44px;
+}
+
+.auth input {
+  border: 1px solid #dfd6ca;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.auth input:hover:not(:focus) {
+  border-color: #c9b9a6;
+}
+
+.auth input:focus {
+  border-color: var(--terracotta);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(182, 85, 45, 0.18);
+}
+
+.auth .tabs {
+  border: 1px solid #e2d9cd;
+}
+
+.auth .tabs button {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 140ms ease;
+}
+
+.auth .tabs button:active {
+  transform: scale(0.985);
+}
+
+.auth .tabs .on {
+  box-shadow:
+    0 1px 3px rgba(50, 41, 33, 0.08),
+    0 0 0 1px rgba(50, 41, 33, 0.04);
+}
+
+.auth button.primary {
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 140ms ease;
+}
+
+.auth button.primary:hover:not(:disabled) {
+  box-shadow: 0 4px 12px rgba(153, 62, 30, 0.22);
+}
+
+.auth button.primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 4px rgba(153, 62, 30, 0.18);
+}
+
+.auth .link {
+  transition: color 150ms ease;
+  text-underline-offset: 4px;
+}
+
+.auth .link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 780px) {
+  .auth form {
+    padding: 28px 20px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Rare one-shot entrance & reduced motion
+   -------------------------------------------------------------------------- */
+@keyframes impRise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .impMark *,
+  .propertyStart,
+  .propertyStart *,
+  .welcomeProperty > img,
+  .documents .opsEmpty,
+  .documents .opsEmpty *,
+  .documents .docSelectEmpty,
+  .documents .opsUpload,
+  .documents .opsUpload *,
+  .auth .art::before,
+  .auth .art::after,
+  .auth .art img,
+  .auth form::before,
+  .auth input,
+  .auth .tabs button,
+  .auth button.primary,
+  .auth .link {
+    animation: none !important;
+    transition: none !important;
+  }
+}

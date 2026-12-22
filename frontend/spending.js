@@ -88,25 +88,197 @@ export function defaultExplorerMetric({
   return "spend";
 }
 
+const naturalCompare = (a, b) =>
+  String(a || "").localeCompare(String(b || ""), undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+
+/**
+ * Build a deterministic, disambiguated catalog of buildings ("properties")
+ * and units from the authoritative scoped props/groups/complexes tables.
+ * Guarantees duplicate unit labels (e.g. "Unit 101" in two buildings) never collide.
+ */
+export function buildScopeCatalog({ props = [], groups = [], complexes = [] } = {}) {
+  const groupByProp = new Map(groups.map((g) => [g.property_id, g]));
+  const complexById = new Map(complexes.map((c) => [c.id, c]));
+
+  const rawUnits = props.map((p) => {
+    const propertyId = p.property_id;
+    const g = groupByProp.get(propertyId);
+    const c = g?.complex_id ? complexById.get(g.complex_id) : null;
+    const rawName = (p?.name || "").trim() || "Unknown unit";
+    const unitShort = g?.unit ? `Unit ${String(g.unit).trim()}` : rawName;
+    const buildingName = c?.building?.trim() || g?.building?.trim() || rawName;
+    const buildingId = g?.complex_id
+      ? `complex:${g.complex_id}`
+      : g?.building?.trim()
+        ? `building:${g.building.trim().toLowerCase()}`
+        : `unit:${propertyId}`;
+    return {
+      unitId: propertyId,
+      rawName,
+      unitShort,
+      buildingId,
+      buildingName,
+    };
+  });
+
+  // Count raw unit names across the whole scope so duplicate names are always disambiguated
+  const rawNameCounts = new Map();
+  const shortInBuildingCounts = new Map();
+  for (const u of rawUnits) {
+    const rnKey = u.rawName.toLowerCase();
+    rawNameCounts.set(rnKey, (rawNameCounts.get(rnKey) || 0) + 1);
+    const sbKey = `${u.buildingId}::${u.unitShort.toLowerCase()}`;
+    shortInBuildingCounts.set(sbKey, (shortInBuildingCounts.get(sbKey) || 0) + 1);
+  }
+
+  const withLabels = rawUnits.map((u) => {
+    const hasBuildingPrefix = u.rawName
+      .toLowerCase()
+      .includes(u.buildingName.toLowerCase());
+    const dupRaw = (rawNameCounts.get(u.rawName.toLowerCase()) || 0) > 1;
+    const dupShortInBuilding =
+      (shortInBuildingCounts.get(`${u.buildingId}::${u.unitShort.toLowerCase()}`) || 0) > 1;
+
+    // Display name used in cross-building contexts (unit breakdown, all-properties unit picker, CSV)
+    let unitName = u.rawName;
+    if (dupRaw && !hasBuildingPrefix) {
+      unitName = `${u.buildingName} · ${u.rawName}`;
+    }
+
+    // Label when viewing "All properties" across multiple buildings
+    const allPropertiesLabel = hasBuildingPrefix
+      ? unitName
+      : `${u.buildingName} · ${u.unitShort}`;
+
+    // Label when already scoped to a single building
+    const scopedLabel = dupShortInBuilding ? u.rawName : u.unitShort;
+
+    return {
+      id: u.unitId,
+      unitId: u.unitId,
+      unitName,
+      unitLabel: scopedLabel,
+      label: allPropertiesLabel,
+      scopedLabel,
+      buildingId: u.buildingId,
+      buildingName: u.buildingName,
+    };
+  });
+
+  // Final collision guard in case two distinct unitIds still produce an identical label
+  const ensureUnique = (items, field) => {
+    const counts = new Map();
+    for (const item of items) {
+      const k = item[field].toLowerCase();
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    for (const item of items) {
+      if ((counts.get(item[field].toLowerCase()) || 0) > 1) {
+        const suffix = String(item.id).slice(0, 6);
+        item[field] = `${item[field]} (${suffix})`;
+      }
+    }
+  };
+
+  ensureUnique(withLabels, "unitName");
+  ensureUnique(withLabels, "label");
+
+  const buildingMap = new Map();
+  for (const u of withLabels) {
+    let b = buildingMap.get(u.buildingId);
+    if (!b) {
+      b = {
+        id: u.buildingId,
+        label: u.buildingName,
+        units: [],
+        unitIds: [],
+      };
+      buildingMap.set(u.buildingId, b);
+    }
+    b.units.push(u);
+    b.unitIds.push(u.id);
+  }
+
+  for (const b of buildingMap.values()) {
+    ensureUnique(b.units, "scopedLabel");
+    b.units.sort((a, bUnit) => naturalCompare(a.scopedLabel, bUnit.scopedLabel));
+    b.unitIds = b.units.map((u) => u.id);
+  }
+
+  const properties = [...buildingMap.values()].sort((a, b) =>
+    naturalCompare(a.label, b.label),
+  );
+  const units = [...withLabels].sort(
+    (a, b) =>
+      naturalCompare(a.buildingName, b.buildingName) ||
+      naturalCompare(a.scopedLabel, b.scopedLabel),
+  );
+  const propertyById = new Map(properties.map((p) => [p.id, p]));
+  const unitById = new Map(units.map((u) => [u.id, u]));
+  const hasMultipleProperties = properties.length > 1;
+
+  const hasUnitSelector = (propertyId = null) => {
+    if (propertyId) {
+      return (propertyById.get(propertyId)?.units.length || 0) > 1;
+    }
+    return units.length > 1 && (!hasMultipleProperties || units.length > properties.length);
+  };
+
+  const getUnitOptions = (propertyId = null) => {
+    if (propertyId) {
+      const b = propertyById.get(propertyId);
+      return b ? b.units.map((u) => [u.id, u.scopedLabel]) : [];
+    }
+    if (!hasMultipleProperties) {
+      return units.map((u) => [u.id, u.scopedLabel]);
+    }
+    return units.map((u) => [u.id, u.label]);
+  };
+
+  return {
+    properties,
+    units,
+    propertyById,
+    unitById,
+    hasMultipleProperties,
+    hasUnitSelector,
+    getUnitOptions,
+  };
+}
+
 export function filterAllExpenseRecords({
   expenses = [],
   props = [],
   chart = [],
+  groups = [],
+  complexes = [],
+  propertyId = null,
+  unitId = null,
   startDate = null,
   endDate = null,
   allDates = true,
   query = "",
 }) {
-  const propById = new Map(props.map((p) => [p.property_id, p]));
+  const catalog = buildScopeCatalog({ props, groups, complexes });
   const chartByCode = new Map(chart.map((c) => [c.code, c.name]));
   const q = String(query || "").trim().toLowerCase();
   const inDate = (d) =>
     allDates || ((!startDate || d >= startDate) && (!endDate || d <= endDate));
 
   return expenses
-    .filter((e) => propById.has(e.property_id))
+    .filter((e) => {
+      const u = catalog.unitById.get(e.property_id);
+      if (!u) return false;
+      if (propertyId && u.buildingId !== propertyId) return false;
+      if (unitId && u.unitId !== unitId) return false;
+      return true;
+    })
     .map((e) => {
-      const unitName = propById.get(e.property_id)?.name || "Unknown unit";
+      const u = catalog.unitById.get(e.property_id);
+      const unitName = u?.unitName || "Unknown unit";
       const accountCode = String(e.account || "5090");
       const accountName =
         chartByCode.get(accountCode) ||
@@ -125,6 +297,8 @@ export function filterAllExpenseRecords({
         isOperating: accountCode.startsWith("5"),
         unitId: e.property_id,
         unitName,
+        buildingId: u?.buildingId || `unit:${e.property_id}`,
+        buildingName: u?.buildingName || unitName,
         raw: e,
       };
     })
@@ -134,6 +308,7 @@ export function filterAllExpenseRecords({
         const hay = [
           r.title,
           r.unitName,
+          r.buildingName,
           r.accountCode,
           r.accountName,
           r.incurred,
@@ -181,10 +356,8 @@ export function buildSpendingDataset({
   groups = [],
   complexes = [],
 }) {
+  const scopeCatalog = buildScopeCatalog({ props, groups, complexes });
   const propIds = new Set(props.map((p) => p.property_id));
-  const propById = new Map(props.map((p) => [p.property_id, p]));
-  const groupByProp = new Map(groups.map((g) => [g.property_id, g]));
-  const complexById = new Map(complexes.map((c) => [c.id, c]));
   const chartByCode = new Map(chart.map((c) => [c.code, c.name]));
   const bookById = new Map(book.map((b) => [b.id, b]));
   const expenseById = new Map(expenses.map((e) => [e.id, e]));
@@ -205,24 +378,22 @@ export function buildSpendingDataset({
   }
 
   const unitInfo = (propertyId) => {
-    const p = propById.get(propertyId);
-    const g = groupByProp.get(propertyId);
-    const c = g?.complex_id ? complexById.get(g.complex_id) : null;
-    const name = p?.name || "Unknown unit";
-    const short = g?.unit ? `Unit ${g.unit}` : name;
-    const buildingName =
-      c?.building?.trim() || g?.building?.trim() || name;
-    const buildingId = g?.complex_id
-      ? `complex:${g.complex_id}`
-      : g?.building?.trim()
-        ? `building:${g.building.trim().toLowerCase()}`
-        : `unit:${propertyId}`;
+    const u = scopeCatalog.unitById.get(propertyId);
+    if (u) {
+      return {
+        unitId: u.unitId,
+        unitName: u.unitName,
+        unitLabel: u.unitLabel,
+        buildingId: u.buildingId,
+        buildingName: u.buildingName,
+      };
+    }
     return {
       unitId: propertyId,
-      unitName: name,
-      unitLabel: short,
-      buildingId,
-      buildingName,
+      unitName: "Unknown unit",
+      unitLabel: "Unknown unit",
+      buildingId: `unit:${propertyId}`,
+      buildingName: "Unknown unit",
     };
   };
 
@@ -399,7 +570,7 @@ export function buildSpendingDataset({
     r.isRepeat = isRepeatPair(r.unitId, r.serviceKey);
   }
 
-  return { spendEntries, requestRecords };
+  return { spendEntries, requestRecords, scopeCatalog };
 }
 
 function matchesDimension(item, sliceFilter) {
@@ -428,11 +599,19 @@ function matchesStatus(status, statusFilter) {
   return String(status).toUpperCase() === String(statusFilter).toUpperCase();
 }
 
+function matchesScope(item, propertyId, unitId) {
+  if (propertyId && item.buildingId !== propertyId) return false;
+  if (unitId && item.unitId !== unitId) return false;
+  return true;
+}
+
 export function filterDataset(
   dataset,
   {
     startDate,
     endDate,
+    propertyId = null,
+    unitId = null,
     repeatFilter = "all",
     sliceFilter = null,
     statusFilter = "All",
@@ -445,6 +624,7 @@ export function filterDataset(
 
   const spend = dataset.spendEntries.filter((s) => {
     if (!inDate(s.posted)) return false;
+    if (!matchesScope(s, propertyId, unitId)) return false;
     if (!matchesRepeat(s, repeatFilter)) return false;
     if (!matchesDimension(s, sliceFilter)) return false;
     if (!matchesStatus(s.repair?.status, statusFilter)) return false;
@@ -452,6 +632,7 @@ export function filterDataset(
       const hay = [
         s.service,
         s.categoryName,
+        s.buildingName,
         s.unitName,
         s.unitLabel,
         s.reporterName,
@@ -481,6 +662,7 @@ export function filterDataset(
   const requests = dataset.requestRecords
     .filter((r) => {
       if (!inDate(r.createdDate)) return false;
+      if (!matchesScope(r, propertyId, unitId)) return false;
       if (!matchesRepeat(r, repeatFilter)) return false;
       if (!matchesDimension(r, sliceFilter)) return false;
       if (!matchesStatus(r.status, statusFilter)) return false;
@@ -488,6 +670,7 @@ export function filterDataset(
         const hay = [
           r.title,
           r.service,
+          r.buildingName,
           r.unitName,
           r.unitLabel,
           r.reporterName,
@@ -751,7 +934,7 @@ function partitionSignature(items, dim) {
  */
 export function getAvailableDimensions(
   baseFiltered,
-  { mode = "maintenance", metric = "spend" } = {},
+  { mode = "maintenance", metric = "spend", propertyId = null, unitId = null } = {},
 ) {
   const candidates = DIM_CANDIDATES[mode] || DIM_CANDIDATES.maintenance;
   const activeItems =
@@ -779,6 +962,8 @@ export function getAvailableDimensions(
 
   for (const [key, label] of candidates) {
     if (key === "reporter" && !hasLinkedPeople) continue;
+    if (key === "property" && (propertyId || unitId)) continue;
+    if (key === "unit" && unitId) continue;
     if (
       key === "property" &&
       (distinctBuildings.size < 2 || distinctUnits.size <= distinctBuildings.size)
@@ -849,6 +1034,8 @@ export function buildReporterSummary({
   reporterName,
   startDate,
   endDate,
+  propertyId = null,
+  unitId = null,
   repeatFilter = "all",
   statusFilter = "All",
   query = "",
@@ -858,16 +1045,30 @@ export function buildReporterSummary({
   leases = [],
   payments = [],
   props = [],
+  groups = [],
+  complexes = [],
 }) {
   if (!reporterId || reporterId === "__unlinked__") return null;
 
-  const propIds = new Set(props.map((p) => p.property_id));
+  const catalog =
+    dataset?.scopeCatalog || buildScopeCatalog({ props, groups, complexes });
+  const propIds = new Set(
+    catalog.units
+      .filter((u) => {
+        if (propertyId && u.buildingId !== propertyId) return false;
+        if (unitId && u.unitId !== unitId) return false;
+        return true;
+      })
+      .map((u) => u.unitId),
+  );
   const inDate = (d) =>
     (!startDate || d >= startDate) && (!endDate || d <= endDate);
 
   const scoped = filterDataset(dataset, {
     startDate,
     endDate,
+    propertyId,
+    unitId,
     repeatFilter,
     sliceFilter: { dim: "reporter", key: reporterId },
     statusFilter,

@@ -23,6 +23,7 @@ import {
 } from "./common";
 import { Choice } from "./Choice.jsx";
 import "./booksWalk.css";
+import "./payments.css";
 
 const round = (n) => Math.round(n * 100) / 100;
 const agency = (p) => round(p.assistance - p.agency_paid);
@@ -168,14 +169,16 @@ export function Payments({
       : visibleRows;
   return (
     <div className="collections">
-      <div className="tools">
+      <div className="tools payTools">
         <input
+          className="paySearch"
           placeholder="Search payments"
           aria-label="Filter results"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <Choice
+          className="payStatusChoice"
           label="Status"
           value={filter}
           onChange={setFilter}
@@ -196,6 +199,7 @@ export function Payments({
           <>
             {" "}
             <input
+              className="payMonthInput"
               aria-label="Month"
               type="month"
               value={period === "All dates" ? "" : period}
@@ -203,7 +207,7 @@ export function Payments({
             />
             <button
               type="button"
-              className="secondary"
+              className="secondary payPeriodBtn"
               onClick={() =>
                 setPeriod(period === "All dates" ? month : "All dates")
               }
@@ -213,7 +217,7 @@ export function Payments({
           </>
         )}
         <button
-          className="secondary"
+          className="secondary payExportBtn"
           onClick={() =>
             csv(aging ? "rent-aging-" + today : "payments", [
               [
@@ -296,7 +300,7 @@ export function Payments({
             )}
           </div>
         ) : (
-          <div className="panel balances">
+          <div className="panel balances payBalances">
             {(filter === "Collected"
               ? [
                   [
@@ -333,7 +337,7 @@ export function Payments({
           </div>
         ))}
       {aging && rows.length > 0 && (
-        <section className="panel">
+        <section className="panel payAgingPanel">
           <div className="agingHead">
             <h3>Rent aging · {date(today)}</h3>
             <small>Agency balances include pending checks.</small>
@@ -404,23 +408,26 @@ export function Payments({
                 : rowState === "Agency pending"
                   ? agency(p)
                   : p.resident_due;
-          const rightFigure = segView ? (
-            <>
-              {money(segView.amount)}
-              {segView.suffix}
-            </>
-          ) : filter === "Collected" ? (
-            <>{money(receivedInPeriod)} received</>
-          ) : rowState === "Paid" ? (
-            money(paidAmount)
-          ) : rowState === "Agency pending" ? (
-            <>{money(agency(p))} agency due</>
-          ) : (
-            <>
-              {money(p.resident_due)}
-              {host && p.assistance ? " resident due" : " due"}
-            </>
-          );
+          const rightAmountText = segView
+            ? money(segView.amount)
+            : filter === "Collected"
+              ? money(receivedInPeriod)
+              : rowState === "Paid"
+                ? money(paidAmount)
+                : rowState === "Agency pending"
+                  ? money(agency(p))
+                  : money(p.resident_due);
+          const rightQualifier = segView
+            ? segView.suffix.trim()
+            : filter === "Collected"
+              ? "received"
+              : rowState === "Paid"
+                ? ""
+                : rowState === "Agency pending"
+                  ? "agency due"
+                  : host && p.assistance
+                    ? "resident due"
+                    : "due";
           const showBilledInSub =
             chargeBasis > 0 && round(rightAmount) !== round(chargeBasis);
           const rightShowsResidentDue =
@@ -443,69 +450,131 @@ export function Payments({
                 (p.carried ? "Prior rent" : p.payment_type)
               }
               sub={
-                <>
-                  {host && prop(p).name + " · "}
-                  {date(p.payment_date)}
-                  {aging && " · " + daysLate(p, today) + "d past due"}
-                  {showBilledInSub && (
-                    <>
-                      {" "}
-                      · {money(chargeBasis)} {host ? "billed" : "share"}
-                    </>
-                  )}
-                  {!!p.prepaid && !segView?.hidePrepaidInSub && (
-                    <> · {money(p.prepaid)} prepaid</>
-                  )}
+                <span className="paySub">
+                  <span className="paySubLine">
+                    {host && (
+                      <>
+                        <span className="paySubItem">{prop(p).name}</span>
+                        <span className="paySubSep" aria-hidden="true">
+                          ·
+                        </span>
+                      </>
+                    )}
+                    <span className="paySubItem">{date(p.payment_date)}</span>
+                    {aging && (
+                      <>
+                        <span className="paySubSep" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="paySubItem">
+                          {daysLate(p, today)}d past due
+                        </span>
+                      </>
+                    )}
+                    {showBilledInSub && (
+                      <>
+                        <span className="paySubSep" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="paySubItem">
+                          {money(chargeBasis)} {host ? "billed" : "share"}
+                        </span>
+                      </>
+                    )}
+                    {!!p.prepaid && !segView?.hidePrepaidInSub && (
+                      <>
+                        <span className="paySubSep" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="paySubItem">
+                          {money(p.prepaid)} prepaid
+                        </span>
+                      </>
+                    )}
+                  </span>
                   {!!p.assistance &&
                     (rightShowsResidentDue ? (
-                      <>
-                        <br />
-                        {p.authority}{" "}
-                        {agency(p) ? money(agency(p)) + " due" : "paid"}
-                        {p.pending_check
-                          ? " (" + money(p.pending_check) + " pending)"
-                          : ""}
-                      </>
-                    ) : rightShowsAgencyDue ? (
-                      <>
-                        <br />
-                        {p.authority}
-                        {p.pending_check
-                          ? " (" + money(p.pending_check) + " pending)"
-                          : ""}
-                        {p.resident_due > 0 && (
-                          <> · Resident due {money(p.resident_due)}</>
+                      <span className="paySubLine paySubAssist">
+                        <span className="paySubAuth">{p.authority}</span>
+                        <span className="paySubItem">
+                          {agency(p) ? money(agency(p)) + " due" : "paid"}
+                        </span>
+                        {!!p.pending_check && (
+                          <span className="paySubItem">
+                            ({money(p.pending_check)} pending)
+                          </span>
                         )}
-                      </>
-                    ) : (
-                      <>
-                        <br />
-                        {p.authority} · {money(p.assistance)} assistance
+                      </span>
+                    ) : rightShowsAgencyDue ? (
+                      <span className="paySubLine paySubAssist">
+                        <span className="paySubAuth">{p.authority}</span>
+                        {!!p.pending_check && (
+                          <span className="paySubItem">
+                            ({money(p.pending_check)} pending)
+                          </span>
+                        )}
                         {p.resident_due > 0 && (
                           <>
-                            {" "}
-                            · {host ? "Resident" : "You"} due{" "}
-                            {money(p.resident_due)}
+                            <span className="paySubSep" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="paySubItem">
+                              Resident due {money(p.resident_due)}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="paySubLine paySubAssist">
+                        <span className="paySubAuth">{p.authority}</span>
+                        <span className="paySubSep" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="paySubItem">
+                          {money(p.assistance)} assistance
+                        </span>
+                        {p.resident_due > 0 && (
+                          <>
+                            <span className="paySubSep" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="paySubItem">
+                              {host ? "Resident" : "You"} due{" "}
+                              {money(p.resident_due)}
+                            </span>
                           </>
                         )}
                         {agency(p) > 0 && (
                           <>
-                            {" "}
-                            · {money(agency(p))} agency due
-                            {p.pending_check
-                              ? " (" + money(p.pending_check) + " pending)"
-                              : ""}
+                            <span className="paySubSep" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="paySubItem">
+                              {money(agency(p))} agency due
+                            </span>
+                            {!!p.pending_check && (
+                              <span className="paySubItem">
+                                ({money(p.pending_check)} pending)
+                              </span>
+                            )}
                           </>
                         )}
-                      </>
+                      </span>
                     ))}
-                </>
+                </span>
               }
               right={
-                <>
-                  {rightFigure && <b>{rightFigure}</b>}
-                  <Tag>{rowState}</Tag>
-                </>
+                <div className="payRowRight">
+                  <div className="payRowFigure">
+                    <b className="payRowAmount">{rightAmountText}</b>
+                    {rightQualifier && (
+                      <span className="payRowQualifier">{rightQualifier}</span>
+                    )}
+                  </div>
+                  <span className="payRowStatus">
+                    <Tag>{rowState}</Tag>
+                  </span>
+                </div>
               }
               onClick={() => open("Payment details", p)}
             />

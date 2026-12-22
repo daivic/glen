@@ -5,14 +5,16 @@
  *
  * Glen adaptations:
  * - Zero-dependency React JSX (removed motion/react) with CSS transitions
- * - Smooth monotone cubic SVG curve with subtle vertical gradient fill
+ * - Clean unfilled monotone cubic SVG line with faint guides and smooth crosshair hover
  * - Click/tap or Enter on a month point to zoom directly into daily granularity
  * - Full pointer + keyboard brush handle navigation (ArrowLeft/Right, Shift, Home/End, +/-, Escape)
  */
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { MORPH_DURATION_MS, canMorphCoords, morphCoords } from "./brushMotion.js";
 
 const DAY = 86_400_000;
-const TOP = 18;
+const TOP = 12;
+const BOTTOM = 12;
 const GAP = 12;
 const GRIP = 14;
 
@@ -181,6 +183,100 @@ function useWidth() {
   return [node, width];
 }
 
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return false;
+    }
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = (e) => setReduced(e.matches);
+    setReduced(mq.matches);
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    }
+    mq.addListener?.(onChange);
+    return () => mq.removeListener?.(onChange);
+  }, []);
+  return reduced;
+}
+
+function useMorphCoords({
+  coords,
+  dates,
+  width,
+  granularity,
+  isBrushingRef,
+  reducedMotion,
+}) {
+  const [displayCoords, setDisplayCoords] = useState(coords);
+  const renderedRef = useRef(coords);
+  const prevSnapRef = useRef(null);
+  const rafRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    const nextSnap = { coords, dates, width, granularity };
+    const prevSnap = prevSnapRef.current;
+    prevSnapRef.current = nextSnap;
+
+    const shouldMorph =
+      typeof requestAnimationFrame === "function" &&
+      canMorphCoords(prevSnap, nextSnap, {
+        isBrushing: Boolean(isBrushingRef?.current),
+        reducedMotion,
+      });
+
+    if (!shouldMorph) {
+      renderedRef.current = coords;
+      setDisplayCoords(coords);
+      return;
+    }
+
+    const from =
+      renderedRef.current.length === coords.length
+        ? renderedRef.current
+        : prevSnap.coords;
+    const to = coords;
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const elapsed = now - startTime;
+      if (elapsed >= MORPH_DURATION_MS) {
+        renderedRef.current = to;
+        setDisplayCoords(to);
+        rafRef.current = null;
+        return;
+      }
+      const frame = morphCoords(from, to, elapsed, MORPH_DURATION_MS);
+      renderedRef.current = frame;
+      setDisplayCoords(frame);
+      rafRef.current = requestAnimationFrame(step);
+    };
+
+    rafRef.current = requestAnimationFrame(step);
+
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [coords, dates, width, granularity, reducedMotion, isBrushingRef]);
+
+  return displayCoords.length === coords.length ? displayCoords : coords;
+}
+
 export default function BrushSeriesChart({
   points = [],
   overviewPoints = [],
@@ -194,7 +290,7 @@ export default function BrushSeriesChart({
   onPointClick,
   onReset,
   integerTicks = false,
-  height = 196,
+  height = 204,
   overviewHeight = 36,
   emptyLabel = "No activity recorded in this period.",
 }) {
@@ -202,6 +298,9 @@ export default function BrushSeriesChart({
   const [plot, width] = useWidth();
   const [strip, stripWidth] = useWidth();
   const tipRef = useRef(null);
+  const touchActiveRef = useRef(false);
+  const isBrushingRef = useRef(false);
+  const reducedMotion = useReducedMotion();
 
   const [first, lastT] = fullBounds;
   const [start, end] = windowBounds;
@@ -226,7 +325,7 @@ export default function BrushSeriesChart({
   const maxVal = points.reduce((m, p) => Math.max(m, p.value), 0);
   const scale = niceRange(minVal, maxVal, integerTicks);
   const plotH = height;
-  const bottomPad = scale.min < 0 ? 10 : 0;
+  const bottomPad = BOTTOM;
   const ySpan = Math.max(1e-9, scale.max - scale.min);
 
   const x = (t) => {
@@ -239,16 +338,25 @@ export default function BrushSeriesChart({
   const y = (val) => TOP + ((scale.max - val) / ySpan) * (plotH - TOP - bottomPad);
   const zeroY = y(0);
 
+  const targetDates = useMemo(() => points.map((p) => p.date), [points]);
   const coords = useMemo(() => {
     if (!width || empty) return [];
     return points.map((p) => [x(p.date), y(p.value)]);
   }, [points, width, scale.min, scale.max, plotH]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const line = coords.length ? smoothPath(coords) : "";
-  const area =
-    coords.length >= 2
-      ? `${line}L${coords[coords.length - 1][0].toFixed(1)},${zeroY.toFixed(1)}L${coords[0][0].toFixed(1)},${zeroY.toFixed(1)}Z`
-      : "";
+  const displayCoords = useMorphCoords({
+    coords,
+    dates: targetDates,
+    width,
+    granularity,
+    isBrushingRef,
+    reducedMotion,
+  });
+  const line = displayCoords.length ? smoothPath(displayCoords) : "";
+  const endCoord =
+    displayCoords.length >= 2 && !allZero
+      ? displayCoords[displayCoords.length - 1]
+      : null;
 
   const ticks = useMemo(() => {
     if (scale.step <= 0 || scale.max <= scale.min) return [];
@@ -269,8 +377,14 @@ export default function BrushSeriesChart({
 
   // Overview brush strip (always spans fullBounds)
   const ox = (t) => ((t - first) / Math.max(DAY, lastT - first)) * stripWidth;
-  const overview = useMemo(() => {
-    if (!stripWidth || overviewPoints.length < 2) return { line: "", area: "" };
+  const overviewDates = useMemo(
+    () => overviewPoints.map((p) => p.date),
+    [overviewPoints],
+  );
+  const overviewTarget = useMemo(() => {
+    if (!stripWidth || overviewPoints.length < 2) {
+      return { coords: [], zeroY: overviewHeight };
+    }
     const oMin = overviewPoints.reduce((m, p) => Math.min(m, p.value), 0);
     const oMax = overviewPoints.reduce((m, p) => Math.max(m, p.value), 0);
     const oScale = niceRange(oMin, oMax);
@@ -278,24 +392,60 @@ export default function BrushSeriesChart({
     const oBottom = oScale.min < 0 ? 4 : 0;
     const oy = (val) =>
       4 + ((oScale.max - val) / oSpan) * (overviewHeight - 4 - oBottom);
-    const oZeroY = oy(0);
-    const oCoords = overviewPoints.map((p) => [ox(p.date), oy(p.value)]);
-    const path = smoothPath(oCoords);
+    return {
+      coords: overviewPoints.map((p) => [ox(p.date), oy(p.value)]),
+      zeroY: oy(0),
+    };
+  }, [overviewPoints, stripWidth, overviewHeight, first, lastT]); // eslint-disable-line react-hooks/exhaustive-deps
+  const overviewDisplayCoords = useMorphCoords({
+    coords: overviewTarget.coords,
+    dates: overviewDates,
+    width: stripWidth,
+    granularity: "overview",
+    isBrushingRef,
+    reducedMotion,
+  });
+  const overview = useMemo(() => {
+    if (!stripWidth || overviewDisplayCoords.length < 2) {
+      return { line: "", area: "" };
+    }
+    const path = smoothPath(overviewDisplayCoords);
+    const oZeroY = overviewTarget.zeroY;
     return {
       line: path,
       area: `${path}L${stripWidth},${oZeroY.toFixed(1)}L0,${oZeroY.toFixed(1)}Z`,
     };
-  }, [overviewPoints, stripWidth, overviewHeight, first, lastT]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [overviewDisplayCoords, overviewTarget.zeroY, stripWidth]);
 
   const wx0 = clamp(ox(start), 0, stripWidth);
   const wx1 = clamp(ox(end), wx0, stripWidth);
 
   // Crosshair & tooltip
   const [active, setActive] = useState(null);
+  useEffect(() => {
+    setActive(null);
+  }, [points]);
   const index = active !== null && active >= 0 && active < points.length ? active : null;
   const reading = index !== null ? points[index] : null;
   const cx = index !== null && coords[index] ? coords[index][0] : 0;
   const cy = index !== null && coords[index] ? coords[index][1] : 0;
+  const scrubSessionRef = useRef({ lastIndex: null, moved: false });
+  const isScrubbing =
+    index !== null &&
+    (scrubSessionRef.current.moved ||
+      (scrubSessionRef.current.lastIndex !== null &&
+        scrubSessionRef.current.lastIndex !== index));
+  useEffect(() => {
+    if (index === null) {
+      scrubSessionRef.current = { lastIndex: null, moved: false };
+    } else {
+      const prev = scrubSessionRef.current;
+      scrubSessionRef.current = {
+        lastIndex: index,
+        moved: prev.moved || (prev.lastIndex !== null && prev.lastIndex !== index),
+      };
+    }
+  }, [index]);
 
   const [tipPos, setTipPos] = useState({ left: 0, top: 0 });
   useLayoutEffect(() => {
@@ -376,6 +526,7 @@ export default function BrushSeriesChart({
           : px > wx0 && px < wx1
             ? "pan"
             : "new";
+    isBrushingRef.current = true;
     drag.current = {
       mode,
       pointerX: event.clientX,
@@ -413,6 +564,7 @@ export default function BrushSeriesChart({
   const onStripUp = () => {
     const current = drag.current;
     drag.current = null;
+    isBrushingRef.current = false;
     if (!current || current.moved || current.mode !== "new") return;
     const half = (viewRef.current[1] - viewRef.current[0]) / 2;
     commit([current.anchor - half, current.anchor + half]);
@@ -486,10 +638,27 @@ export default function BrushSeriesChart({
           aria-roledescription="chart"
           aria-label={`${label}, ${windowText}. Use left and right arrows to inspect${canZoomMonth ? ", Enter or click a month to zoom to days" : ""}.`}
           onPointerMove={(e) => {
-            if (e.pointerType === "mouse" || e.buttons) setActive(nearest(e.clientX));
+            if (e.pointerType === "mouse" || touchActiveRef.current) {
+              setActive(nearest(e.clientX));
+            }
           }}
           onPointerDown={(e) => {
-            if (e.pointerType !== "mouse") setActive(nearest(e.clientX));
+            if (e.pointerType !== "mouse") {
+              touchActiveRef.current = true;
+              setActive(nearest(e.clientX));
+            }
+          }}
+          onPointerUp={(e) => {
+            if (e.pointerType !== "mouse") {
+              touchActiveRef.current = false;
+              setActive(null);
+            }
+          }}
+          onPointerCancel={(e) => {
+            if (e.pointerType !== "mouse") {
+              touchActiveRef.current = false;
+              setActive(null);
+            }
           }}
           onPointerLeave={(e) => {
             if (e.pointerType === "mouse") setActive(null);
@@ -497,7 +666,10 @@ export default function BrushSeriesChart({
           onClick={(e) => {
             if (!canZoomMonth) return;
             const idx = nearest(e.clientX);
-            if (idx !== null && points[idx]) onPointClick(points[idx]);
+            if (idx !== null && points[idx]) {
+              setActive(null);
+              onPointClick(points[idx]);
+            }
           }}
           onDoubleClick={() => onReset?.()}
           onKeyDown={onPlotKey}
@@ -515,12 +687,6 @@ export default function BrushSeriesChart({
             aria-hidden="true"
             focusable="false"
           >
-            <defs>
-              <linearGradient id={`${uid}-grad`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--sp-series)" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="var(--sp-series)" stopOpacity="0.01" />
-              </linearGradient>
-            </defs>
             {ticks
               .filter((val) => val !== 0)
               .map((val) => (
@@ -540,30 +706,47 @@ export default function BrushSeriesChart({
               y1={Math.min(plotH - 0.5, Math.round(zeroY) + 0.5)}
               y2={Math.min(plotH - 0.5, Math.round(zeroY) + 0.5)}
             />
-            {area && <path fill={`url(#${uid}-grad)`} d={area} />}
             {line && <path className="spBrushLine" d={line} />}
-            {coords.length <= 36 &&
-              coords.map(([px, py], i) =>
-                points[i].value !== 0 ? (
-                  <circle
-                    key={points[i].key}
-                    className="spBrushPoint"
-                    cx={px}
-                    cy={py}
-                    r={index === i ? 4.5 : 2.5}
-                  />
-                ) : null,
-              )}
+            {displayCoords.length === 1 && points[0].value !== 0 && (
+              <circle
+                className="spBrushPoint"
+                cx={displayCoords[0][0]}
+                cy={displayCoords[0][1]}
+                r={3.5}
+              />
+            )}
+            {endCoord && (
+              <circle
+                className="spBrushEndDot"
+                data-dim={reading ? "true" : undefined}
+                cx={endCoord[0]}
+                cy={endCoord[1]}
+                r={2.75}
+              />
+            )}
             {reading && (
               <>
-                <line
-                  className="spBrushCrosshair"
-                  x1={Math.round(cx) + 0.5}
-                  x2={Math.round(cx) + 0.5}
-                  y1={TOP}
-                  y2={plotH}
-                />
-                <circle className="spBrushDot" cx={cx} cy={cy} r={4.5} />
+                <g
+                  className="spBrushGuideX"
+                  data-scrubbing={isScrubbing ? "true" : undefined}
+                  style={{ transform: `translateX(${Math.round(cx) + 0.5}px)` }}
+                >
+                  <line
+                    className="spBrushCrosshair"
+                    x1={0}
+                    x2={0}
+                    y1={TOP}
+                    y2={plotH - BOTTOM}
+                  />
+                </g>
+                <g
+                  className="spBrushGuideDot"
+                  data-scrubbing={isScrubbing ? "true" : undefined}
+                  style={{ transform: `translate(${cx}px, ${cy}px)` }}
+                >
+                  <circle className="spBrushDotHalo" cx={0} cy={0} r={9} />
+                  <circle className="spBrushDot" cx={0} cy={0} r={4.25} />
+                </g>
               </>
             )}
           </svg>
@@ -574,6 +757,7 @@ export default function BrushSeriesChart({
             <div
               ref={tipRef}
               className="spBrushTooltip"
+              data-scrubbing={isScrubbing ? "true" : undefined}
               style={{
                 transform: `translate(${tipPos.left}px, ${tipPos.top}px)`,
               }}
@@ -581,7 +765,7 @@ export default function BrushSeriesChart({
               <p className="spBrushTipTitle">{reading.label}</p>
               <p className="spBrushTipValue">{formatValue(reading.value)}</p>
               {canZoomMonth && (
-                <p className="spBrushTipHint">Click to zoom to days</p>
+                <p className="spBrushTipHint">Click to zoom</p>
               )}
             </div>
           )}

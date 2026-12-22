@@ -132,6 +132,8 @@ export default function SpendingExplorer({
   const [range, setRange] = useState(initialRange);
   const [showDates, setShowDates] = useState(false);
   const [metric, setMetric] = useState(initialMetric); // "spend" | "requests" (maintenance only)
+  const [propertyId, setPropertyId] = useState(null); // buildingId | null
+  const [unitId, setUnitId] = useState(null); // property_id (unit) | null
   const [expenseView, setExpenseView] = useState("operating"); // "operating" | "all" (expenses only)
   const [allRecordsDates, setAllRecordsDates] = useState("all"); // "all" | "range"
   const [preferredDim, setPreferredDim] = useState(null);
@@ -144,29 +146,48 @@ export default function SpendingExplorer({
     initialFilter === "Open",
   );
 
+  const scopeCatalog = dataset.scopeCatalog;
+  const activePropertyId =
+    propertyId && scopeCatalog.propertyById.has(propertyId) ? propertyId : null;
+  const activeUnitId = useMemo(() => {
+    if (!unitId || !scopeCatalog.unitById.has(unitId)) return null;
+    if (
+      activePropertyId &&
+      scopeCatalog.unitById.get(unitId)?.buildingId !== activePropertyId
+    ) {
+      return null;
+    }
+    return unitId;
+  }, [unitId, activePropertyId, scopeCatalog]);
+
+  const isScoped = Boolean(activePropertyId || activeUnitId);
   const activeMetric = mode === "maintenance" ? metric : "spend";
   const [startDate, endDate] = range;
   const isCustomRange =
     startDate !== defaultRange[0] || endDate !== defaultRange[1];
 
-  // Stable window dataset for top trend + breakdown (no surprise global filters from slice/search/status)
+  // Window dataset for headline, trend line, and breakdown (respects common Property/Unit scope)
   const windowFiltered = useMemo(
     () =>
       filterDataset(dataset, {
         startDate,
         endDate,
+        propertyId: activePropertyId,
+        unitId: activeUnitId,
       }),
-    [dataset, startDate, endDate],
+    [dataset, startDate, endDate, activePropertyId, activeUnitId],
   );
 
-  // Overview series across fullRange (stays rock-solid across dimension/drill/search changes)
+  // Full-range overview series for the zoom brush (updates with Property/Unit scope)
   const overviewFiltered = useMemo(
     () =>
       filterDataset(dataset, {
         startDate: fullRange[0],
         endDate: fullRange[1],
+        propertyId: activePropertyId,
+        unitId: activeUnitId,
       }),
-    [dataset, fullRange],
+    [dataset, fullRange, activePropertyId, activeUnitId],
   );
 
   const series = useMemo(
@@ -196,8 +217,10 @@ export default function SpendingExplorer({
       getAvailableDimensions(windowFiltered, {
         mode,
         metric: activeMetric,
+        propertyId: activePropertyId,
+        unitId: activeUnitId,
       }),
-    [windowFiltered, mode, activeMetric],
+    [windowFiltered, mode, activeMetric, activePropertyId, activeUnitId],
   );
 
   const activeDim = useMemo(() => {
@@ -233,11 +256,23 @@ export default function SpendingExplorer({
       filterDataset(dataset, {
         startDate,
         endDate,
+        propertyId: activePropertyId,
+        unitId: activeUnitId,
         sliceFilter: activeDrill,
         statusFilter: mode === "maintenance" ? statusFilter : "All",
         query,
       }),
-    [dataset, startDate, endDate, activeDrill, statusFilter, query, mode],
+    [
+      dataset,
+      startDate,
+      endDate,
+      activePropertyId,
+      activeUnitId,
+      activeDrill,
+      statusFilter,
+      query,
+      mode,
+    ],
   );
 
   // Requested-by drilldown (when grouped by "reporter" and a real person slice is selected)
@@ -257,6 +292,8 @@ export default function SpendingExplorer({
       reporterName: activeDrill.label,
       startDate,
       endDate,
+      propertyId: activePropertyId,
+      unitId: activeUnitId,
       statusFilter: mode === "maintenance" ? statusFilter : "All",
       query,
       dataset,
@@ -265,11 +302,15 @@ export default function SpendingExplorer({
       leases: ctx.leases || [],
       payments: scopedPayments,
       props: ctx.props || [],
+      groups: ctx.data?.groups || [],
+      complexes: ctx.data?.complexes || [],
     });
   }, [
     activeDrill,
     startDate,
     endDate,
+    activePropertyId,
+    activeUnitId,
     statusFilter,
     query,
     mode,
@@ -281,6 +322,8 @@ export default function SpendingExplorer({
     ctx.data?.payments,
     ctx.payments,
     ctx.props,
+    ctx.data?.groups,
+    ctx.data?.complexes,
   ]);
 
   const fullBounds = useMemo(
@@ -308,9 +351,56 @@ export default function SpendingExplorer({
 
   const handleResetRange = () => setRange(defaultRange);
 
+  const handlePropertyChange = (nextVal) => {
+    const nextProp = nextVal || null;
+    setPropertyId(nextProp);
+    if (!nextProp) {
+      setUnitId(null);
+    } else if (
+      unitId &&
+      scopeCatalog.unitById.get(unitId)?.buildingId !== nextProp
+    ) {
+      setUnitId(null);
+    }
+    setDrillSlice(null);
+    if (nextProp && preferredDim === "property") {
+      setPreferredDim(null);
+    }
+  };
+
+  const handleUnitChange = (nextVal) => {
+    const nextUnit = nextVal || null;
+    setUnitId(nextUnit);
+    if (nextUnit) {
+      const unitEntry = scopeCatalog.unitById.get(nextUnit);
+      if (unitEntry && scopeCatalog.hasMultipleProperties) {
+        setPropertyId(unitEntry.buildingId);
+      }
+      if (preferredDim === "unit" || preferredDim === "property") {
+        setPreferredDim(null);
+      }
+    }
+    setDrillSlice(null);
+  };
+
+  const handleClearScope = () => {
+    setPropertyId(null);
+    setUnitId(null);
+    setDrillSlice(null);
+  };
+
   const handleSelectSlice = (key) => {
     if (!key) {
       setDrillSlice(null);
+      return;
+    }
+    // Selecting a property or unit via donut/legend focuses both charts & recomputes breakdown
+    if (activeDim === "property") {
+      handlePropertyChange(key);
+      return;
+    }
+    if (activeDim === "unit") {
+      handleUnitChange(key);
       return;
     }
     const found =
@@ -351,9 +441,42 @@ export default function SpendingExplorer({
     windowFiltered.requestCount > 0 &&
     windowFiltered.unpaidRequestCount === windowFiltered.requestCount;
 
-  const rangeSummary = `${date(startDate)} – ${date(endDate)}${
-    series.granularity === "day" ? " · Daily" : ""
-  }${
+  const showPropertyFilter = scopeCatalog.hasMultipleProperties;
+  const showUnitFilter = scopeCatalog.hasUnitSelector(activePropertyId);
+  const unitOptions = useMemo(
+    () => scopeCatalog.getUnitOptions(activePropertyId),
+    [scopeCatalog, activePropertyId],
+  );
+  const activeUnitLabel = activeUnitId
+    ? unitOptions.find(([id]) => id === activeUnitId)?.[1] || ""
+    : "";
+  const needsUnitPrefix = /^#?\d+[A-Za-z]?$/.test(activeUnitLabel.trim());
+  const clearScopeAriaLabel =
+    showPropertyFilter && showUnitFilter
+      ? "Clear property and unit filters"
+      : showPropertyFilter
+        ? "Clear property filter"
+        : "Clear unit filter";
+
+  const activeScopeSummary = useMemo(() => {
+    if (activeUnitId) {
+      const u = scopeCatalog.unitById.get(activeUnitId);
+      if (!u) return "";
+      return scopeCatalog.hasMultipleProperties ? u.label : u.scopedLabel;
+    }
+    if (activePropertyId) {
+      return scopeCatalog.propertyById.get(activePropertyId)?.label || "";
+    }
+    return "";
+  }, [activePropertyId, activeUnitId, scopeCatalog]);
+
+  const scopeShownInControls =
+    (Boolean(activeUnitId) && showUnitFilter) ||
+    (!activeUnitId && Boolean(activePropertyId) && showPropertyFilter);
+
+  const visibleRangeSummary = `${date(startDate)} – ${date(endDate)}${
+    activeScopeSummary && !scopeShownInControls ? ` · ${activeScopeSummary}` : ""
+  }${series.granularity === "day" ? " · Daily" : ""}${
     activeMetric === "requests" && windowFiltered.unpaidRequestCount > 0
       ? allRequestsUnpaid
         ? " · No payments recorded"
@@ -373,6 +496,10 @@ export default function SpendingExplorer({
       expenses: ctx.expenses || [],
       props: ctx.props || [],
       chart: ctx.data?.chart || [],
+      groups: ctx.data?.groups || [],
+      complexes: ctx.data?.complexes || [],
+      propertyId: activePropertyId,
+      unitId: activeUnitId,
       startDate,
       endDate,
       allDates: allRecordsDates === "all",
@@ -383,6 +510,10 @@ export default function SpendingExplorer({
     ctx.expenses,
     ctx.props,
     ctx.data?.chart,
+    ctx.data?.groups,
+    ctx.data?.complexes,
+    activePropertyId,
+    activeUnitId,
     startDate,
     endDate,
     allRecordsDates,
@@ -497,8 +628,10 @@ export default function SpendingExplorer({
               .join(","),
           ),
         ];
+    const isUnfilteredAll =
+      allRecordsDates === "all" && !query.trim() && !isScoped;
     const filename = showingAllRecords
-      ? allRecordsDates === "all" && !query.trim()
+      ? isUnfilteredAll
         ? "Expenses-all.csv"
         : "Expenses-filtered.csv"
       : "Operating-expenses-filtered.csv";
@@ -506,10 +639,14 @@ export default function SpendingExplorer({
   };
 
   const exportButtonLabel = showingAllRecords
-    ? allRecordsDates === "all" && !query.trim()
+    ? allRecordsDates === "all" && !query.trim() && !isScoped
       ? "Export all"
       : "Export filtered"
     : "Export operating";
+
+  const showGroupByControl = !showCompactEmpty && hasBreakdownContent;
+  const breakdownGroupCount =
+    breakdown.slices.length + breakdown.adjustments.length;
 
   const activeDimLabel =
     availableDims.find((d) => d.key === activeDim)?.label || "Group";
@@ -521,27 +658,116 @@ export default function SpendingExplorer({
         <div className="spHead">
           <div className="spHeadline">
             <strong className="spTotal">{headlineValue}</strong>
-            <span className="spRangeMeta">{rangeSummary}</span>
+            <span className="spRangeMeta">
+              {visibleRangeSummary}
+              {activeScopeSummary && scopeShownInControls && (
+                <span className="spSrOnly">{` · ${activeScopeSummary}`}</span>
+              )}
+            </span>
           </div>
 
-          <div className="spHeadControls">
-            {mode === "maintenance" && (
-              <div className="spSeg" role="group" aria-label="Chart metric">
-                <button
-                  type="button"
-                  aria-pressed={activeMetric === "spend"}
-                  onClick={() => setMetric("spend")}
-                >
-                  Spend
+          {(mode === "maintenance" || (actionLabel && onAction)) && (
+            <div className="spHeadActions">
+              {mode === "maintenance" && (
+                <div className="spSeg" role="group" aria-label="Chart metric">
+                  <button
+                    type="button"
+                    aria-pressed={activeMetric === "spend"}
+                    onClick={() => setMetric("spend")}
+                  >
+                    Spend
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={activeMetric === "requests"}
+                    onClick={() => setMetric("requests")}
+                  >
+                    Requests
+                  </button>
+                </div>
+              )}
+
+              {actionLabel && onAction && (
+                <button type="button" className="link" onClick={onAction}>
+                  {actionLabel}
                 </button>
-                <button
-                  type="button"
-                  aria-pressed={activeMetric === "requests"}
-                  onClick={() => setMetric("requests")}
-                >
-                  Requests
-                </button>
-              </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Unified Top Control Row — shared Property/Unit scope, Group by, Dates */}
+        <div
+          className="spControlBar"
+          role="toolbar"
+          aria-label="Chart filters and grouping"
+        >
+          <div className="spControlScope">
+            {showPropertyFilter && (
+              <Choice
+                label="Property"
+                mode="dialog"
+                className="spControlChoice"
+                value={activePropertyId || ""}
+                onChange={handlePropertyChange}
+                options={[
+                  ["", "All properties"],
+                  ...scopeCatalog.properties.map((p) => [p.id, p.label]),
+                ]}
+              />
+            )}
+
+            {showUnitFilter && (
+              <Choice
+                label="Unit"
+                prefix={needsUnitPrefix ? "Unit" : undefined}
+                mode="dialog"
+                className="spControlChoice"
+                value={activeUnitId || ""}
+                onChange={handleUnitChange}
+                options={[["", "All units"], ...unitOptions]}
+              />
+            )}
+
+            {isScoped && (
+              <button
+                type="button"
+                className="spClearScope"
+                aria-label={clearScopeAriaLabel}
+                onClick={handleClearScope}
+              >
+                <X size={13} aria-hidden="true" />
+                Clear
+              </button>
+            )}
+          </div>
+
+          <div className="spControlTools">
+            {showGroupByControl &&
+              (availableDims.length > 1 ? (
+                <Choice
+                  label="Group by"
+                  prefix="Group by"
+                  mode="dialog"
+                  className="spControlChoice"
+                  value={activeDim}
+                  onChange={handleDimChange}
+                  options={availableDims.map((d) => [d.key, d.label])}
+                />
+              ) : availableDims.length === 1 && breakdownGroupCount > 1 ? (
+                <span className="spGroupStatic">
+                  By {availableDims[0].label.toLowerCase()}
+                </span>
+              ) : null)}
+
+            {activeDrill && (
+              <button
+                type="button"
+                className="spClearDrill"
+                onClick={() => setDrillSlice(null)}
+              >
+                Clear {activeDimLabel.toLowerCase()}
+              </button>
             )}
 
             <button
@@ -550,7 +776,7 @@ export default function SpendingExplorer({
               aria-expanded={showDates}
               onClick={() => setShowDates((v) => !v)}
             >
-              <CalendarDays size={14} />
+              <CalendarDays size={14} aria-hidden="true" />
               Dates
             </button>
 
@@ -560,14 +786,8 @@ export default function SpendingExplorer({
                 className="spBtn"
                 onClick={handleResetRange}
               >
-                <RotateCcw size={13} />
-                Reset
-              </button>
-            )}
-
-            {actionLabel && onAction && (
-              <button type="button" className="link" onClick={onAction}>
-                {actionLabel}
+                <RotateCcw size={13} aria-hidden="true" />
+                Reset dates
               </button>
             )}
           </div>
@@ -609,18 +829,30 @@ export default function SpendingExplorer({
         {showCompactEmpty ? (
           <div className="spCompactEmpty">
             <span>{emptyChartText}</span>
-            {mode === "maintenance" &&
-              activeMetric === "spend" &&
-              windowFiltered.requestCount > 0 && (
+            <div className="spCompactEmptyActions">
+              {isScoped && (
                 <button
                   type="button"
                   className="link"
-                  onClick={() => setMetric("requests")}
+                  aria-label={clearScopeAriaLabel}
+                  onClick={handleClearScope}
                 >
-                  View {windowFiltered.requestCount}{" "}
-                  {windowFiltered.requestCount === 1 ? "request" : "requests"}
+                  Clear filters
                 </button>
               )}
+              {mode === "maintenance" &&
+                activeMetric === "spend" &&
+                windowFiltered.requestCount > 0 && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => setMetric("requests")}
+                  >
+                    View {windowFiltered.requestCount}{" "}
+                    {windowFiltered.requestCount === 1 ? "request" : "requests"}
+                  </button>
+                )}
+            </div>
           </div>
         ) : (
           <div
@@ -654,33 +886,6 @@ export default function SpendingExplorer({
 
             {hasBreakdownContent && (
               <div className="spBreakdownPane">
-                <div className="spBreakdownHead">
-                  {availableDims.length === 1 ? (
-                    <span className="spGroupStatic">
-                      By {availableDims[0].label.toLowerCase()}
-                    </span>
-                  ) : availableDims.length > 1 ? (
-                    <Choice
-                      label="Group by"
-                      prefix="Group by"
-                      mode="dialog"
-                      className="spGroupChoice"
-                      value={activeDim}
-                      onChange={handleDimChange}
-                      options={availableDims.map((d) => [d.key, d.label])}
-                    />
-                  ) : null}
-                  {activeDrill && (
-                    <button
-                      type="button"
-                      className="spClearDrill"
-                      onClick={() => setDrillSlice(null)}
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-
                 <DonutBreakdown
                   slices={breakdown.slices}
                   adjustments={breakdown.adjustments}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronRight,
   Pencil,
@@ -15,6 +15,10 @@ import { Documents } from "./Documents";
 import Performance, { usePerformance } from "./Performance";
 import RentRoll from "./RentRoll";
 import SpendingExplorer from "./SpendingExplorer.jsx";
+import CalendarView, {
+  COMPLEX_CALENDAR_TABS,
+  resolveInitialCalendarMonth,
+} from "./CalendarView.jsx";
 import {
   STATUSES,
   SORT_OPTIONS,
@@ -27,6 +31,15 @@ import {
   fallbackTone,
   pickDistinctPhotos,
 } from "./portfolioModel.js";
+import {
+  capturePropertyMedia,
+  consumePropertyMedia,
+  measureIndicator,
+  peekPendingPropertyMedia,
+  playPropertyMediaFlight,
+  prefersReducedMotion,
+  readElementRect,
+} from "./propertyTransition.js";
 import "./complex.css";
 
 const FALLBACK_PALETTES = [
@@ -91,6 +104,74 @@ function OccupancyBar({ counts }) {
   );
 }
 
+function useMovingIndicator(containerRef, itemRefs, activeKey) {
+  const [state, setState] = useState({
+    ready: false,
+    animate: false,
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  });
+  const hadReadyRef = useRef(false);
+  const activeKeyRef = useRef(activeKey);
+  activeKeyRef.current = activeKey;
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const activeEl = itemRefs.current.get(activeKey);
+    const rect = measureIndicator(container, activeEl);
+    if (!rect) return;
+    const animate = hadReadyRef.current && !prefersReducedMotion();
+    hadReadyRef.current = true;
+    setState({
+      ready: true,
+      animate,
+      ...rect,
+    });
+  }, [containerRef, itemRefs, activeKey]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    let prevW = container.clientWidth;
+    let prevH = container.clientHeight;
+    const ro = new ResizeObserver(() => {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w === prevW && h === prevH) return;
+      prevW = w;
+      prevH = h;
+      const activeEl = itemRefs.current.get(activeKeyRef.current);
+      const rect = measureIndicator(container, activeEl);
+      if (!rect) return;
+      setState({
+        ready: true,
+        animate: false,
+        ...rect,
+      });
+    });
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [containerRef, itemRefs]);
+
+  const style = state.ready
+    ? {
+        "--ind-x": `${state.x}px`,
+        "--ind-y": `${state.y}px`,
+        "--ind-w": `${state.width}px`,
+        "--ind-h": `${state.height}px`,
+      }
+    : undefined;
+
+  return {
+    ready: state.ready,
+    animate: state.animate,
+    style,
+  };
+}
+
 export function Directory(ctx) {
   const { data, props, open, go } = ctx;
   const [localGallery, setLocalGallery] = useState({
@@ -104,6 +185,35 @@ export function Directory(ctx) {
   const setGallery = ctx.setGallery || setLocalGallery;
   const { query, filter, sort, expanded, filterOpen } = gallery;
   const patchGallery = (patch) => setGallery((g) => ({ ...g, ...patch }));
+  const directoryRef = useRef(null);
+
+  useEffect(() => {
+    const pending = peekPendingPropertyMedia("to-card");
+    if (!pending) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        const snapshot = consumePropertyMedia(pending.complexId, "to-card");
+        if (!snapshot || !directoryRef.current) return;
+        const nodes = directoryRef.current.querySelectorAll("[data-cx-media]");
+        let targetElement = null;
+        for (const node of nodes) {
+          if (node.getAttribute("data-cx-media") === snapshot.complexId) {
+            targetElement = node;
+            break;
+          }
+        }
+        if (targetElement) {
+          playPropertyMediaFlight({ snapshot, targetElement });
+        }
+      });
+    });
+    return () => {
+      if (raf1) cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, []);
 
   const groups = useMemo(
     () => new Map((data.groups || []).map((g) => [g.property_id, g])),
@@ -146,7 +256,7 @@ export function Directory(ctx) {
         : `${allItems.length}`;
 
   return (
-    <section id="overview-properties" className="cxDirectory">
+    <section ref={directoryRef} id="overview-properties" className="cxDirectory">
       <div className="between cxDirHead">
         <h2 className="cxDirHeading">
           Properties <span className="cxCount">({countText})</span>
@@ -259,13 +369,20 @@ export function Directory(ctx) {
                   className="cxCard cxBuilding"
                   key={c.key}
                   aria-label={"Open " + c.building}
-                  onClick={() =>
-                    c.id
-                      ? go("Properties", c.id)
-                      : open("Property details", c.units[0])
-                  }
+                  onClick={(e) => {
+                    if (c.id) {
+                      capturePropertyMedia({
+                        complexId: c.id,
+                        direction: "to-hero",
+                        element: e.currentTarget.querySelector(".cxMedia"),
+                      });
+                      go("Properties", c.id);
+                    } else {
+                      open("Property details", c.units[0]);
+                    }
+                  }}
                 >
-                  <div className="cxMedia">
+                  <div className="cxMedia" data-cx-media={c.id || undefined}>
                     {c.heroPhoto ? (
                       <img src={c.heroPhoto} alt="" decoding="async" />
                     ) : (
@@ -359,6 +476,38 @@ function formatLayout(p) {
 
 function UnitInspector({ unit, open, onClose }) {
   const closeBtnRef = useRef(null);
+  const [renderedUnit, setRenderedUnit] = useState(unit);
+  const [closing, setClosing] = useState(false);
+  const closeTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (unit) {
+      setRenderedUnit(unit);
+      setClosing(false);
+    } else if (renderedUnit) {
+      if (prefersReducedMotion()) {
+        setRenderedUnit(null);
+        setClosing(false);
+      } else {
+        setClosing(true);
+        closeTimerRef.current = setTimeout(() => {
+          closeTimerRef.current = null;
+          setRenderedUnit(null);
+          setClosing(false);
+        }, 150);
+      }
+    }
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, [unit]);
 
   useEffect(() => {
     if (!unit) return;
@@ -373,15 +522,16 @@ function UnitInspector({ unit, open, onClose }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [unit, onClose]);
 
-  if (!unit) return null;
+  if (!renderedUnit) return null;
   const { p, unitLabel, status: unitStatus, lease, charges, due, residentDue, agencyDue, pendingCheck, openRepairs } =
-    unit;
+    renderedUnit;
   const unitPhoto = p.images?.[0]?.url;
   const primaryCharge = charges.find((c) => balance([c]) > 0) || charges[0];
 
   return (
     <div
       className="cxInspectorLayer"
+      data-closing={closing ? "true" : undefined}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -392,6 +542,7 @@ function UnitInspector({ unit, open, onClose }) {
         aria-modal="true"
         aria-labelledby="cx-inspector-title"
       >
+        <div className="cxInspectorBody" key={p.property_id}>
         <div className="cxInspectorHead">
           <div>
             <span className="cxInspectorKicker">Unit {unitLabel}</span>
@@ -512,17 +663,32 @@ function UnitInspector({ unit, open, onClose }) {
           <Pencil size={14} /> Edit unit
         </button>
       </div>
+        </div>
     </section>
     </div>
   );
 }
 
-function ComplexUnits({ scoped, model }) {
+function ComplexUnits({
+  scoped,
+  model,
+  query: controlledQuery,
+  search: controlledSearch,
+  filter: controlledFilter,
+  setFilter: controlledSetFilter,
+}) {
   const { open } = scoped;
-  const [query, search] = useState("");
-  const [filter, setFilter] = useState("All");
+  const [localQuery, setLocalQuery] = useState("");
+  const [localFilter, setLocalFilter] = useState("All");
+  const query = controlledQuery ?? localQuery;
+  const search = controlledSearch || setLocalQuery;
+  const filter = controlledFilter ?? localFilter;
+  const setFilter = controlledSetFilter || setLocalFilter;
   const [selectedId, setSelectedId] = useState(null);
   const lastTriggerRef = useRef(null);
+  const filterChoicesRef = useRef(null);
+  const filterBtnRefs = useRef(new Map());
+  const filterIndicator = useMovingIndicator(filterChoicesRef, filterBtnRefs, filter);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -622,9 +788,24 @@ function ComplexUnits({ scoped, model }) {
   return (
     <section className="cxUnits">
       <div className="cxUnitBar">
-        <div className="cxFilterChoices" role="group" aria-label="Filter units by status">
+        <div
+          ref={filterChoicesRef}
+          className="cxFilterChoices"
+          role="group"
+          aria-label="Filter units by status"
+          style={filterIndicator.style}
+          data-indicator={filterIndicator.ready ? "ready" : undefined}
+          data-indicator-animate={filterIndicator.animate ? "true" : "false"}
+        >
+          {filterIndicator.ready && (
+            <span className="cxChoiceIndicator" aria-hidden="true" />
+          )}
           {statusPills.map((pill) => (
             <button
+              ref={(el) => {
+                if (el) filterBtnRefs.current.set(pill.key, el);
+                else filterBtnRefs.current.delete(pill.key);
+              }}
               key={pill.key}
               type="button"
               className="cxUnitChoice"
@@ -670,7 +851,47 @@ function ComplexUnits({ scoped, model }) {
 
 function Landing(ctx) {
   const { complex: c, data, selected, go, open } = ctx;
-  const [tab, setTab] = useState("Units");
+  const [localTab, setLocalTab] = useState("Units");
+  const [unitQuery, setUnitQuery] = useState("");
+  const [unitFilter, setUnitFilter] = useState("All");
+  const tab = ctx.activeTab || localTab;
+  const selectTab = (nextTab) => {
+    if (ctx.onTabChange) ctx.onTabChange(nextTab);
+    else setLocalTab(nextTab);
+  };
+  const heroMediaRef = useRef(null);
+  const lastHeroRectRef = useRef(null);
+  const tabsRef = useRef(null);
+  const tabBtnRefs = useRef(new Map());
+  const tabIndicator = useMovingIndicator(tabsRef, tabBtnRefs, tab);
+
+  useLayoutEffect(() => {
+    const heroEl = heroMediaRef.current;
+    const syncRect = () => {
+      const rect = readElementRect(heroMediaRef.current);
+      if (rect) lastHeroRectRef.current = rect;
+    };
+    syncRect();
+
+    const snapshot = consumePropertyMedia(c.id, "to-hero");
+    if (snapshot && heroEl) {
+      playPropertyMediaFlight({ snapshot, targetElement: heroEl });
+    }
+
+    window.addEventListener("scroll", syncRect, { passive: true });
+    window.addEventListener("resize", syncRect, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", syncRect);
+      window.removeEventListener("resize", syncRect);
+      capturePropertyMedia({
+        complexId: c.id,
+        direction: "to-card",
+        element: heroMediaRef.current,
+        fallbackRect: lastHeroRectRef.current,
+      });
+    };
+  }, [c.id]);
+  const showCalendar = Boolean(ctx.calendarMode && COMPLEX_CALENDAR_TABS.has(tab));
   const report = usePerformance(selected, data, c.id);
   const groups = data.groups.filter((g) => g.complex_id === c.id);
   const ids = new Set(groups.map((g) => g.property_id));
@@ -763,7 +984,7 @@ function Landing(ctx) {
   return (
     <>
       <div className="cxHero">
-        <div className="cxHeroMedia">
+        <div ref={heroMediaRef} className="cxHeroMedia">
           {heroPhoto ? (
             <img src={heroPhoto} alt="" />
           ) : (
@@ -778,11 +999,13 @@ function Landing(ctx) {
             <span className="cxHeroItem">
               {model.counts.Occupied}/{model.total} occupied
             </span>
-            <span
-              className={`cxHeroItem${model.totalDue > 0 ? " cxHeroItem--alert" : ""}`}
-            >
-              {rentSummary}
-            </span>
+            {!showCalendar && (
+              <span
+                className={`cxHeroItem${model.totalDue > 0 ? " cxHeroItem--alert" : ""}`}
+              >
+                {rentSummary}
+              </span>
+            )}
             <span
               className={`cxHeroItem${model.urgentRepairsCount > 0 ? " cxHeroItem--alert" : ""}`}
             >
@@ -792,7 +1015,16 @@ function Landing(ctx) {
         </div>
       </div>
 
-      <div className="cxTabs">
+      <div
+        ref={tabsRef}
+        className="cxTabs"
+        style={tabIndicator.style}
+        data-indicator={tabIndicator.ready ? "ready" : undefined}
+        data-indicator-animate={tabIndicator.animate ? "true" : "false"}
+      >
+        {tabIndicator.ready && (
+          <span className="cxTabIndicator" aria-hidden="true" />
+        )}
         {[
           "Units",
           "Rent roll",
@@ -804,17 +1036,59 @@ function Landing(ctx) {
           "Insights",
         ].map((t) => (
           <button
+            ref={(el) => {
+              if (el) tabBtnRefs.current.set(t, el);
+              else tabBtnRefs.current.delete(t);
+            }}
             type="button"
             key={t}
             aria-pressed={t === tab}
-            onClick={() => setTab(t)}
+            onClick={() => selectTab(t)}
           >
             {t}
           </button>
         ))}
       </div>
 
-      {tab === "Units" && <ComplexUnits scoped={scoped} model={model} />}
+      {showCalendar && (
+        <CalendarView
+          ctx={scoped}
+          section={tab}
+          initialMonth={resolveInitialCalendarMonth({
+            page: "Properties",
+            activeComplex: c,
+            selected,
+            today,
+          })}
+          action={
+            tab === "Maintenance"
+              ? {
+                  label: "New request",
+                  onClick: () =>
+                    open("New request", { property_id: props[0]?.property_id }),
+                }
+              : tab === "Expenses"
+                ? {
+                    label: "Add expense",
+                    onClick: () =>
+                      open("Add expense", { property_id: props[0]?.property_id }),
+                  }
+                : null
+          }
+        />
+      )}
+      <React.Activity mode={showCalendar ? "hidden" : "visible"}>
+        <div className="cxTabStage" key={tab}>
+          {tab === "Units" && (
+            <ComplexUnits
+              scoped={scoped}
+              model={model}
+              query={unitQuery}
+              search={setUnitQuery}
+              filter={unitFilter}
+              setFilter={setUnitFilter}
+            />
+          )}
       {tab === "Rent roll" && (
         <>
           {missingRentLabel && <p className="cxMissing">{missingRentLabel}</p>}
@@ -886,6 +1160,8 @@ function Landing(ctx) {
           />
         </>
       )}
+        </div>
+      </React.Activity>
     </>
   );
 }

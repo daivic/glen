@@ -1,0 +1,255 @@
+/* Scoped MonthPicker transitions — tray/sheet entry+exit, selection & year shifts */
+
+.monthStep,
+.monthTrigger,
+.monthYearBtn,
+.monthCloseBtn {
+  transition:
+    background-color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.monthStep:focus-visible,
+.monthTrigger:focus-visible,
+.monthYearBtn:focus-visible,
+.monthCloseBtn:focus-visible,
+.monthCell:focus-visible,
+.monthJumpNow:focus-visible {
+  outline: 2px solid var(--terracotta, #b6552d);
+  outline-offset: 2px;
+}
+
+.monthLabelWrap {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.monthLabelWrap[data-dir="1"] .monthLabelLong,
+.monthLabelWrap[data-dir="1"] .monthLabelShort {
+  animation: monthLabelNext 170ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.monthLabelWrap[data-dir="-1"] .monthLabelLong,
+.monthLabelWrap[data-dir="-1"] .monthLabelShort {
+  animation: monthLabelPrev 170ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.monthDialogLayer[data-state="closing"] {
+  pointer-events: none;
+}
+
+.monthDialog {
+  transform-origin: top right;
+}
+
+.monthDialog[data-state="open"] {
+  animation: monthTrayIn 180ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.monthDialog[data-state="closing"] {
+  animation: monthTrayOut 140ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards;
+}
+
+.monthSheetGrab {
+  display: none;
+}
+
+.monthGridViewport {
+  overflow: hidden;
+  padding: 2px;
+  margin: -2px;
+}
+
+.monthGrid[data-year-dir="1"] {
+  animation: monthYearNext 180ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.monthGrid[data-year-dir="-1"] {
+  animation: monthYearPrev 180ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.monthCell {
+  transition:
+    background-color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    border-color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    color var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    transform var(--t-fast, 140ms) var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.monthCell:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@keyframes monthLabelNext {
+  from {
+    opacity: 0.45;
+    transform: translateX(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes monthLabelPrev {
+  from {
+    opacity: 0.45;
+    transform: translateX(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes monthTrayIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes monthTrayOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.988);
+  }
+}
+
+@keyframes monthSheetBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes monthSheetBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes monthSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes monthSheetOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes monthYearNext {
+  from {
+    opacity: 0.4;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes monthYearPrev {
+  from {
+    opacity: 0.4;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 600px) {
+  body:has(.monthDialogLayer[data-state="open"]) {
+    overflow: hidden;
+  }
+
+  .monthDialogLayer {
+    align-items: flex-end;
+    padding: 0;
+    z-index: 60;
+    overscroll-behavior: contain;
+  }
+
+  .monthDialogLayer[data-state="open"] {
+    animation: monthSheetBackdropIn 150ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+
+  .monthDialogLayer[data-state="closing"] {
+    animation: monthSheetBackdropOut 140ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards;
+  }
+
+  .monthDialog {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+    padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    transform-origin: bottom center;
+  }
+
+  .monthDialog[data-state="open"] {
+    animation: monthSheetIn 210ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+
+  .monthDialog[data-state="closing"] {
+    animation: monthSheetOut 140ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards;
+  }
+
+  .monthSheetGrab {
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: #d7cdc0;
+    margin: 0 auto 10px;
+  }
+
+  .monthCell {
+    min-height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .monthStep,
+  .monthTrigger,
+  .monthYearBtn,
+  .monthCloseBtn,
+  .monthLabelLong,
+  .monthLabelShort,
+  .monthDialogLayer,
+  .monthDialog,
+  .monthGrid,
+  .monthCell {
+    animation: none !important;
+    transition: none !important;
+  }
+}

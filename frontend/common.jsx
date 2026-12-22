@@ -1,5 +1,7 @@
-import React from "react";
+import React, { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Building2, ChevronDown, ChevronRight, House } from "lucide-react";
+import { prefersReducedMotion } from "./controlMotion.js";
+import "./disclosure.css";
 export const money = (n) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -137,20 +139,234 @@ export function Disclosure({
   onToggle,
   children,
 }) {
+  const isControlled = open !== undefined;
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(Boolean(open));
+  const targetOpen = isControlled ? Boolean(open) : uncontrolledOpen;
+
+  const [detailsOpen, setDetailsOpen] = useState(targetOpen);
+  const [phase, setPhase] = useState(targetOpen ? "open" : "closed");
+
+  const detailsRef = useRef(null);
+  const panelRef = useRef(null);
+  const prevTargetRef = useRef(targetOpen);
+  const cleanupRef = useRef(null);
+  const suppressNativeToggleRef = useRef(false);
+
+  const setNativeOpen = (next) => {
+    if (detailsRef.current && detailsRef.current.open !== next) {
+      suppressNativeToggleRef.current = true;
+    }
+    setDetailsOpen(next);
+  };
+
+  useLayoutEffect(() => {
+    if (prevTargetRef.current === targetOpen) return;
+    prevTargetRef.current = targetOpen;
+
+    if (cleanupRef.current) {
+      cleanupRef.current();
+      cleanupRef.current = null;
+    }
+
+    const panel = panelRef.current;
+    const reduced = prefersReducedMotion() || !panel;
+
+    if (targetOpen) {
+      setNativeOpen(true);
+      if (reduced) {
+        if (panel) {
+          panel.style.transition = "";
+          panel.style.height = "";
+          panel.style.opacity = "";
+        }
+        setPhase("open");
+      } else {
+        setPhase("opening");
+      }
+    } else {
+      if (reduced) {
+        if (panel) {
+          panel.style.transition = "";
+          panel.style.height = "";
+          panel.style.opacity = "";
+        }
+        setNativeOpen(false);
+        setPhase("closed");
+      } else {
+        setPhase("closing");
+      }
+    }
+  }, [targetOpen]);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    if (phase === "opening") {
+      const fromHeight = panel.getBoundingClientRect().height;
+      const fromOpacity =
+        fromHeight > 0 ? parseFloat(getComputedStyle(panel).opacity) || 0 : 0;
+
+      panel.style.transition = "none";
+      panel.style.height = "auto";
+      const toHeight = panel.scrollHeight;
+
+      if (toHeight <= 0 || Math.abs(toHeight - fromHeight) < 1) {
+        panel.style.transition = "";
+        panel.style.height = "";
+        panel.style.opacity = "";
+        setPhase("open");
+        return;
+      }
+
+      panel.style.height = `${fromHeight}px`;
+      panel.style.opacity = String(fromOpacity);
+      void panel.offsetHeight;
+
+      panel.style.transition =
+        "height 200ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)), opacity 160ms ease-out";
+      panel.style.height = `${toHeight}px`;
+      panel.style.opacity = "1";
+
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        panel.removeEventListener("transitionend", onEnd);
+        clearTimeout(timer);
+        cleanupRef.current = null;
+        panel.style.transition = "";
+        panel.style.height = "";
+        panel.style.opacity = "";
+        setPhase("open");
+      };
+      const onEnd = (e) => {
+        if (e.target === panel && e.propertyName === "height") finish();
+      };
+      panel.addEventListener("transitionend", onEnd);
+      const timer = setTimeout(finish, 230);
+      cleanupRef.current = () => {
+        done = true;
+        panel.removeEventListener("transitionend", onEnd);
+        clearTimeout(timer);
+      };
+      return;
+    }
+
+    if (phase === "closing") {
+      const fromHeight = panel.getBoundingClientRect().height;
+      const fromOpacity = parseFloat(getComputedStyle(panel).opacity) || 1;
+
+      if (fromHeight <= 0) {
+        panel.style.transition = "";
+        panel.style.height = "";
+        panel.style.opacity = "";
+        setNativeOpen(false);
+        setPhase("closed");
+        return;
+      }
+
+      panel.style.transition = "none";
+      panel.style.height = `${fromHeight}px`;
+      panel.style.opacity = String(fromOpacity);
+      void panel.offsetHeight;
+
+      panel.style.transition =
+        "height 170ms var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)), opacity 130ms ease-out";
+      panel.style.height = "0px";
+      panel.style.opacity = "0";
+
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        panel.removeEventListener("transitionend", onEnd);
+        clearTimeout(timer);
+        cleanupRef.current = null;
+        panel.style.transition = "";
+        panel.style.height = "";
+        panel.style.opacity = "";
+        setNativeOpen(false);
+        setPhase("closed");
+      };
+      const onEnd = (e) => {
+        if (e.target === panel && e.propertyName === "height") finish();
+      };
+      panel.addEventListener("transitionend", onEnd);
+      const timer = setTimeout(finish, 200);
+      cleanupRef.current = () => {
+        done = true;
+        panel.removeEventListener("transitionend", onEnd);
+        clearTimeout(timer);
+      };
+    }
+  }, [phase]);
+
+  useEffect(() => {
+    return () => {
+      if (cleanupRef.current) cleanupRef.current();
+    };
+  }, []);
+
+  const handleSummaryClick = (e) => {
+    if (e.target?.closest?.("a, button, input, select, textarea")) return;
+    e.preventDefault();
+    const nextOpen = !targetOpen;
+    if (!isControlled) {
+      setUncontrolledOpen(nextOpen);
+    }
+    if (onToggle) {
+      const el = detailsRef.current;
+      const currentTarget = el
+        ? new Proxy(el, {
+            get(target, prop) {
+              if (prop === "open") return nextOpen;
+              const val = target[prop];
+              return typeof val === "function" ? val.bind(target) : val;
+            },
+          })
+        : { open: nextOpen };
+      onToggle({ ...e, currentTarget, target: currentTarget });
+    }
+  };
+
+  const handleNativeToggle = (e) => {
+    if (suppressNativeToggleRef.current) {
+      suppressNativeToggleRef.current = false;
+      return;
+    }
+    const nextOpen = Boolean(e.currentTarget?.open);
+    if (nextOpen !== targetOpen) {
+      if (!isControlled) {
+        setUncontrolledOpen(nextOpen);
+      }
+      onToggle?.(e);
+    }
+  };
+
+  const visualState =
+    phase === "opening" || phase === "open" ? "open" : phase;
+
   return (
     <details
+      ref={detailsRef}
       className={`fold${className ? " " + className : ""}`}
-      open={open}
-      onToggle={onToggle}
+      open={detailsOpen}
+      data-state={visualState}
+      onToggle={handleNativeToggle}
     >
-      <summary>
+      <summary onClick={handleSummaryClick}>
         <span className="foldLabel">
           <span className="foldTitle">{summary}</span>
           {meta ? <span className="foldMeta">{meta}</span> : null}
         </span>
         <ChevronDown className="foldChevron" size={16} aria-hidden="true" />
       </summary>
-      <div className="foldBody">{children}</div>
+      <div ref={panelRef} className="foldPanel">
+        <Activity mode={detailsOpen ? "visible" : "hidden"}>
+          <div className="foldBody">{children}</div>
+        </Activity>
+      </div>
     </details>
   );
 }

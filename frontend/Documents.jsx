@@ -3,6 +3,8 @@ import { Upload, Download, FileText, Trash2, ArrowRight, Lock } from "lucide-rea
 import { api, download, Row, date } from "./common";
 import { parseFields } from "./parseFields";
 import "./operations.css";
+import { FilingCabinetMark, UploadFolioMark } from "./ArchitecturalMotifs";
+import "./impressions.css";
 
 function AskDocument({ text }) {
   const [result, show] = useState(""),
@@ -66,7 +68,12 @@ export function Documents({
     [upload, toggle] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
-    [confirm, ask] = useState(false);
+    [confirm, ask] = useState(false),
+    [emptyIntent, setEmptyIntent] = useState(""),
+    [dragOver, setDragOver] = useState(false),
+    [dropHover, setDropHover] = useState(false),
+    [pickedFile, setPickedFile] = useState(false),
+    [selectHover, setSelectHover] = useState(false);
   const options = host
     ? props
     : data.properties.filter((p) =>
@@ -119,6 +126,8 @@ export function Documents({
             onClick={() => {
               toggle(!upload);
               fail("");
+              setDragOver(false);
+              setPickedFile(false);
             }}
           >
             <Upload />
@@ -137,6 +146,8 @@ export function Documents({
               await refresh();
               toggle(false);
               ask(false);
+              setDragOver(false);
+              setPickedFile(false);
               set({
                 ...result,
                 name: body.get("file").name,
@@ -155,13 +166,33 @@ export function Documents({
             </span>
           </div>
           <div className="opsUploadFields">
-            <label className="drop">
-              PDF, JPG, PNG, TXT or CSV · Up to 8 MB
+            <label
+              className="drop"
+              data-drag={dragOver ? "true" : undefined}
+              data-picked={pickedFile ? "true" : undefined}
+              onMouseEnter={() => setDropHover(true)}
+              onMouseLeave={() => setDropHover(false)}
+              onDragEnter={() => setDragOver(true)}
+              onDragOver={() => setDragOver(true)}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(false);
+              }}
+              onDrop={() => setDragOver(false)}
+            >
+              <span className="dropHead">
+                <UploadFolioMark
+                  drag={dragOver}
+                  picked={pickedFile}
+                  hover={dropHover}
+                />
+                <span>PDF, JPG, PNG, TXT or CSV · Up to 8 MB</span>
+              </span>
               <input
                 type="file"
                 required
                 accept=".pdf,.jpg,.jpeg,.png,.txt,.csv"
                 name="file"
+                onChange={(e) => setPickedFile(Boolean(e.target.files?.length))}
               />
             </label>
             <label>
@@ -198,6 +229,8 @@ export function Documents({
                   onClick={() => {
                     toggle(false);
                     fail("");
+                    setDragOver(false);
+                    setPickedFile(false);
                   }}
                 >
                   Cancel
@@ -213,17 +246,28 @@ export function Documents({
       {error && <p role="alert">{error}</p>}
       {!hasFiles ? (
         !upload && (
-          <div className="opsEmpty">
-            <span className="opsEmptyIcon" aria-hidden="true">
-              <FileText size={20} />
-            </span>
+          <div
+            className="opsEmpty"
+            onMouseEnter={() => setEmptyIntent("hover")}
+            onMouseLeave={() => setEmptyIntent("")}
+          >
+            <FilingCabinetMark
+              variant="empty"
+              active={emptyIntent === "hover" || emptyIntent === "press"}
+              pressed={emptyIntent === "press"}
+            />
             <h2>No documents yet</h2>
             <p>
               Store receipts, invoices, and notices privately on your account.
             </p>
             <button
               className="primary"
+              onFocus={() => setEmptyIntent("hover")}
+              onBlur={() => setEmptyIntent("")}
+              onPointerDown={() => setEmptyIntent("press")}
+              onPointerUp={() => setEmptyIntent("hover")}
               onClick={() => {
+                setEmptyIntent("");
                 toggle(true);
                 fail("");
               }}
@@ -234,16 +278,23 @@ export function Documents({
           </div>
         )
       ) : !list.length ? (
-        <div className="opsEmpty">
-          <span className="opsEmptyIcon" aria-hidden="true">
-            <FileText size={20} />
-          </span>
+        <div
+          className="opsEmpty"
+          onMouseEnter={() => setEmptyIntent("search")}
+          onMouseLeave={() => setEmptyIntent("")}
+        >
+          <FilingCabinetMark variant="search" active={emptyIntent === "search"} />
           <h2>No matching files</h2>
           <p>No files matched “{q}”.</p>
           <button
             type="button"
             className="secondary"
-            onClick={() => search("")}
+            onFocus={() => setEmptyIntent("search")}
+            onBlur={() => setEmptyIntent("")}
+            onClick={() => {
+              setEmptyIntent("");
+              search("");
+            }}
           >
             Clear search
           </button>
@@ -390,8 +441,12 @@ export function Documents({
               </pre>
             </section>
           ) : (
-            <div className="docSelectEmpty">
-              <FileText size={20} aria-hidden="true" />
+            <div
+              className="docSelectEmpty"
+              onMouseEnter={() => setSelectHover(true)}
+              onMouseLeave={() => setSelectHover(false)}
+            >
+              <FilingCabinetMark variant="select" active={selectHover} />
               <span>Select a file to review its contents</span>
             </div>
           )}

@@ -23,10 +23,10 @@ const PALETTE = [
   "#887d6d", // stone
 ];
 
-const SIZE = 156;
+const SIZE = 168;
 const CX = SIZE / 2;
 const CY = SIZE / 2;
-const OUTER_R = 64;
+const OUTER_R = 68;
 const HOLE_PCT = 64;
 const ROUND = 5;
 const GAP = 3.5;
@@ -388,11 +388,14 @@ export default function DonutBreakdown({
 
   return (
     <div className="spDonutLayout">
-      <div
-        className="spDonutPlot"
-        onPointerLeave={() => setHotKey(null)}
-        onClick={() => selectedKey && onSelect?.(null)}
-      >
+      <div className="spDonutStage">
+        <div
+          className="spDonutPlot"
+          onPointerLeave={(e) => {
+            if (e.pointerType === "mouse") setHotKey(null);
+          }}
+          onClick={() => selectedKey && onSelect?.(null)}
+        >
         <svg
           width={SIZE}
           height={SIZE}
@@ -423,7 +426,9 @@ export default function DonutBreakdown({
                 d={d}
                 style={{ "--slice-color": color }}
                 data-dim={dim ? "true" : undefined}
-                onPointerEnter={() => setHotKey(s.key)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse") setHotKey(s.key);
+                }}
                 onClick={(e) => {
                   e.stopPropagation();
                   toggle(s.key);
@@ -438,6 +443,7 @@ export default function DonutBreakdown({
             {centerSub}
           </span>
         </div>
+      </div>
       </div>
 
       <div className="spLegendWrap">
@@ -463,8 +469,16 @@ export default function DonutBreakdown({
                 data-dim={dim ? "true" : undefined}
                 style={{ "--slice-color": color }}
                 onClick={() => toggle(s.key)}
-                onPointerEnter={() => setHotKey(s.key)}
-                onPointerLeave={() => setHotKey(null)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === "mouse") setHotKey(s.key);
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType === "mouse") setHotKey(null);
+                }}
+                onFocus={(e) => {
+                  if (e.currentTarget.matches(":focus-visible")) setHotKey(s.key);
+                }}
+                onBlur={() => setHotKey(null)}
               >
                 <span className="spLegendDot" aria-hidden="true" />
                 <span className="spLegendName" title={s.label}>

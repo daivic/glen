@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { MapPin, FileUp, ArrowRight } from "lucide-react";
 import { api, readFile, money } from "./common";
+import { ThresholdMark } from "./ArchitecturalMotifs";
+import "./impressions.css";
 
 export default function PropertyStart({
   open,
@@ -11,7 +13,9 @@ export default function PropertyStart({
   const [results, set] = useState([]),
     [address, change] = useState(""),
     [error, warn] = useState(""),
-    [busy, wait] = useState(false);
+    [busy, wait] = useState(false),
+    [focused, setFocused] = useState(false),
+    [intent, setIntent] = useState("");
   async function preview(file) {
     wait(true);
     warn("");
@@ -83,13 +87,25 @@ export default function PropertyStart({
     );
   }
   return (
-    <div className="propertyStart">
-      <b>Start with an address</b>
+    <div className={"propertyStart" + (welcome ? " propertyStart--welcome" : "")}>
+      <div className="propertyStartHead">
+        <b>Start with an address</b>
+        <ThresholdMark
+          compact={!welcome}
+          lit={focused || Boolean(address.trim())}
+          open={intent === "find"}
+          memo={intent === "memo"}
+          busy={busy}
+          arrived={results.length > 0}
+        />
+      </div>
       <div className="lookup">
         <input
           aria-label="Search a US address"
           value={address}
           onChange={(e) => change(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -103,6 +119,10 @@ export default function PropertyStart({
           className="secondary"
           disabled={busy || !address.trim()}
           onClick={() => preview()}
+          onMouseEnter={() => setIntent("find")}
+          onMouseLeave={() => setIntent((v) => (v === "find" ? "" : v))}
+          onFocus={() => setIntent("find")}
+          onBlur={() => setIntent((v) => (v === "find" ? "" : v))}
         >
           <MapPin size={16} /> Find
         </button>
@@ -112,7 +132,12 @@ export default function PropertyStart({
         details manually.
       </small>
       <div className="startActions">
-        <label>
+        <label
+          onMouseEnter={() => setIntent("memo")}
+          onMouseLeave={() => setIntent((v) => (v === "memo" ? "" : v))}
+          onFocus={() => setIntent("memo")}
+          onBlur={() => setIntent((v) => (v === "memo" ? "" : v))}
+        >
           <FileUp size={16} /> Read a memorandum
           <input
             aria-label="Property memorandum"

@@ -5,7 +5,7 @@ import { BookOpen } from "lucide-react";
 import { Appraisal } from "./Appraisal.jsx";
 import { Listings } from "./Listings";
 import { Choice } from "./Choice.jsx";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Calculator,
@@ -31,6 +31,8 @@ import {
   Send,
   MapPin,
   House,
+  AlertCircle,
+  Info,
 } from "lucide-react";
 import "@fontsource-variable/inter/index.css";
 import "./style.css";
@@ -38,6 +40,16 @@ import "@fontsource-variable/source-serif-4/index.css";
 import "./earth.css";
 import "./owner.css";
 import "./refinement.css";
+import "./craftShell.css";
+import {
+  computeNavDirection,
+  createToastPayload,
+  getNextNavFocusIndex,
+  getRouteKey,
+  getToastDuration,
+  measureNavGlider,
+  resolveActiveNavKey,
+} from "./craftShell.js";
 import { Documents } from "./Documents";
 import { Projections } from "./Projections";
 import { Assistant } from "./Assistant";
@@ -66,6 +78,12 @@ import Details from "./Details";
 import { PeopleViews } from "./PeopleViews.jsx";
 import MonthPicker from "./MonthPicker.jsx";
 import { STATUSES } from "./portfolioModel.js";
+import CalendarView, {
+  CalendarViewToggle,
+  COMPLEX_CALENDAR_TABS,
+  isCalendarSupported,
+  resolveInitialCalendarMonth,
+} from "./CalendarView.jsx";
 const params = new URLSearchParams(location.search);
 const invite = params.get("invite");
 const listing = params.get("listing");
@@ -355,10 +373,12 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     [menu, setMenu] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [toast, setToast] = useState(""),
+    [toast, setToast] = useState(null),
     [thread, setThread] = useState(null),
     [period, setPeriod] = useState("All dates"),
     [scrolled, setScrolled] = useState(false);
+  const [calendarMode, setCalendarMode] = useState(false);
+  const [complexTab, setComplexTab] = useState("Units");
   const [gallery, setGallery] = useState({
     query: "",
     filter: "All",
@@ -368,6 +388,22 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   });
   const overviewScrollRef = useRef(null);
   const pendingScrollRef = useRef(null);
+  const navRef = useRef(null);
+  const navBtnRefs = useRef(new Map());
+  const gliderInitializedRef = useRef(false);
+  const lastGliderKeyRef = useRef("");
+  const [glider, setGlider] = useState({
+    ready: false,
+    animate: false,
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  });
+  const toastSeqRef = useRef(0);
+  const toastTimerRef = useRef(null);
+  const toastExitRef = useRef(null);
+  const [toastPaused, setToastPaused] = useState(false);
   const activeComplex =
     host &&
     page === "Properties" &&
@@ -383,6 +419,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     if (host && page === "Properties" && !activeComplex) {
       setPage("Overview");
       setFilter("All");
+      setCalendarMode(false);
+      setComplexTab("Units");
     }
   }, [host, page, activeComplex]);
   useEffect(() => {
@@ -395,10 +433,14 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         overviewScrollRef.current = null;
         setPage("Properties");
         setFilter(target.id);
+        setCalendarMode(false);
+        setComplexTab("Units");
         window.scrollTo(0, 0);
       } else if (location.hash.startsWith("#complex=")) {
         setPage("Overview");
         setFilter("All");
+        setCalendarMode(false);
+        setComplexTab("Units");
       }
     };
     window.addEventListener("hashchange", syncHash);
@@ -491,6 +533,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     overviewScrollRef.current = null;
     setPage("Overview");
     setFilter("All");
+    setCalendarMode(false);
+    setComplexTab("Units");
     setMenu(false);
     setSearch("");
     close();
@@ -498,6 +542,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   }
   function go(p, f = "All") {
     showAssistant(false);
+    setCalendarMode(false);
     if (host && p === "Properties") {
       const targetComplex = data.complexes?.find((c) => c.id === f);
       if (targetComplex) {
@@ -506,6 +551,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         setPeriod("All dates");
         setPage("Properties");
         setFilter(targetComplex.id);
+        setComplexTab("Units");
         setMenu(false);
         setSearch("");
         close();
@@ -525,6 +571,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
       setPeriod("All dates");
       setPage("Overview");
       setFilter("All");
+      setComplexTab("Units");
       setMenu(false);
       setSearch("");
       close();
@@ -558,6 +605,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         : "All dates",
     );
     setPage(p);
+    setComplexTab("Units");
     setFilter(
       f === "Due month"
         ? "All"
@@ -580,29 +628,61 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     if (invite)
       api("invitation?token=" + encodeURIComponent(invite))
         .then((info) => open("Tenant invitation", { ...info, id: invite }))
-        .catch((e) => setToast(e.message));
+        .catch((e) => showToast(e.message, "error"));
     if (listing) {
       let p = data.properties.find((p) => p.property_id === listing);
       if (p) open("Property details", p);
-      else setToast("This listing is unavailable.");
+      else showToast("This listing is unavailable.", "error");
     }
     if (params.has("payment"))
-      setToast(
+      showToast(
         params.get("payment") === "cancel"
           ? "Checkout canceled"
           : "Checking payment confirmation…",
+        "info",
       );
   }, []);
+  function dismissToast(immediate = false) {
+    clearTimeout(toastTimerRef.current);
+    clearTimeout(toastExitRef.current);
+    if (immediate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setToast(null);
+      setToastPaused(false);
+      return;
+    }
+    setToast((curr) => (curr ? { ...curr, closing: true } : null));
+    toastExitRef.current = setTimeout(() => {
+      setToast(null);
+      setToastPaused(false);
+    }, 150);
+  }
+  function showToast(input, explicitTone) {
+    clearTimeout(toastTimerRef.current);
+    clearTimeout(toastExitRef.current);
+    const next = createToastPayload(input, explicitTone, ++toastSeqRef.current);
+    setToastPaused(false);
+    setToast(next);
+  }
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(""), 4000);
-    return () => clearTimeout(t);
-  }, [toast]);
+    if (!toast || toast.closing || toastPaused) return;
+    toastTimerRef.current = setTimeout(
+      () => dismissToast(false),
+      getToastDuration(toast.tone),
+    );
+    return () => clearTimeout(toastTimerRef.current);
+  }, [toast?.id, toast?.closing, toastPaused]);
+  useEffect(() => {
+    return () => {
+      clearTimeout(toastTimerRef.current);
+      clearTimeout(toastExitRef.current);
+    };
+  }, []);
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") {
         close();
         setMenu(false);
+        dismissToast(false);
       }
       if (e.key === "Tab") {
         const dialog = document.querySelector("[role=dialog]");
@@ -654,7 +734,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
       await refresh();
       close();
       if (res.complex) go("Properties", res.complex);
-      if (path !== "message") setToast(msg);
+      if (path !== "message") showToast(msg, "success");
       return true;
     } catch (e) {
       setError(e.message);
@@ -686,11 +766,116 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         ["Payments"],
         ["Maintenance", "Messages", "Notifications", "Documents"],
       ];
+  const navOrder = nav.flat();
+  const activeNavKey = resolveActiveNavKey({
+    page,
+    activeComplex,
+    modalTitle: modal?.title,
+  });
+  const routeKey = getRouteKey({ page, activeComplex });
+  const prevRouteRef = useRef({ page, complexId: activeComplex?.id || null });
+  const navDirRef = useRef("none");
+  if (
+    prevRouteRef.current.page !== page ||
+    prevRouteRef.current.complexId !== (activeComplex?.id || null)
+  ) {
+    navDirRef.current = computeNavDirection({
+      prevPage: prevRouteRef.current.page,
+      prevComplexId: prevRouteRef.current.complexId,
+      nextPage: page,
+      nextComplexId: activeComplex?.id || null,
+      navOrder,
+    });
+    prevRouteRef.current = { page, complexId: activeComplex?.id || null };
+  }
+  useLayoutEffect(() => {
+    const navEl = navRef.current;
+    const btnEl = navBtnRefs.current.get(activeNavKey);
+    const nextBox = measureNavGlider(navEl, btnEl);
+    if (!nextBox) {
+      setGlider((curr) => (curr.ready ? { ...curr, ready: false } : curr));
+      return;
+    }
+    const keyChanged =
+      gliderInitializedRef.current && lastGliderKeyRef.current !== activeNavKey;
+    gliderInitializedRef.current = true;
+    lastGliderKeyRef.current = activeNavKey;
+    setGlider({
+      ready: true,
+      animate: keyChanged,
+      x: nextBox.x,
+      y: nextBox.y,
+      width: nextBox.width,
+      height: nextBox.height,
+    });
+    if (keyChanged && btnEl?.scrollIntoView) {
+      btnEl.scrollIntoView({ block: "nearest" });
+    }
+  }, [activeNavKey, menu, host]);
+  useEffect(() => {
+    const navEl = navRef.current;
+    if (!navEl) return;
+    const sync = () => {
+      const btnEl = navBtnRefs.current.get(lastGliderKeyRef.current);
+      const nextBox = measureNavGlider(navEl, btnEl);
+      if (!nextBox) return;
+      setGlider((curr) =>
+        curr.ready &&
+        curr.x === nextBox.x &&
+        curr.y === nextBox.y &&
+        curr.width === nextBox.width &&
+        curr.height === nextBox.height
+          ? curr
+          : {
+              ready: true,
+              animate: false,
+              x: nextBox.x,
+              y: nextBox.y,
+              width: nextBox.width,
+              height: nextBox.height,
+            },
+      );
+    };
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    ro?.observe(navEl);
+    window.addEventListener("resize", sync);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", sync);
+    };
+  }, []);
+  function handleNavKeyDown(e) {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const buttons = navOrder
+      .map((k) => navBtnRefs.current.get(k))
+      .filter(Boolean);
+    const currentIdx = buttons.indexOf(document.activeElement);
+    if (currentIdx === -1) return;
+    const nextIdx = getNextNavFocusIndex(currentIdx, buttons.length, e.key);
+    if (nextIdx >= 0 && buttons[nextIdx]) {
+      e.preventDefault();
+      buttons[nextIdx].focus();
+    }
+  }
   const action = activeComplex
     ? "Add unit"
     : !host && page === "Leases"
     ? null
     : create[page];
+  function handleComplexTabChange(nextTab) {
+    setComplexTab(nextTab);
+    if (!COMPLEX_CALENDAR_TABS.has(nextTab)) {
+      setCalendarMode(false);
+    }
+  }
+  const calendarSupported = isCalendarSupported({
+    host,
+    page,
+    activeComplex,
+    complexTab,
+  });
+  const showCalendar = calendarSupported && calendarMode;
+  const showTopLevelCalendar = showCalendar && !activeComplex;
   const matches = (...values) =>
     values.join(" ").toLowerCase().includes(search.toLowerCase());
   const context = {
@@ -720,7 +905,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
     login,
     switchRole,
     setError,
-    toast: setToast,
+    toast: showToast,
     askGlen,
     openNotifications,
     gallery,
@@ -778,7 +963,23 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
       {menu && <div className="shade" onClick={() => setMenu(false)} />}
       <aside className={menu ? "show" : ""}>
         <Logo />
-        <nav>
+        <nav
+          ref={navRef}
+          className={glider.ready ? "hasGlider" : ""}
+          onKeyDown={handleNavKeyDown}
+        >
+          <span
+            className="navGlider"
+            aria-hidden="true"
+            data-ready={glider.ready ? "true" : "false"}
+            data-animate={glider.animate ? "true" : "false"}
+            style={{
+              "--glider-x": `${glider.x}px`,
+              "--glider-y": `${glider.y}px`,
+              "--glider-w": `${glider.width}px`,
+              "--glider-h": `${glider.height}px`,
+            }}
+          />
           {nav.map((group, i) => (
             <React.Fragment key={i}>
               <div className="caption">
@@ -801,12 +1002,15 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                 return (
                   <button
                     key={key}
-                    className={
-                      page === key ||
-                      (key === "Overview" && Boolean(activeComplex)) ||
-                      (key === "Notifications" && modal?.title === "Notifications")
-                        ? "active"
-                        : ""
+                    ref={(el) => {
+                      if (el) navBtnRefs.current.set(key, el);
+                      else navBtnRefs.current.delete(key);
+                    }}
+                    className={activeNavKey === key ? "active" : ""}
+                    aria-current={
+                      activeNavKey === key && key !== "Notifications"
+                        ? "page"
+                        : undefined
                     }
                     onClick={() =>
                       key === "Notifications" ? openNotifications() : go(key)
@@ -897,11 +1101,18 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                 : activeComplex?.building || page}
             </h1>
             <div className="flex">
-              {(page === "Overview" || activeComplex) && props.length > 0 && (
+              {!showCalendar && (page === "Overview" || activeComplex) && props.length > 0 && (
                 <MonthPicker
                   value={selected}
                   onChange={setSelected}
                   maxMonth={month}
+                />
+              )}
+              {calendarSupported && (
+                <CalendarViewToggle
+                  active={showCalendar}
+                  section={activeComplex ? complexTab : page}
+                  onToggle={() => setCalendarMode((v) => !v)}
                 />
               )}
               {host && !activeComplex && page === "Tenants" && (
@@ -949,6 +1160,22 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             </details>
           )}
           {error && !modal && <p role="alert">{error}</p>}
+          <div className="pageStage" data-dir={navDirRef.current} key={routeKey}>
+          {showTopLevelCalendar && (
+            <CalendarView
+              ctx={context}
+              section={page}
+              initialMonth={resolveInitialCalendarMonth({
+                page,
+                activeComplex: null,
+                selected,
+                period,
+                filter,
+                today,
+              })}
+            />
+          )}
+          <React.Activity mode={showTopLevelCalendar ? "hidden" : "visible"}>
           {page === "Payments" ? (
             <Payments
               {...context}
@@ -978,6 +1205,9 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                 key={activeComplex.id}
                 {...context}
                 complex={activeComplex}
+                activeTab={complexTab}
+                onTabChange={handleComplexTabChange}
+                calendarMode={showCalendar}
               />
             </React.Suspense>
           ) : page === "Overview" || (page === "Properties" && host) ? (
@@ -1145,6 +1375,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
               )}
             </>
           )}
+          </React.Activity>
+          </div>
         </article>
       </main>
       {modal && (
@@ -1199,8 +1431,49 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         />
       )}
       {toast && (
-        <div className="toast" role="status">
-          {toast}
+        <div
+          key={toast.id}
+          className="toast"
+          role={toast.tone === "error" ? "alert" : "status"}
+          aria-live={toast.tone === "error" ? "assertive" : "polite"}
+          data-tone={toast.tone}
+          data-state={toast.closing ? "closing" : "open"}
+          onMouseEnter={() => setToastPaused(true)}
+          onMouseLeave={() => setToastPaused(false)}
+          onFocus={() => setToastPaused(true)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) {
+              setToastPaused(false);
+            }
+          }}
+        >
+          <span className="toastMark" aria-hidden="true">
+            {toast.tone === "success" ? (
+              <svg viewBox="0 0 16 16" fill="none">
+                <path
+                  className="toastCheckPath"
+                  d="M3.5 8.4L6.6 11.4L12.6 4.8"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            ) : toast.tone === "error" ? (
+              <AlertCircle size={14} />
+            ) : (
+              <Info size={14} />
+            )}
+          </span>
+          <span className="toastMessage">{toast.message}</span>
+          <button
+            type="button"
+            className="toastClose"
+            aria-label="Dismiss notification"
+            onClick={() => dismissToast(false)}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
     </div>

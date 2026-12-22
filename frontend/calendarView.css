@@ -1,0 +1,94 @@
+.calViewToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong, #ddd4c8);
+  border-radius: 10px;
+  background: var(--surface, #fffdf9);
+  color: var(--ink, #322921);
+  font-size: 13px;
+  font-weight: 540;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.calViewToggle:hover {
+  background: var(--surface-hover, #f5efe6);
+  border-color: #d6cbbd;
+}
+
+.calViewToggle[aria-pressed="true"] {
+  border-color: #c89d85;
+  background: #faf3ea;
+  color: #7d361d;
+}
+
+.calViewToggle svg {
+  color: #7c6f62;
+  flex: none;
+}
+
+.calViewToggle[aria-pressed="true"] svg {
+  color: #993e1e;
+}
+
+.calViewToggle:focus-visible {
+  outline: 2px solid var(--terracotta, #b6552d);
+  outline-offset: 2px;
+}
+
+.calView {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.calViewBar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.calViewAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+@media (max-width: 500px) {
+  .heading .flex {
+    align-items: center;
+  }
+
+  .heading .calViewToggle {
+    min-height: 40px;
+    height: 40px;
+    padding: 0 11px;
+    font-size: 13px;
+    flex: 0 0 auto;
+  }
+
+  .heading .flex > .calViewToggle:not(:only-child) {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .heading .flex > .calViewToggle:not(:only-child) span {
+    display: none;
+  }
+}

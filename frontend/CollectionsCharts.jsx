@@ -1,4 +1,4 @@
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import {
   Area,
   Bar,
@@ -13,11 +13,21 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useCompactChart } from "./Analytics";
 import { money } from "./common";
 import { getBarOpacity } from "./collectionsChart";
 import { chartTicks, formatAxisCurrency } from "./owner";
+import {
+  CHART_PALETTE,
+  chartAnimationProps,
+  chartAxisTick,
+  chartGridProps,
+  chartTooltipProps,
+  resolveTooltipIndex,
+  useChartInput,
+} from "./chartTheme";
+import ChartTooltip from "./ChartTooltip.jsx";
 import "./performance.css";
+import "./charts.css";
 
 const pct = (n) =>
   n == null
@@ -29,45 +39,70 @@ function TrendTooltip({ active, payload, mode }) {
   const row = payload[0]?.payload;
   if (!row) return null;
   if (!row.tracked) {
-    return (
-      <div className="chartTip">
-        <div className="chartTipHead">
-          <span>{row.fullLabel}</span>
-          <small>No history tracked</small>
-        </div>
-      </div>
-    );
+    return <ChartTooltip title={row.fullLabel} badge="No history tracked" />;
   }
   if (mode === "Vacancy") {
+    const rows = [
+      {
+        key: "days",
+        label: "Vacant",
+        value: `${row.vacant_days} ${row.vacant_days === 1 ? "day" : "days"}`,
+      },
+      ...(row.vacancy_loss > 0
+        ? [
+            {
+              key: "loss",
+              label: "Estimated loss",
+              value: money(row.vacancy_loss),
+              color: CHART_PALETTE.clayAlert,
+            },
+          ]
+        : []),
+    ];
     return (
-      <div className="chartTip">
-        <div className="chartTipHead">
-          <span>{row.fullLabel}</span>
-          <small>Vacancy</small>
-        </div>
-        <b>{pct(row.vacancy)}</b>
-        <div className="chartTipRows">
-          <span>
-            {row.vacant_days} vacant {row.vacant_days === 1 ? "day" : "days"}
-          </span>
-          {row.vacancy_loss > 0 && <span>{money(row.vacancy_loss)} loss</span>}
-        </div>
-      </div>
+      <ChartTooltip
+        title={row.fullLabel}
+        badge="Vacancy"
+        hero={pct(row.vacancy)}
+        rows={rows}
+      />
     );
   }
+  const rows = [
+    {
+      key: "potential",
+      label: "Potential",
+      value: money(row.potential),
+      color: CHART_PALETTE.clayAlert,
+    },
+    ...(row.prepaid > 0
+      ? [
+          {
+            key: "prepaid",
+            label: "Prepaid",
+            value: money(row.prepaid),
+            muted: true,
+          },
+        ]
+      : []),
+    ...(row.gap > 0
+      ? [
+          {
+            key: "gap",
+            label: "Gap",
+            value: money(row.gap),
+            muted: true,
+          },
+        ]
+      : []),
+  ];
   return (
-    <div className="chartTip">
-      <div className="chartTipHead">
-        <span>{row.fullLabel}</span>
-        <small>Due-month rent</small>
-      </div>
-      <b>{money(row.collected)}</b>
-      <div className="chartTipRows">
-        <span>Potential {money(row.potential)}</span>
-        {row.prepaid > 0 && <span>Prepaid {money(row.prepaid)}</span>}
-        {row.gap > 0 && <span>Gap {money(row.gap)}</span>}
-      </div>
-    </div>
+    <ChartTooltip
+      title={row.fullLabel}
+      badge="Due-month rent"
+      hero={money(row.collected)}
+      rows={rows}
+    />
   );
 }
 
@@ -82,13 +117,19 @@ export function PerformanceTrendChart({
   onSelectMonth,
   ariaLabel,
 }) {
-  const compact = useCompactChart();
+  const { compact, allowHover, reducedMotion } = useChartInput();
   const [hovered, setHovered] = useState(null);
-  const gradId = useId().replace(/:/g, "") + "-vac";
+  const uid = useId().replace(/:/g, "");
+  const vacGradId = `${uid}-vac`;
+  const colGradId = `${uid}-col`;
   const ticks = chartTicks(data, compact);
   const selectedIndex = data.findIndex((d) => d.m === selectedMonth);
   const selectedKey = selectedIndex >= 0 ? data[selectedIndex].key : undefined;
   const isVacancy = mode === "Vacancy";
+
+  useEffect(() => {
+    setHovered(null);
+  }, [allowHover, mode]);
 
   const selectByIndex = (idx) => {
     if (typeof idx === "number" && data[idx]) {
@@ -97,48 +138,74 @@ export function PerformanceTrendChart({
   };
 
   return (
-    <div className="perfChart" role="img" aria-label={ariaLabel}>
+    <div
+      className="perfChart glenChartFrame"
+      role="img"
+      aria-label={ariaLabel}
+    >
       <ResponsiveContainer>
         <ComposedChart
           data={data}
           margin={{ top: 10, right: 16, bottom: 0, left: 0 }}
-          onMouseMove={(state) => {
-            if (state && typeof state.activeTooltipIndex === "number") {
-              setHovered(state.activeTooltipIndex);
-            }
-          }}
-          onMouseLeave={() => setHovered(null)}
+          onMouseMove={
+            allowHover
+              ? (state) => {
+                  const idx = resolveTooltipIndex(state);
+                  if (idx !== null) {
+                    setHovered((prev) => (prev === idx ? prev : idx));
+                  }
+                }
+              : undefined
+          }
+          onMouseLeave={allowHover ? () => setHovered(null) : undefined}
           onClick={(state) => {
-            if (state && typeof state.activeTooltipIndex === "number") {
-              selectByIndex(state.activeTooltipIndex);
+            const idx = resolveTooltipIndex(state);
+            if (idx !== null) {
+              selectByIndex(idx);
             }
           }}
           style={{ cursor: "pointer" }}
         >
           <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ab4826" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="#ab4826" stopOpacity={0.02} />
+            <linearGradient id={vacGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0%"
+                stopColor={CHART_PALETTE.clayAlert}
+                stopOpacity={0.2}
+              />
+              <stop
+                offset="100%"
+                stopColor={CHART_PALETTE.clayAlert}
+                stopOpacity={0.01}
+              />
+            </linearGradient>
+            <linearGradient id={colGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0%"
+                stopColor={CHART_PALETTE.sage}
+                stopOpacity={1}
+              />
+              <stop
+                offset="100%"
+                stopColor={CHART_PALETTE.sage}
+                stopOpacity={0.82}
+              />
             </linearGradient>
           </defs>
-          <CartesianGrid
-            vertical={false}
-            stroke="#ece6dd"
-            strokeDasharray="2 4"
-          />
+          <CartesianGrid {...chartGridProps()} />
           <XAxis
             dataKey="key"
             ticks={ticks}
             interval={0}
             tickFormatter={(k) => data.find((d) => d.key === k)?.label || k}
-            tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+            tick={chartAxisTick(compact)}
             tickLine={false}
             axisLine={false}
-            dy={4}
+            dy={5}
           />
           <YAxis
             width={compact ? 44 : 52}
-            tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+            tick={chartAxisTick(compact)}
             tickLine={false}
             axisLine={false}
             domain={
@@ -151,20 +218,21 @@ export function PerformanceTrendChart({
             }
           />
           <Tooltip
-            cursor={
-              isVacancy
-                ? { stroke: "#d5c7b8", strokeDasharray: "3 3" }
-                : { fill: "#f4efe7", radius: 6 }
-            }
+            {...chartTooltipProps({
+              allowHover,
+              cursor: isVacancy
+                ? { stroke: CHART_PALETTE.cursorStroke, strokeDasharray: "3 3" }
+                : { fill: CHART_PALETTE.cursorFill, stroke: "none", radius: 7 },
+            })}
             content={<TrendTooltip mode={mode} />}
-            isAnimationActive={false}
           />
           {selectedKey && (
             <ReferenceLine
               x={selectedKey}
-              stroke="#c9856a"
+              stroke={CHART_PALETTE.activeGuide}
               strokeDasharray="3 3"
               strokeWidth={1.25}
+              className="glenRefGuide"
             />
           )}
           {isVacancy ? (
@@ -173,16 +241,16 @@ export function PerformanceTrendChart({
               type="monotone"
               dataKey="vacancy"
               connectNulls={false}
-              stroke="#ab4826"
+              stroke={CHART_PALETTE.clayAlert}
               strokeWidth={2}
-              fill={`url(#${gradId})`}
-              isAnimationActive={false}
+              fill={`url(#${vacGradId})`}
+              {...chartAnimationProps(reducedMotion)}
               dot={(props) => {
                 const { cx, cy, index, payload } = props;
                 if (cx == null || cy == null || !payload?.tracked) return null;
                 const isSelected = index === selectedIndex;
                 const opacity = getBarOpacity({
-                  hoveredIndex: hovered,
+                  hoveredIndex: allowHover ? hovered : null,
                   index,
                   selectedIndex,
                 });
@@ -199,20 +267,25 @@ export function PerformanceTrendChart({
                       <circle
                         cx={cx}
                         cy={cy}
-                        r={7}
-                        fill="#ab4826"
-                        fillOpacity={0.16}
+                        r={8}
+                        fill={CHART_PALETTE.clayAlert}
+                        fillOpacity={0.14}
                       />
                     )}
                     <circle
                       cx={cx}
                       cy={cy}
                       r={isSelected ? 4.5 : 3}
-                      fill={isSelected ? "#ab4826" : "#fff"}
-                      stroke="#ab4826"
+                      fill={
+                        isSelected
+                          ? CHART_PALETTE.clayAlert
+                          : CHART_PALETTE.ivory
+                      }
+                      stroke={CHART_PALETTE.clayAlert}
                       strokeWidth={isSelected ? 2 : 1.75}
                       fillOpacity={isSelected ? 1 : opacity}
                       strokeOpacity={opacity}
+                      className="glenDot"
                     />
                   </g>
                 );
@@ -225,8 +298,8 @@ export function PerformanceTrendChart({
                     cx={cx}
                     cy={cy}
                     r={5.5}
-                    fill="#ab4826"
-                    stroke="#fff"
+                    fill={CHART_PALETTE.clayAlert}
+                    stroke={CHART_PALETTE.ivory}
                     strokeWidth={2}
                     style={{ cursor: "pointer" }}
                     onClick={(e) => {
@@ -243,14 +316,14 @@ export function PerformanceTrendChart({
                 name="Collected"
                 dataKey="collected"
                 maxBarSize={32}
-                isAnimationActive={false}
+                {...chartAnimationProps(reducedMotion)}
                 shape={(props) => {
                   const { x, y, width, height, index, payload, background } =
                     props;
                   if (!payload?.tracked || width <= 0) return null;
                   const isSelected = index === selectedIndex;
                   const opacity = getBarOpacity({
-                    hoveredIndex: hovered,
+                    hoveredIndex: allowHover ? hovered : null,
                     index,
                     selectedIndex,
                   });
@@ -278,11 +351,11 @@ export function PerformanceTrendChart({
                           width={width}
                           height={height}
                           radius={[5, 5, 2, 2]}
-                          fill="#627251"
+                          fill={`url(#${colGradId})`}
                           fillOpacity={opacity}
-                          stroke={isSelected ? "#3d4931" : "none"}
+                          stroke={isSelected ? CHART_PALETTE.sageDeep : "none"}
                           strokeWidth={isSelected ? 1.5 : 0}
-                          className="chartBarCell"
+                          className="chartBarCell glenBarShape"
                         />
                       )}
                     </g>
@@ -294,32 +367,39 @@ export function PerformanceTrendChart({
                 type="monotone"
                 dataKey="potential"
                 connectNulls={false}
-                stroke="#ab4826"
+                stroke={CHART_PALETTE.clayAlert}
                 strokeWidth={2}
-                isAnimationActive={false}
+                {...chartAnimationProps(reducedMotion)}
                 dot={(props) => {
                   const { cx, cy, index, payload } = props;
                   if (cx == null || cy == null || !payload?.tracked) return null;
                   const isSelected = index === selectedIndex;
-                  if (!isSelected && hovered !== index) return null;
+                  if (!isSelected && (!allowHover || hovered !== index)) {
+                    return null;
+                  }
                   return (
                     <circle
                       key={payload.key}
                       cx={cx}
                       cy={cy}
                       r={isSelected ? 4.5 : 3.5}
-                      fill="#ab4826"
-                      stroke="#fff"
+                      fill={CHART_PALETTE.clayAlert}
+                      stroke={CHART_PALETTE.ivory}
                       strokeWidth={1.75}
+                      className="glenDot"
                     />
                   );
                 }}
-                activeDot={{
-                  r: 4.5,
-                  fill: "#ab4826",
-                  stroke: "#fff",
-                  strokeWidth: 2,
-                }}
+                activeDot={
+                  allowHover
+                    ? {
+                        r: 4.5,
+                        fill: CHART_PALETTE.clayAlert,
+                        stroke: CHART_PALETTE.ivory,
+                        strokeWidth: 2,
+                      }
+                    : false
+                }
               />
             </>
           )}

@@ -1,0 +1,445 @@
+/* Scoped whitespace-driven layout & typography for the Payments tab */
+
+.collections {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.collections > .tools,
+.collections > .panel,
+.collections > .balances {
+  margin: 0;
+}
+
+/* Toolbar: aligned controls, balanced filter grouping, clean mobile wrap */
+.collections .payTools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.collections .payTools > input,
+.collections .payTools > button,
+.collections .payTools > .choiceTrigger {
+  height: 38px;
+  min-height: 38px;
+  border-radius: 9px;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.collections .payTools > .paySearch {
+  flex: 1 1 240px;
+  max-width: 340px;
+  min-width: 180px;
+  padding: 0 13px;
+}
+
+.collections .payTools > .payStatusChoice.choiceTrigger {
+  padding: 0 14px;
+}
+
+.collections .payTools > .payMonthInput {
+  width: auto;
+  padding: 0 12px;
+}
+
+.collections .payTools > button.secondary {
+  padding: 0 14px;
+}
+
+.collections .payTools > .payExportBtn {
+  margin-left: auto;
+}
+
+/* Host stacked breakdown summary panel */
+.collections .payBreakdown {
+  padding: 22px 24px 24px;
+  gap: 16px;
+}
+
+.collections .payBreakdownHead {
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.collections .payBreakdownLead {
+  gap: 10px;
+}
+
+.collections .payBreakdownLead small {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 480;
+  color: var(--muted);
+}
+
+.collections .payBreakdownLead b {
+  font: 540 26px / 1.15 var(--serif);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.collections .payBreakdownSub {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.collections .payBreakdown .stackWrap {
+  gap: 14px;
+}
+
+.collections .payBreakdown .stackBar {
+  height: 20px;
+}
+
+.collections .payBreakdown .stackLegend {
+  gap: 8px 10px;
+}
+
+.collections .payBreakdown .stackChip {
+  padding: 6px 12px;
+  gap: 7px;
+  font-size: 12.5px;
+  line-height: 1.25;
+  border-color: #e8e0d5;
+  background: var(--surface, #fffdf9);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.collections .payBreakdown .stackChip.static {
+  background: var(--paper, #f6f2eb);
+  border-color: transparent;
+}
+
+.collections .payBreakdown .stackNote {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* Balances summary panel (Collected / Renter views) */
+.collections .payBalances {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px 28px;
+  padding: 20px 24px;
+}
+
+.collections .payBalances > div {
+  min-width: 0;
+}
+
+.collections .payBalances small {
+  display: block;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 480;
+  color: var(--muted);
+}
+
+.collections .payBalances b {
+  display: block;
+  margin-top: 6px;
+  font: 540 24px / 1.15 var(--serif);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Rent aging table panel */
+.collections .payAgingPanel {
+  padding: 20px 24px 22px;
+}
+
+.collections .payAgingPanel .agingHead {
+  margin-bottom: 14px;
+  gap: 4px 16px;
+}
+
+.collections .payAgingPanel .agingHead h3 {
+  font: 550 15px / 1.3 var(--serif);
+  color: var(--ink);
+}
+
+.collections .payAgingPanel .agingHead small {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.collections .payAgingPanel table th,
+.collections .payAgingPanel table td {
+  padding: 10px 12px;
+}
+
+.collections .payAgingPanel table th:first-child,
+.collections .payAgingPanel table td:first-child {
+  padding-left: 0;
+}
+
+.collections .payAgingPanel table th:last-child,
+.collections .payAgingPanel table td:last-child {
+  padding-right: 0;
+}
+
+/* Payment records list */
+.collections .panel.flush > .row {
+  padding: 18px 24px;
+  gap: 16px;
+  align-items: center;
+  border-top-color: #f0e9df;
+}
+
+.collections .panel.flush > .row:first-child {
+  border-top: 0;
+}
+
+.collections .panel.flush > .row .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.collections .panel.flush > .row .grow > b {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.collections .panel.flush > .row .grow > small {
+  margin-top: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.collections .paySub {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.collections .paySubLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+
+.collections .paySubSep {
+  color: #b7aca0;
+  user-select: none;
+}
+
+.collections .paySubItem {
+  white-space: nowrap;
+}
+
+.collections .paySubAuth {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* Tabular right-aligned amount + consistent badge rail */
+.collections .payRowRight {
+  display: inline-grid;
+  grid-template-columns: auto 122px;
+  align-items: center;
+  gap: 18px;
+  flex: none;
+}
+
+.collections .payRowFigure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.collections .payRowAmount {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.collections .payRowQualifier {
+  font-size: 11.5px;
+  font-weight: 460;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.collections .payRowStatus {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.collections .panel.flush > .row > .lucide {
+  flex: none;
+  color: #a89d91;
+  margin-left: -2px;
+}
+
+.collections .listRevealBar {
+  padding: 14px 24px;
+}
+
+.collections .empty {
+  padding: 56px 24px;
+}
+
+/* Mobile & narrow tablet layout */
+@media (max-width: 640px) {
+  .collections {
+    gap: 16px;
+  }
+
+  .collections .payTools {
+    gap: 8px;
+  }
+
+  .collections .payTools > .paySearch {
+    flex: 1 1 calc(100% - 140px);
+    max-width: none;
+    min-width: 120px;
+  }
+
+  .collections .payTools > .payStatusChoice.choiceTrigger {
+    flex: 0 0 auto;
+    padding: 0 12px;
+  }
+
+  .collections .payTools > .payMonthInput {
+    flex: 1 1 130px;
+    min-width: 0;
+    padding: 0 10px;
+  }
+
+  .collections .payTools > button.secondary {
+    flex: 0 0 auto;
+    padding: 0 11px;
+    white-space: nowrap;
+  }
+
+  .collections .payTools > .payExportBtn {
+    margin-left: auto;
+  }
+
+  .collections .payBreakdown {
+    padding: 18px 18px 20px;
+    gap: 14px;
+  }
+
+  .collections .payBreakdownLead b {
+    font-size: 22px;
+  }
+
+  .collections .payBreakdown .stackWrap {
+    gap: 12px;
+  }
+
+  .collections .payBreakdown .stackLegend {
+    gap: 8px;
+  }
+
+  .collections .payBreakdown .stackChip {
+    padding: 6px 10px;
+    font-size: 12px;
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .collections .payBalances {
+    padding: 16px 18px;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  }
+
+  .collections .payBalances small {
+    font-size: 12px;
+  }
+
+  .collections .payBalances b {
+    font-size: 19px;
+    margin-top: 4px;
+  }
+
+  .collections .payAgingPanel {
+    padding: 16px 18px 18px;
+  }
+
+  .collections .payAgingPanel table th,
+  .collections .payAgingPanel table td {
+    padding: 9px 6px;
+    font-size: 12px;
+  }
+
+  .collections .payAgingPanel table th {
+    white-space: normal;
+    line-height: 1.3;
+  }
+
+  .collections .panel.flush > .row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 16px 18px;
+  }
+
+  .collections .panel.flush > .row > .lucide {
+    display: none;
+  }
+
+  .collections .payRowRight {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .collections .payRowFigure {
+    flex-direction: row;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    text-align: left;
+  }
+
+  .collections .payRowQualifier {
+    font-size: 12px;
+  }
+
+  .collections .payRowStatus {
+    flex: none;
+    min-width: 0;
+  }
+
+  .collections .listRevealBar {
+    padding: 13px 18px;
+  }
+
+  .collections .empty {
+    padding: 44px 18px;
+  }
+}

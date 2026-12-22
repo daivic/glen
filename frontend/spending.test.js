@@ -12,6 +12,7 @@ import {
   defaultExplorerRange,
   defaultExplorerMetric,
   filterAllExpenseRecords,
+  buildScopeCatalog,
 } from "./spending.js";
 
 function fixture() {
@@ -689,4 +690,195 @@ test("aggregateBreakdown returns signedRows and maxAbsCents for net credits", ()
   assert.equal(bd.signedRows[0].cents, 95025);
   assert.equal(bd.signedRows[1].cents, -57985);
   assert.equal(bd.maxAbsCents, 95025);
+});
+
+test("buildScopeCatalog cascades Property -> Unit, respects single-complex scope, and never mixes duplicate unit labels", () => {
+  const props = [
+    { property_id: "c1-101", name: "Unit 101" },
+    { property_id: "c1-102", name: "Unit 102" },
+    { property_id: "c2-101", name: "Unit 101" },
+    { property_id: "c2-102", name: "Unit 102" },
+  ];
+  const groups = [
+    { property_id: "c1-101", complex_id: "c1", building: "Cypress Court", unit: "101" },
+    { property_id: "c1-102", complex_id: "c1", building: "Cypress Court", unit: "102" },
+    { property_id: "c2-101", complex_id: "c2", building: "The Meridian", unit: "101" },
+    { property_id: "c2-102", complex_id: "c2", building: "The Meridian", unit: "102" },
+  ];
+  const complexes = [
+    { id: "c1", building: "Cypress Court" },
+    { id: "c2", building: "The Meridian" },
+  ];
+
+  const catalog = buildScopeCatalog({ props, groups, complexes });
+  assert.equal(catalog.hasMultipleProperties, true);
+  assert.equal(catalog.hasUnitSelector(null), true);
+  assert.equal(catalog.hasUnitSelector("complex:c1"), true);
+  assert.deepEqual(
+    catalog.properties.map((p) => [p.id, p.label]),
+    [
+      ["complex:c1", "Cypress Court"],
+      ["complex:c2", "The Meridian"],
+    ],
+  );
+
+  // Portfolio-wide unit options disambiguate duplicate "Unit 101" across buildings
+  const allUnitOpts = catalog.getUnitOptions(null);
+  assert.equal(allUnitOpts.length, 4);
+  const allLabels = allUnitOpts.map(([, label]) => label);
+  assert.equal(new Set(allLabels).size, 4);
+  assert.ok(allLabels.includes("Cypress Court · Unit 101"));
+  assert.ok(allLabels.includes("The Meridian · Unit 101"));
+
+  // Cascaded to Cypress Court: only Cypress Court units with clean scoped labels
+  assert.deepEqual(catalog.getUnitOptions("complex:c1"), [
+    ["c1-101", "Unit 101"],
+    ["c1-102", "Unit 102"],
+  ]);
+
+  // Single-complex scope omits Property selector and keeps Unit selector
+  const singleComplex = buildScopeCatalog({
+    props: props.slice(0, 2),
+    groups: groups.slice(0, 2),
+    complexes: [complexes[0]],
+  });
+  assert.equal(singleComplex.hasMultipleProperties, false);
+  assert.equal(singleComplex.hasUnitSelector(null), true);
+  assert.deepEqual(singleComplex.getUnitOptions(null), [
+    ["c1-101", "Unit 101"],
+    ["c1-102", "Unit 102"],
+  ]);
+
+  // Single-unit scope hides both selectors
+  const singleUnit = buildScopeCatalog({
+    props: [props[0]],
+    groups: [groups[0]],
+    complexes: [complexes[0]],
+  });
+  assert.equal(singleUnit.hasMultipleProperties, false);
+  assert.equal(singleUnit.hasUnitSelector(null), false);
+});
+
+test("cascading Property and Unit scope filters apply to spend, requests, time series, dimensions, all-records, and reporter summary without double-counting reversals", () => {
+  const f = fixture();
+  const multiProps = [
+    ...f.props,
+    { property_id: "u3", name: "Unit 1A" },
+    { property_id: "u4", name: "Unit 2B" },
+  ];
+  const multiGroups = [
+    { property_id: "u1", complex_id: "c1", building: "Maple Court", unit: "1A" },
+    { property_id: "u2", complex_id: "c1", building: "Maple Court", unit: "2B" },
+    { property_id: "u3", complex_id: "c2", building: "Oak Manor", unit: "1A" },
+    { property_id: "u4", complex_id: "c2", building: "Oak Manor", unit: "2B" },
+  ];
+  const complexes = [
+    { id: "c1", building: "Maple Court" },
+    { id: "c2", building: "Oak Manor" },
+  ];
+  const extraExpenses = [
+    ...f.expenses,
+    { id: "e_oak1", property_id: "u3", title: "Oak roof", amount: 900, incurred: "2026-03-08", account: "5000", bill_id: null },
+    { id: "e_oak_mort", property_id: "u3", title: "Oak mortgage", amount: 1500, incurred: "2026-03-01", account: "6000", bill_id: null },
+  ];
+  const extraJournal = [
+    ...f.journal,
+    { id: "j_oak1", property_id: "u3", posted: "2026-03-08", kind: "Expense", memo: "Oak roof", debit: "5000", credit: "1000", amount: 900 },
+    { id: "j_oak_rev", property_id: "u3", posted: "2026-03-09", kind: "Expense", memo: "Partial refund", debit: "1000", credit: "5000", amount: 150, reversal_of: "j_oak1" },
+  ];
+  const extraBook = [
+    ...f.book,
+    { id: "j_oak1", property_id: "u3", expense_id: "e_oak1", posted: "2026-03-08", kind: "Expense", amount: -900, memo: "Oak roof" },
+    { id: "j_oak_rev", property_id: "u3", expense_id: null, posted: "2026-03-09", kind: "Expense", amount: 150, memo: "Partial refund", reversal_of: "j_oak1" },
+  ];
+
+  const ds = buildSpendingDataset({
+    mode: "expenses",
+    ...f,
+    props: multiProps,
+    groups: multiGroups,
+    complexes,
+    expenses: extraExpenses,
+    journal: extraJournal,
+    book: extraBook,
+  });
+
+  // Oak Manor scope: $900 - $150 reversal = $750 (75000 cents), never double-counted
+  const oakWindow = filterDataset(ds, {
+    startDate: "2026-01-01",
+    endDate: "2026-03-31",
+    propertyId: "complex:c2",
+  });
+  assert.equal(oakWindow.totalCents, 75000);
+  const oakSeries = buildTimeSeries(oakWindow, {
+    startDate: "2026-01-01",
+    endDate: "2026-03-31",
+    metric: "spend",
+  });
+  assert.equal(oakSeries.points.find((p) => p.key === "2026-03").cents, 75000);
+
+  // Focusing Maple Court removes "property" from available dimensions so breakdown recomputes cleanly
+  const mapleWindow = filterDataset(ds, {
+    startDate: "2026-01-01",
+    endDate: "2026-03-31",
+    propertyId: "complex:c1",
+  });
+  const mapleDims = getAvailableDimensions(mapleWindow, {
+    mode: "expenses",
+    metric: "spend",
+    propertyId: "complex:c1",
+  });
+  assert.ok(!mapleDims.dimensions.some((d) => d.key === "property"));
+  assert.ok(mapleDims.dimensions.some((d) => d.key === "unit"));
+
+  // Focusing unit u1 removes both "property" and "unit" from available dimensions
+  const u1Window = filterDataset(ds, {
+    startDate: "2026-01-01",
+    endDate: "2026-03-31",
+    propertyId: "complex:c1",
+    unitId: "u1",
+  });
+  const u1Dims = getAvailableDimensions(u1Window, {
+    mode: "expenses",
+    metric: "spend",
+    propertyId: "complex:c1",
+    unitId: "u1",
+  });
+  assert.ok(!u1Dims.dimensions.some((d) => d.key === "property"));
+  assert.ok(!u1Dims.dimensions.some((d) => d.key === "unit"));
+  assert.equal(u1Dims.defaultDim, "category");
+
+  // filterAllExpenseRecords respects Property & Unit scope (includes Oak mortgage 6000 under Oak Manor only)
+  const oakAll = filterAllExpenseRecords({
+    expenses: extraExpenses,
+    props: multiProps,
+    chart: [...f.chart, { code: "6000", name: "Mortgage interest" }],
+    groups: multiGroups,
+    complexes,
+    propertyId: "complex:c2",
+    allDates: true,
+  });
+  assert.deepEqual(
+    oakAll.map((r) => r.id).sort(),
+    ["e_oak1", "e_oak_mort"],
+  );
+
+  // Reporter summary scoped to u2 (where Maya Chen t1 has no lease/requests) must not leak u1 rent
+  const t1OnU2 = buildReporterSummary({
+    reporterId: "t1",
+    reporterName: "Maya Chen",
+    startDate: "2026-02-01",
+    endDate: "2026-03-31",
+    propertyId: "complex:c1",
+    unitId: "u2",
+    dataset: ds,
+    ...f,
+    props: multiProps,
+    groups: multiGroups,
+    complexes,
+  });
+  assert.equal(t1OnU2.requestCount, 0);
+  assert.equal(t1OnU2.linkedPaidCents, 0);
+  assert.equal(t1OnU2.rentCollectedCents, null);
+  assert.equal(t1OnU2.rentStatus, "no_lease");
 });

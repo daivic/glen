@@ -459,6 +459,8 @@ export function Assistant({
   const [question, set] = useState(""),
     [busy, wait] = useState(false),
     handled = useRef(null),
+    inputRef = useRef(null),
+    initialCountRef = useRef(dialogue.length),
     end = useRef();
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
@@ -498,6 +500,7 @@ export function Assistant({
       ]);
     } finally {
       wait(false);
+      inputRef.current?.focus({ preventScroll: true });
     }
   }
   const suggestions = [
@@ -546,7 +549,13 @@ export function Assistant({
             </div>
           )}
           {dialogue.map((m, i) => (
-            <div key={i} className={m.question ? "question" : "reply"}>
+            <div
+              key={i}
+              className={
+                (m.question ? "question" : "reply") +
+                (i >= initialCountRef.current ? " isFresh" : "")
+              }
+            >
               {m.question || m.body}
               {m.page && (
                 <button
@@ -562,18 +571,28 @@ export function Assistant({
               )}
             </div>
           ))}
-          {busy && <p>Checking your records…</p>}
+          {busy && (
+            <div className="askThinking" role="status" aria-live="polite">
+              <span className="askPulse" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span>Checking your records…</span>
+            </div>
+          )}
           <div ref={end} />
         </div>
         {dialogue.length > 0 && ideaButtons(false)}
         <form
-          className="flex"
+          className="flex askComposer"
           onSubmit={(e) => {
             e.preventDefault();
             send(question);
           }}
         >
           <input
+            ref={inputRef}
             autoFocus
             placeholder="Ask a question…"
             maxLength={400}
@@ -584,6 +603,7 @@ export function Assistant({
             aria-label="Send question"
             disabled={busy}
             className="primary"
+            data-ready={question.trim() ? "true" : "false"}
           >
             <ArrowUp />
           </button>

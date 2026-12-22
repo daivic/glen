@@ -11,6 +11,7 @@
   --sp-hover-bg: #f1eae0;
   --sp-border: var(--line, #e9e3da);
   --sp-border-strong: var(--line-strong, #ddd4c8);
+  --sp-stage-h: 204px;
   container-type: inline-size;
   display: grid;
   gap: 36px;
@@ -20,7 +21,7 @@
 /* ── Unified Interactive Canvas (borderless, generous whitespace) ── */
 .spCanvas {
   display: grid;
-  gap: 22px;
+  gap: 18px;
   min-width: 0;
 }
 
@@ -53,11 +54,52 @@
   font-variant-numeric: tabular-nums;
 }
 
-.spHeadControls {
+.spHeadActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ── Unified Top Control Row (Scope + Group by + Dates) ────────── */
+.spControlBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding-bottom: 4px;
+}
+
+.spControlScope,
+.spControlTools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+.spControlChoice {
+  height: 32px;
+  border-radius: 9px;
+  border-color: transparent;
+  background: var(--sp-muted-bg);
+  max-width: 100%;
+}
+
+.spClearScope {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: #ab482612;
+  color: var(--sp-series);
+  font-size: 12.5px;
+  font-weight: 560;
+  transition: background 140ms ease, color 140ms ease;
 }
 
 .spSeg {
@@ -78,8 +120,10 @@
   transition: background 140ms ease, color 140ms ease;
 }
 
-.spSeg button:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .spSeg button:hover {
+    color: var(--ink);
+  }
 }
 
 .spSeg button[aria-pressed="true"] {
@@ -102,9 +146,21 @@
   transition: background 140ms ease, color 140ms ease;
 }
 
-.spBtn:hover {
-  background: var(--sp-hover-bg);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .spBtn:hover {
+    background: var(--sp-hover-bg);
+    color: var(--ink);
+  }
+
+  .spControlChoice:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--sp-hover-bg);
+  }
+
+  .spClearScope:hover {
+    background: #ab482620;
+    color: var(--sp-series);
+  }
 }
 
 .spBtnActive {
@@ -154,8 +210,9 @@
 
 @container (min-width: 820px) {
   .spWorkspace {
-    grid-template-columns: minmax(0, 1.48fr) minmax(268px, 0.94fr);
+    grid-template-columns: minmax(0, 1.52fr) minmax(276px, 0.92fr);
     gap: 28px 44px;
+    align-items: start;
   }
 
   .spWorkspaceSingle {
@@ -169,21 +226,18 @@
 
 .spBreakdownPane {
   display: grid;
-  gap: 14px;
   min-width: 0;
 }
 
-.spBreakdownHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 32px;
-}
-
 .spGroupStatic {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: var(--sp-muted-bg);
   font-size: 12.5px;
-  font-weight: 560;
+  font-weight: 540;
   color: var(--muted);
 }
 
@@ -191,27 +245,18 @@
   font-size: 12.5px;
   font-weight: 550;
   color: var(--sp-series);
-  padding: 4px 8px;
-  border-radius: 7px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: #ab482610;
   transition: background 140ms ease;
 }
 
-.spClearDrill:hover {
-  background: #ab482612;
-  color: var(--sp-series);
-}
-
-/* ── Group-By Chooser Trigger Alignment ────────────────────────── */
-.spGroupChoice {
-  height: 32px;
-  border-radius: 9px;
-  border-color: transparent;
-  background: var(--sp-muted-bg);
-}
-
-.spGroupChoice:hover:not(:disabled) {
-  border-color: transparent;
-  background: var(--sp-hover-bg);
+@media (hover: hover) and (pointer: fine) {
+  .spClearDrill:hover {
+    background: #ab48261c;
+    color: var(--sp-series);
+  }
 }
 
 /* ── Arc UI BrushSeriesChart (adapted) ───────────────────────── */
@@ -246,7 +291,7 @@
 }
 
 .spBrushGrid {
-  stroke: #f0eae1;
+  stroke: #efe9e0;
   stroke-width: 1;
   shape-rendering: crispEdges;
 }
@@ -260,7 +305,7 @@
 .spBrushLine {
   fill: none;
   stroke: var(--sp-series);
-  stroke-width: 2;
+  stroke-width: 2.25;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -268,15 +313,55 @@
 .spBrushPoint {
   fill: var(--sp-series);
   stroke: var(--sp-surface);
-  stroke-width: 1.5;
+  stroke-width: 1.75;
   pointer-events: none;
 }
 
+.spBrushEndDot {
+  fill: var(--sp-series);
+  stroke: var(--sp-surface);
+  stroke-width: 1.5;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.spBrushEndDot[data-dim="true"] {
+  opacity: 0.32;
+}
+
+.spBrushGuideX,
+.spBrushGuideDot {
+  pointer-events: none;
+  will-change: transform;
+  animation: spBrushGuideIn 110ms ease-out;
+}
+
+.spBrushGuideX[data-scrubbing="true"],
+.spBrushGuideDot[data-scrubbing="true"] {
+  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes spBrushGuideIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .spBrushCrosshair {
-  stroke: var(--ink);
-  stroke-opacity: 0.3;
+  stroke: var(--sp-series);
+  stroke-opacity: 0.34;
   stroke-width: 1;
+  stroke-dasharray: 2 3;
   shape-rendering: crispEdges;
+  pointer-events: none;
+}
+
+.spBrushDotHalo {
+  fill: var(--sp-series);
+  fill-opacity: 0.14;
   pointer-events: none;
 }
 
@@ -311,6 +396,12 @@
   color: var(--muted);
 }
 
+.spCompactEmptyActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .spPaidOutsideBadge {
   font-size: 12px;
   color: var(--muted);
@@ -324,15 +415,18 @@
   z-index: 3;
   display: grid;
   gap: 2px;
-  min-width: 126px;
-  max-width: min(210px, 100%);
-  padding: 8px 11px;
+  min-width: 118px;
+  max-width: min(200px, 100%);
+  padding: 7px 10px;
   border: 1px solid var(--sp-border);
   border-radius: 10px;
   background: var(--sp-surface);
-  box-shadow: 0 8px 22px #2b1a0e1a;
+  box-shadow: 0 8px 20px #2b1a0e16;
   pointer-events: none;
-  transition: transform 90ms ease-out;
+}
+
+.spBrushTooltip[data-scrubbing="true"] {
+  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .spBrushTipTitle {
@@ -500,22 +594,40 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  align-items: center;
+  align-items: start;
   min-width: 0;
+}
+
+.spDonutStage {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+@container (min-width: 820px) {
+  .spDonutLayout {
+    grid-template-rows: var(--sp-stage-h) auto;
+    gap: 18px;
+  }
+
+  .spDonutStage {
+    height: var(--sp-stage-h);
+  }
 }
 
 @container (min-width: 520px) and (max-width: 819px) {
   .spDonutLayout {
-    grid-template-columns: 160px minmax(0, 1fr);
-    max-width: 560px;
+    grid-template-columns: 176px minmax(0, 1fr);
+    align-items: center;
+    max-width: 580px;
     gap: 24px;
   }
 }
 
 .spDonutPlot {
   position: relative;
-  width: 156px;
-  height: 156px;
+  width: 168px;
+  height: 168px;
   justify-self: center;
   cursor: pointer;
 }
@@ -590,9 +702,11 @@
   transition: background 140ms ease, color 140ms ease;
 }
 
-.spLegendRow:hover {
-  background: var(--sp-muted-bg);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .spLegendRow:hover {
+    background: var(--sp-muted-bg);
+    color: var(--ink);
+  }
 }
 
 .spLegendRow[aria-selected="true"] {
@@ -648,15 +762,24 @@
   transition: background 140ms ease, color 140ms ease;
 }
 
-.spMoreToggle:hover {
-  background: var(--sp-muted-bg);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .spMoreToggle:hover {
+    background: var(--sp-muted-bg);
+    color: var(--ink);
+  }
 }
 
 /* Single-group compact summary (no pointless 1-slice donut) */
 .spSingleWrap {
   display: grid;
+  align-content: center;
   min-width: 0;
+}
+
+@container (min-width: 820px) {
+  .spSingleWrap {
+    min-height: var(--sp-stage-h);
+  }
 }
 
 .spSingleCard {
@@ -671,9 +794,11 @@
   transition: background 140ms ease, box-shadow 140ms ease;
 }
 
-.spSingleCard:hover {
-  background: var(--sp-hover-bg);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .spSingleCard:hover {
+    background: var(--sp-hover-bg);
+    color: var(--ink);
+  }
 }
 
 .spSingleCard[aria-pressed="true"] {
@@ -726,9 +851,11 @@
   transition: background 140ms ease, opacity 140ms ease;
 }
 
-.spSignedRow:hover {
-  background: var(--sp-muted-bg);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .spSignedRow:hover {
+    background: var(--sp-muted-bg);
+    color: var(--ink);
+  }
 }
 
 .spSignedRow[aria-selected="true"] {
@@ -960,8 +1087,10 @@
   width: calc(100% + 24px);
 }
 
-.spRecordsList .row:hover {
-  background: var(--sp-muted-bg);
+@media (hover: hover) and (pointer: fine) {
+  .spRecordsList .row:hover {
+    background: var(--sp-muted-bg);
+  }
 }
 
 .spRecordsToggle {
@@ -980,9 +1109,11 @@
   transition: background 140ms ease;
 }
 
-.spRecordsToggle:hover {
-  background: var(--sp-hover-bg);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .spRecordsToggle:hover {
+    background: var(--sp-hover-bg);
+    color: var(--ink);
+  }
 }
 
 .spRecordMeta {
@@ -1013,6 +1144,16 @@
     font-size: 26px;
   }
 
+  .spControlBar {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .spControlScope,
+  .spControlTools {
+    display: contents;
+  }
+
   .spReporterStats {
     grid-template-columns: 1fr;
     gap: 10px;
@@ -1035,8 +1176,108 @@
   }
 }
 
+@container (max-width: 520px) {
+  .spControlBar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .spControlScope,
+  .spControlTools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .spControlScope:empty,
+  .spControlTools:empty {
+    display: none;
+  }
+
+  .spControlBar .spControlChoice,
+  .spControlBar .spBtn,
+  .spControlBar .spClearScope,
+  .spControlBar .spClearDrill,
+  .spControlBar .spGroupStatic {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+    padding-inline: 10px;
+  }
+
+  /* Single control stays natural width instead of stretching full-bleed */
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :only-child),
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools:empty) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :only-child) > .spControlTools,
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools:empty) > .spControlScope {
+    width: auto;
+  }
+
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :only-child) :is(.spBtn, .spControlChoice),
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools:empty) :is(.spBtn, .spControlChoice) {
+    flex: 0 0 auto;
+  }
+
+  /* Balanced 1x2 (2 controls) and 2x2 (4 controls) grids — eliminates orphan Dates */
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools > :only-child),
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :nth-child(2):last-child),
+  .spControlBar:has(> .spControlScope > :nth-child(2):last-child):has(> .spControlTools:empty),
+  .spControlBar:has(> .spControlScope > :nth-child(2):last-child):has(> .spControlTools > :nth-child(2):last-child),
+  .spControlBar:has(> .spControlScope > :nth-child(3):last-child):has(> .spControlTools > :only-child),
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools > :nth-child(3):last-child),
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :nth-child(4):last-child) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools > :only-child) > :is(.spControlScope, .spControlTools),
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :nth-child(2):last-child) > .spControlTools,
+  .spControlBar:has(> .spControlScope > :nth-child(2):last-child):has(> .spControlTools:empty) > .spControlScope,
+  .spControlBar:has(> .spControlScope > :nth-child(2):last-child):has(> .spControlTools > :nth-child(2):last-child) > :is(.spControlScope, .spControlTools),
+  .spControlBar:has(> .spControlScope > :nth-child(3):last-child):has(> .spControlTools > :only-child) > :is(.spControlScope, .spControlTools),
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools > :nth-child(3):last-child) > :is(.spControlScope, .spControlTools),
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :nth-child(4):last-child) > .spControlTools {
+    display: contents;
+  }
+
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools > :only-child) :is(.spControlChoice, .spBtn, .spClearScope, .spClearDrill, .spGroupStatic),
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :nth-child(2):last-child) :is(.spControlChoice, .spBtn, .spClearScope, .spClearDrill, .spGroupStatic),
+  .spControlBar:has(> .spControlScope > :nth-child(2):last-child):has(> .spControlTools:empty) :is(.spControlChoice, .spBtn, .spClearScope, .spClearDrill, .spGroupStatic),
+  .spControlBar:has(> .spControlScope > :nth-child(2):last-child):has(> .spControlTools > :nth-child(2):last-child) :is(.spControlChoice, .spBtn, .spClearScope, .spClearDrill, .spGroupStatic),
+  .spControlBar:has(> .spControlScope > :nth-child(3):last-child):has(> .spControlTools > :only-child) :is(.spControlChoice, .spBtn, .spClearScope, .spClearDrill, .spGroupStatic),
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools > :nth-child(3):last-child) :is(.spControlChoice, .spBtn, .spClearScope, .spClearDrill, .spGroupStatic),
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :nth-child(4):last-child) :is(.spControlChoice, .spBtn, .spClearScope, .spClearDrill, .spGroupStatic) {
+    width: 100%;
+  }
+
+  /* Balanced single-row flex for 3 controls (wraps evenly only if labels exceed width) */
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools > :nth-child(2):last-child),
+  .spControlBar:has(> .spControlScope > :nth-child(2):last-child):has(> .spControlTools > :only-child),
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :nth-child(3):last-child) {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .spControlBar:has(> .spControlScope > :only-child):has(> .spControlTools > :nth-child(2):last-child) > :is(.spControlScope, .spControlTools),
+  .spControlBar:has(> .spControlScope > :nth-child(2):last-child):has(> .spControlTools > :only-child) > :is(.spControlScope, .spControlTools),
+  .spControlBar:has(> .spControlScope:empty):has(> .spControlTools > :nth-child(3):last-child) > .spControlTools {
+    display: contents;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spBrushTooltip,
+  .spBrushGuideX,
+  .spBrushGuideDot,
+  .spBrushEndDot,
   .spBrushGrip,
   .spDonutSlice,
   .spLegendRow,
@@ -1044,13 +1285,13 @@
   .spSignedRow,
   .spSignedFill,
   .spSingleCard,
-  .spMenuTrigger,
-  .spMenuItem,
   .spBtn,
   .spSeg button,
   .spMoreToggle,
   .spRecordsToggle,
-  .spClearDrill {
+  .spClearDrill,
+  .spClearScope {
+    animation: none;
     transition: none;
   }
 }

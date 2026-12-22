@@ -1,0 +1,32 @@
+/* Scoped progressive disclosure motion — interruptible height + responsive chevron */
+
+.foldPanel {
+  overflow: hidden;
+  will-change: height, opacity;
+}
+
+.fold > summary:focus-visible {
+  outline: 2px solid var(--terracotta, #b6552d);
+  outline-offset: -2px;
+}
+
+/* Respond immediately on toggle click (even while collapse height animates to 0) */
+.fold[data-state="open"] > summary .foldChevron {
+  transform: rotate(180deg);
+  color: var(--terracotta, #b6552d);
+}
+
+.fold[data-state="closing"] > summary .foldChevron,
+.fold[data-state="closed"] > summary .foldChevron {
+  transform: rotate(0deg);
+  color: #8f8274;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foldPanel,
+  .fold > summary,
+  .foldChevron {
+    transition: none !important;
+    animation: none !important;
+  }
+}

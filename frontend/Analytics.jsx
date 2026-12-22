@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -13,52 +13,34 @@ import {
 import { chartTicks, formatAxisCurrency } from "./owner";
 import { money } from "./common";
 import { label } from "./finance";
+import {
+  CHART_PALETTE,
+  barFocusOpacity,
+  chartAnimationProps,
+  chartAxisTick,
+  chartGridProps,
+  chartTooltipProps,
+  resolveTooltipIndex,
+  useChartInput,
+  useCompactChart,
+} from "./chartTheme";
+import ChartTooltip from "./ChartTooltip.jsx";
+import "./charts.css";
 
-export function useCompactChart() {
-  const [compact, setCompact] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia("(max-width: 640px)").matches,
-  );
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mq = window.matchMedia("(max-width: 640px)");
-    const update = () => setCompact(mq.matches);
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return compact;
-}
+export { useCompactChart };
 
-function useHoverCapable() {
-  const [hoverable, setHoverable] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia("(hover: hover) and (pointer: fine)").matches,
-  );
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const update = () => setHoverable(mq.matches);
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return hoverable;
-}
-
-function ChartTooltip({ active, payload, label: key, metricLabel }) {
+function AnalyticsTooltip({ active, payload, label: key, metricLabel }) {
   if (!active || !payload?.length) return null;
   const entry = payload[0];
   const val = Number(entry?.value ?? 0);
   const periodText = key ? label(key, true) : entry?.payload?.label || "";
   return (
-    <div className="chartTip">
-      <div className="chartTipHead">
-        <span>{periodText}</span>
-        {metricLabel ? <small>{metricLabel}</small> : null}
-      </div>
-      <b>{money(val)}</b>
-    </div>
+    <ChartTooltip
+      title={periodText}
+      badge={metricLabel || undefined}
+      hero={money(val)}
+      heroTone={val < 0 ? "negative" : undefined}
+    />
   );
 }
 
@@ -68,101 +50,161 @@ export function AnalyticsChart({
   metricLabel,
   ariaLabel,
   isInPeriod,
-  positiveColor = "#627251",
-  negativeColor = "#ab4826",
+  positiveColor = CHART_PALETTE.sage,
+  negativeColor = CHART_PALETTE.clayAlert,
   compact: compactProp,
 }) {
-  const detectedCompact = useCompactChart();
-  const hoverCapable = useHoverCapable();
-  const compact = compactProp ?? detectedCompact;
-  const allowHover = hoverCapable && !compact;
+  const uid = useId().replace(/:/g, "");
+  const { compact, allowHover, reducedMotion } = useChartInput(compactProp);
   const [hovered, setHovered] = useState(null);
+  const [selected, setSelected] = useState(null);
   const ticks = chartTicks(data, compact);
 
   useEffect(() => {
     setHovered(null);
-  }, [allowHover, dataKey]);
+    setSelected(null);
+  }, [allowHover, dataKey, data.length]);
+
+  const activeIdx = allowHover ? hovered : selected;
+  const selectedRow =
+    !allowHover && selected !== null && data[selected] ? data[selected] : null;
+  const posGradId = `${uid}-pos`;
+  const negGradId = `${uid}-neg`;
 
   return (
-    <div className="chart" role="img" aria-label={ariaLabel}>
-      <ResponsiveContainer>
-        <BarChart
-          data={data}
-          margin={{ left: 0, right: 4, top: 8, bottom: 0 }}
-          onMouseMove={
-            allowHover
-              ? (state) => {
-                  if (state && typeof state.activeTooltipIndex === "number") {
-                    setHovered(state.activeTooltipIndex);
+    <div className="glenChartFrame">
+      <div className="chart" role="img" aria-label={ariaLabel}>
+        <ResponsiveContainer>
+          <BarChart
+            data={data}
+            margin={{ left: 0, right: 6, top: 10, bottom: 0 }}
+            onMouseMove={
+              allowHover
+                ? (state) => {
+                    const idx = resolveTooltipIndex(state);
+                    if (idx !== null) {
+                      setHovered((prev) => (prev === idx ? prev : idx));
+                    }
                   }
-                }
-              : undefined
-          }
-          onMouseLeave={allowHover ? () => setHovered(null) : undefined}
-        >
-          <CartesianGrid
-            vertical={false}
-            stroke="#ece6dd"
-            strokeDasharray="2 4"
-          />
-          <XAxis
-            dataKey="key"
-            ticks={ticks}
-            interval={0}
-            tickFormatter={(k) => label(k)}
-            tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
-            tickLine={false}
-            axisLine={false}
-            dy={4}
-          />
-          <YAxis
-            width={compact ? 44 : 52}
-            tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={formatAxisCurrency}
-          />
-          <Tooltip
-            trigger={allowHover ? "hover" : "click"}
-            cursor={{ fill: "#f4efe7", radius: 6 }}
-            content={<ChartTooltip metricLabel={metricLabel} />}
-            isAnimationActive={false}
-          />
-          <ReferenceLine y={0} stroke="#d4c9bc" />
-          <Bar
-            dataKey={dataKey}
-            name={metricLabel}
-            radius={[5, 5, 2, 2]}
-            maxBarSize={36}
-            isAnimationActive={false}
-            onMouseEnter={allowHover ? (_, idx) => setHovered(idx) : undefined}
+                : undefined
+            }
             onMouseLeave={allowHover ? () => setHovered(null) : undefined}
+            onClick={
+              !allowHover
+                ? (state) => {
+                    const idx = resolveTooltipIndex(state);
+                    if (idx !== null) {
+                      setSelected((prev) => (prev === idx ? null : idx));
+                    }
+                  }
+                : undefined
+            }
           >
-            {data.map((row, idx) => {
-              const inPeriod = isInPeriod ? isInPeriod(row) : true;
-              const isFocus = hovered === idx;
-              const opacity =
-                hovered === null
-                  ? inPeriod
-                    ? 1
-                    : 0.3
-                  : isFocus
-                  ? 1
-                  : inPeriod
-                  ? 0.38
-                  : 0.16;
-              return (
-                <Cell
-                  key={row.key}
-                  fill={row[dataKey] < 0 ? negativeColor : positiveColor}
-                  fillOpacity={opacity}
-                  className="chartBarCell"
+            <defs>
+              <linearGradient id={posGradId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={positiveColor} stopOpacity={1} />
+                <stop
+                  offset="100%"
+                  stopColor={positiveColor}
+                  stopOpacity={0.82}
                 />
-              );
-            })}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+              </linearGradient>
+              <linearGradient id={negGradId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={negativeColor} stopOpacity={0.84} />
+                <stop offset="100%" stopColor={negativeColor} stopOpacity={1} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid {...chartGridProps()} />
+            <XAxis
+              dataKey="key"
+              ticks={ticks}
+              interval={0}
+              tickFormatter={(k) => label(k)}
+              tick={chartAxisTick(compact)}
+              tickLine={false}
+              axisLine={false}
+              dy={5}
+            />
+            <YAxis
+              width={compact ? 44 : 52}
+              tick={chartAxisTick(compact)}
+              tickLine={false}
+              axisLine={false}
+              tickFormatter={formatAxisCurrency}
+            />
+            <Tooltip
+              {...chartTooltipProps({ allowHover })}
+              content={<AnalyticsTooltip metricLabel={metricLabel} />}
+            />
+            <ReferenceLine
+              y={0}
+              stroke={CHART_PALETTE.zeroLine}
+              strokeWidth={1}
+            />
+            <Bar
+              dataKey={dataKey}
+              name={metricLabel}
+              radius={[5, 5, 2, 2]}
+              maxBarSize={34}
+              {...chartAnimationProps(reducedMotion)}
+              onClick={
+                !allowHover
+                  ? (_, idx) =>
+                      setSelected((prev) => (prev === idx ? null : idx))
+                  : undefined
+              }
+            >
+              {data.map((row, idx) => {
+                const inPeriod = isInPeriod ? isInPeriod(row) : true;
+                const opacity = barFocusOpacity({
+                  index: idx,
+                  hoveredIndex: allowHover ? hovered : null,
+                  selectedIndex: !allowHover && selected !== null ? selected : -1,
+                  inPeriod,
+                  dimmedInPeriod: 0.38,
+                  dimmedOutPeriod: 0.16,
+                });
+                const isNeg = Number(row[dataKey] ?? 0) < 0;
+                const isFocused = activeIdx === idx;
+                return (
+                  <Cell
+                    key={row.key}
+                    fill={`url(#${isNeg ? negGradId : posGradId})`}
+                    fillOpacity={opacity}
+                    stroke={
+                      isFocused
+                        ? isNeg
+                          ? CHART_PALETTE.clayAlertDeep
+                          : CHART_PALETTE.sageDeep
+                        : "none"
+                    }
+                    strokeOpacity={isFocused ? 0.35 : 0}
+                    strokeWidth={isFocused ? 1 : 0}
+                    className="chartBarCell glenBarShape"
+                  />
+                );
+              })}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      {selectedRow && (
+        <div className="glenTouchReadout" role="status" aria-live="polite">
+          <div className="glenTouchReadoutMain">
+            <span>{label(selectedRow.key, true)}</span>
+            {metricLabel ? <span>· {metricLabel}</span> : null}
+            <b>{money(Number(selectedRow[dataKey] ?? 0))}</b>
+          </div>
+          <button
+            type="button"
+            className="glenTouchReadoutClose"
+            aria-label="Clear selected month"
+            onClick={() => setSelected(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 }

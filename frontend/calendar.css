@@ -1,0 +1,1293 @@
+/* Warm editorial Arc + Heat Calendar for Glen
+ * Incorporates ported interaction patterns from:
+ * - uiarc Calendar (https://uiarc.dev/r/calendar.json, MIT)
+ * - beUI Heat Calendar (https://beui.dev/r/heat-calendar.json, MIT)
+ * See THIRD_PARTY_LICENSES.md for full attribution.
+ */
+
+.pcal {
+  --pcal-terracotta: var(--terracotta, #b6552d);
+  --pcal-terracotta-deep: #98421f;
+  --pcal-ivory: var(--ivory, #fff8ee);
+  --pcal-paper: var(--paper, #f6f2eb);
+  --pcal-surface: var(--surface, #fffdf9);
+  --pcal-surface-muted: var(--surface-muted, #f6f1e9);
+  --pcal-surface-hover: var(--surface-hover, #efe8dc);
+  --pcal-ink: var(--ink, #2d241d);
+  --pcal-muted: var(--muted, #786d61);
+  --pcal-muted-soft: #968b7e;
+  --pcal-line: rgba(50, 41, 33, 0.09);
+  --pcal-line-soft: rgba(50, 41, 33, 0.06);
+  --pcal-line-strong: rgba(50, 41, 33, 0.14);
+  --pcal-serif: var(--serif, "Source Serif 4 Variable", Georgia, serif);
+  --pcal-urgent: #a3371c;
+  --pcal-urgent-bg: #fce8e0;
+  --pcal-positive: #455432;
+  --pcal-positive-bg: #edf1e5;
+  --pcal-muted-bg: #eee9e1;
+  --arc-gap: 4px;
+
+  --kind-color: #786d61;
+
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: var(--pcal-ink);
+  min-width: 0;
+}
+
+.pcalSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Kind color mapping (restrained earthy palette) */
+.pcal .kind-rent { --kind-color: #b6552d; }
+.pcal .kind-payment { --kind-color: #546a42; }
+.pcal .kind-lease { --kind-color: #9a6b2f; }
+.pcal .kind-application { --kind-color: #735a78; }
+.pcal .kind-maintenance { --kind-color: #b06a24; }
+.pcal .kind-bill { --kind-color: #a84a2c; }
+.pcal .kind-expense { --kind-color: #7d5b44; }
+.pcal .kind-listing { --kind-color: #5c6f5e; }
+.pcal .kind-document { --kind-color: #786d61; }
+.pcal .is-urgent { --kind-color: var(--pcal-urgent); }
+
+/* Reset & focus */
+.pcal button {
+  touch-action: manipulation;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 160ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pcal button:active {
+  transform: none;
+}
+
+.pcal button:focus-visible {
+  outline: 2px solid #d48964;
+  outline-offset: 2px;
+}
+
+/* ---------------- Header & Controls ---------------- */
+
+.pcalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  flex-wrap: wrap;
+}
+
+.pcalTitleGroup {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.pcalMonthTriggerWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pcalMonthTitle {
+  margin: 0;
+  font-family: var(--pcal-serif);
+  font-size: clamp(26px, 2.6vw, 34px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--pcal-ink);
+}
+
+.pcalMonthJumpToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pcal-muted);
+  cursor: pointer;
+}
+
+.pcalMonthJumpToggle:hover {
+  background: var(--pcal-surface-muted);
+  color: var(--pcal-ink);
+}
+
+.pcalMonthJumpToggle svg.lucide {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.9;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pcalMonthJumpToggle.is-open {
+  background: var(--pcal-surface-muted);
+  color: var(--pcal-terracotta);
+}
+
+.pcalMonthJumpToggle.is-open svg.lucide {
+  transform: rotate(180deg);
+}
+
+.pcalMonthMeta {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--pcal-muted-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.pcalControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pcalNavGroup,
+.pcalViewToggle {
+  display: inline-flex;
+  align-items: center;
+  background: var(--pcal-surface-muted);
+  border: 1px solid var(--pcal-line);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.pcalIconBtn,
+.pcalTodayBtn,
+.pcalViewBtn {
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #5b4f44;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pcalIconBtn {
+  width: 30px;
+  padding: 0;
+}
+
+.pcalIconBtn svg.lucide,
+.pcalViewBtn svg.lucide {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+}
+
+.pcalIconBtn:hover,
+.pcalTodayBtn:hover,
+.pcalViewBtn:hover {
+  background: rgba(255, 253, 249, 0.85);
+  color: var(--pcal-ink);
+}
+
+.pcalTodayBtn.is-current {
+  color: var(--pcal-muted-soft);
+}
+
+.pcalViewBtn.is-active {
+  background: var(--pcal-surface);
+  color: var(--pcal-ink);
+  box-shadow: 0 1px 2px rgba(50, 41, 33, 0.07);
+}
+
+/* ---------------- Contextual Kind Filters ---------------- */
+
+.pcalFilters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pcalFilterBtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 29px;
+  padding: 0 11px;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #5b4f44;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pcalFilterBtn:hover {
+  background: var(--pcal-surface-muted);
+  color: var(--pcal-ink);
+}
+
+.pcalFilterBtn.is-active {
+  background: var(--pcal-terracotta);
+  border-color: var(--pcal-terracotta);
+  color: var(--pcal-ivory);
+}
+
+.pcalFilterDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--kind-color);
+  flex: none;
+}
+
+.pcalFilterBtn.is-active .pcalFilterDot {
+  background: var(--pcal-ivory);
+}
+
+/* ---------------- Desktop Split Canvas ---------------- */
+/* Compact, sculptural Arc month picker on the left; expansive timeline on the right. */
+
+.pcalSplit {
+  display: grid;
+  grid-template-columns: minmax(300px, 384px) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 56px);
+  align-items: start;
+}
+
+.pcalGridWrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------------- Weekday Header ---------------- */
+
+.pcalWeekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--arc-gap);
+  padding: 0 0 6px;
+}
+
+.pcalWeekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pcal-muted-soft);
+}
+
+.pcalWeekdayNarrow {
+  display: none;
+}
+
+/* ---------------- Arc Fixed-Height Month Viewport ---------------- */
+
+.pcalMonthViewport {
+  position: relative;
+  overflow: hidden;
+  /* 6 rows * 48px + 5 gaps * 4px = 308px, keeping height rock-steady across months & jump panel */
+  min-height: 308px;
+}
+
+.pcalMonthPane {
+  position: relative;
+  will-change: transform, opacity;
+}
+
+@keyframes pcalSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pcalSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.pcalMonthPane.dir-next {
+  animation: pcalSlideFromRight 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pcalMonthPane.dir-prev {
+  animation: pcalSlideFromLeft 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---------------- uiarc Gliding SelectionDisc ---------------- */
+
+.pcalSelectionDisc {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc((100% - (6 * var(--arc-gap))) / 7);
+  height: 48px;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transform: translate(
+      calc(var(--arc-col, 0) * (100% + var(--arc-gap))),
+      calc(var(--arc-row, 0) * (100% + var(--arc-gap)))
+    )
+    scale(0.76);
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.pcalSelectionDisc.is-visible {
+  opacity: 1;
+  transform: translate(
+      calc(var(--arc-col, 0) * (100% + var(--arc-gap))),
+      calc(var(--arc-row, 0) * (100% + var(--arc-gap)))
+    )
+    scale(1);
+}
+
+.pcalSelectionDisc.is-reduced {
+  transition: none;
+}
+
+.pcalSelectionDiscFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  background: var(--pcal-terracotta);
+  box-shadow: 0 3px 10px rgba(182, 85, 45, 0.24);
+}
+
+/* ---------------- 6-Week Borderless Interactive Date Matrix ---------------- */
+
+.pcalGrid {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--arc-gap);
+}
+
+.pcalWeek {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--arc-gap);
+}
+
+.pcalCellSlot {
+  min-width: 0;
+}
+
+.pcalCell {
+  position: relative;
+  width: 100%;
+  height: 48px;
+  padding: 5px 2px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--heat-bg, transparent);
+  color: var(--pcal-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transform: scale(var(--cell-lift, 1));
+  transition:
+    background-color 150ms ease,
+    color 140ms ease var(--number-delay, 0ms),
+    opacity 180ms ease,
+    transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pcalCell:hover:not(.is-selected) {
+  background: var(--heat-bg, var(--pcal-surface-muted));
+  filter: brightness(0.975);
+}
+
+.pcalCell.out-month {
+  color: rgba(120, 109, 97, 0.42);
+}
+
+.pcalCell.out-month .pcalCellMarkers {
+  opacity: 0.45;
+}
+
+.pcalCell.is-heat-dim {
+  opacity: 0.24;
+}
+
+/* Today ring when not selected */
+.pcalCell.is-today:not(.is-selected) {
+  color: var(--pcal-terracotta-deep);
+}
+
+.pcalCell.is-today:not(.is-selected)::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(182, 85, 45, 0.45);
+  pointer-events: none;
+}
+
+/* Selected cell sits transparently over the gliding terracotta SelectionDisc */
+.pcalCell.is-selected {
+  background: transparent;
+  color: var(--pcal-ivory);
+}
+
+.pcalCell.is-selected .pcalDayNum {
+  font-weight: 620;
+}
+
+.pcalCell.is-selected .pcalDot {
+  background: rgba(255, 248, 238, 0.88);
+}
+
+.pcalCell.is-selected .pcalCellBadgeCount {
+  color: rgba(255, 248, 238, 0.92);
+}
+
+.pcalDayNum {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transition: color 140ms ease var(--number-delay, 0ms);
+}
+
+.pcalCell.has-events:not(.is-selected) .pcalDayNum {
+  font-weight: 600;
+}
+
+.pcalCellMarkers {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 8px;
+}
+
+.pcalCellMarkers.is-empty {
+  visibility: hidden;
+}
+
+.pcalDot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: var(--kind-color);
+  flex: none;
+}
+
+.pcalCellBadgeCount {
+  font-size: 9.5px;
+  font-weight: 620;
+  line-height: 1;
+  color: var(--pcal-muted);
+  font-variant-numeric: tabular-nums;
+  margin-left: 1px;
+}
+
+/* ---------------- beUI Heat Activity Legend ---------------- */
+
+.pcalHeatFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 4px 0;
+  border-top: 1px solid var(--pcal-line-soft);
+}
+
+.pcalHeatSummary {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--pcal-muted-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.pcalHeatScale {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pcalHeatLabel {
+  font-size: 11px;
+  color: var(--pcal-muted-soft);
+  margin: 0 2px;
+}
+
+.pcalHeatSwatch {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 1px solid rgba(50, 41, 33, 0.08);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.pcalHeatSwatch.is-active {
+  border-color: var(--pcal-terracotta-deep);
+  box-shadow: 0 0 0 1.5px rgba(182, 85, 45, 0.25);
+}
+
+/* ---------------- Inline Arc Month/Year Jump Panel ---------------- */
+
+.pcalJumpPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0;
+  animation: pcalSlideFromRight 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pcalJumpYearBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pcalJumpYearStep {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--pcal-line);
+  border-radius: 8px;
+  background: var(--pcal-surface);
+  color: var(--pcal-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.pcalJumpYearStep:hover {
+  background: var(--pcal-surface-muted);
+}
+
+.pcalJumpYearStep svg.lucide {
+  width: 15px;
+  height: 15px;
+}
+
+.pcalJumpYearPills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pcalJumpYearChip {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pcal-muted);
+  font-size: 13px;
+  font-weight: 520;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pcalJumpYearChip:hover {
+  background: var(--pcal-surface-muted);
+  color: var(--pcal-ink);
+}
+
+.pcalJumpYearChip.is-active {
+  background: var(--pcal-ink);
+  color: var(--pcal-ivory);
+}
+
+.pcalJumpMonthGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pcalJumpMonthBtn {
+  height: 58px;
+  padding: 8px 10px;
+  border: 1px solid var(--pcal-line-soft);
+  border-radius: 12px;
+  background: var(--heat-bg, var(--pcal-surface));
+  color: var(--pcal-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.pcalJumpMonthBtn:hover:not(.is-current) {
+  border-color: var(--pcal-line-strong);
+  background: var(--pcal-surface-muted);
+}
+
+.pcalJumpMonthBtn.is-current {
+  background: var(--pcal-terracotta);
+  border-color: var(--pcal-terracotta);
+  color: var(--pcal-ivory);
+  box-shadow: 0 3px 10px rgba(182, 85, 45, 0.22);
+}
+
+.pcalJumpMonthName {
+  font-size: 13.5px;
+  font-weight: 560;
+  line-height: 1;
+}
+
+.pcalJumpMonthMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pcal-muted);
+}
+
+.pcalJumpMonthBtn.is-current .pcalJumpMonthMeta {
+  color: rgba(255, 248, 238, 0.9);
+}
+
+.pcalJumpMonthDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pcal-terracotta);
+}
+
+.pcalJumpMonthDot.is-urgent {
+  background: var(--pcal-urgent);
+}
+
+.pcalJumpMonthBtn.is-current .pcalJumpMonthDot {
+  background: var(--pcal-ivory);
+}
+
+.pcalJumpMonthEmpty {
+  font-size: 11px;
+  color: rgba(120, 109, 97, 0.35);
+}
+
+/* ---------------- Right-Hand Editorial Timeline ---------------- */
+
+.pcalDetail {
+  min-width: 0;
+  padding-left: clamp(20px, 3vw, 36px);
+  border-left: 1px solid var(--pcal-line);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pcalDetailHead {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-bottom: 0;
+}
+
+.pcalDetailEyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pcal-muted-soft);
+}
+
+.pcalDetailTitleRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pcalDetailTitle {
+  margin: 0;
+  font-family: var(--pcal-serif);
+  font-size: clamp(22px, 2vw, 26px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--pcal-ink);
+}
+
+.pcalDetailCount {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--pcal-muted-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.pcalTodayBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(182, 85, 45, 0.12);
+  color: var(--pcal-terracotta-deep);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ---------------- Timeline Event Rows ---------------- */
+
+.pcalEventList {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pcalEvent {
+  position: relative;
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 12px;
+  margin: 0 -12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pcal-ink);
+  min-width: 0;
+}
+
+.pcalEvent.is-action {
+  cursor: pointer;
+}
+
+.pcalEvent.is-action:hover {
+  background: var(--pcal-surface-muted);
+}
+
+.pcalEventIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--kind-color) 11%, var(--pcal-surface));
+  color: var(--kind-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.pcalEventIcon svg.lucide {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.85;
+}
+
+.pcalEventBody {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pcalEventTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pcalEventTitle {
+  font-size: 14.5px;
+  font-weight: 540;
+  line-height: 1.3;
+  color: var(--pcal-ink);
+}
+
+.pcalEventSub {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--pcal-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pcalStatus {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--pcal-muted-bg);
+  color: #5b4f44;
+  font-size: 11px;
+  font-weight: 560;
+  text-transform: lowercase;
+}
+
+.pcalStatus.is-urgent {
+  background: var(--pcal-urgent-bg);
+  color: var(--pcal-urgent);
+}
+
+.pcalStatus.is-positive {
+  background: var(--pcal-positive-bg);
+  color: var(--pcal-positive);
+}
+
+.pcalEventRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.pcalAmount {
+  font-size: 14px;
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+  color: var(--pcal-ink);
+}
+
+.pcalChevron {
+  width: 16px;
+  height: 16px;
+  color: var(--pcal-muted-soft);
+  transition: transform 160ms ease, color 160ms ease;
+}
+
+.pcalEvent.is-action:hover .pcalChevron {
+  color: var(--pcal-terracotta);
+  transform: translateX(2px);
+}
+
+/* ---------------- "Also in Month" Quick-Hop Rail ---------------- */
+
+.pcalMonthRail {
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pcal-line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pcalMonthRailLabel {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pcal-muted-soft);
+}
+
+.pcalMonthRailList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pcalMonthRailRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  margin: 0 -10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--pcal-ink);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pcalMonthRailRow:hover {
+  background: var(--pcal-surface-muted);
+}
+
+.pcalMonthRailDate {
+  font-weight: 520;
+  color: #4b4036;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pcalMonthRailPreview {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--pcal-muted);
+}
+
+.pcalMonthRailDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.pcalMonthRailText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------- Empty States ---------------- */
+
+.pcalEmptyDay,
+.pcalEmptyMonth {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.pcalEmptyDay p,
+.pcalEmptyTitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--pcal-muted);
+}
+
+.pcalQuietLink {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pcal-terracotta);
+  font-size: 13.5px;
+  font-weight: 540;
+  cursor: pointer;
+}
+
+.pcalQuietLink:hover {
+  color: var(--pcal-terracotta-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pcalEmptyActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pcalJumpBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid var(--pcal-line-strong);
+  background: var(--pcal-surface);
+  color: var(--pcal-ink);
+  font-size: 13px;
+  font-weight: 520;
+  cursor: pointer;
+}
+
+.pcalJumpBtn svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+
+.pcalJumpBtn:hover {
+  background: var(--pcal-surface-muted);
+}
+
+.pcalJumpBtn.is-primary {
+  background: var(--pcal-terracotta);
+  border-color: var(--pcal-terracotta);
+  color: var(--pcal-ivory);
+}
+
+.pcalJumpBtn.is-primary:hover {
+  background: var(--pcal-terracotta-deep);
+}
+
+/* ---------------- Agenda Timeline View ---------------- */
+
+.pcalAgenda {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.pcalAgendaGroup {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+  gap: 16px 28px;
+  padding: 18px 0;
+  border-top: 1px solid var(--pcal-line-soft);
+}
+
+.pcalAgendaGroup:first-child {
+  border-top: 0;
+  padding-top: 6px;
+}
+
+.pcalAgendaDateCol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 10px;
+}
+
+.pcalAgendaDateRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pcalAgendaDate {
+  margin: 0;
+  font-family: var(--pcal-serif);
+  font-size: 17px;
+  font-weight: 520;
+  color: var(--pcal-ink);
+}
+
+.pcalAgendaGroup.is-today .pcalAgendaDate {
+  color: var(--pcal-terracotta-deep);
+}
+
+.pcalAgendaCount {
+  font-size: 12px;
+  color: var(--pcal-muted-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.pcalAgendaEvents {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* ---------------- Responsive & Mobile ---------------- */
+
+@media (max-width: 880px) {
+  .pcalSplit {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .pcalDetail {
+    padding-left: 0;
+    padding-top: 16px;
+    border-left: 0;
+    border-top: 1px solid var(--pcal-line-soft);
+  }
+}
+
+@media (max-width: 600px) {
+  .pcal {
+    --arc-gap: 3px;
+    gap: 10px;
+  }
+
+  .pcalHeader {
+    gap: 8px;
+  }
+
+  .pcalMonthTitle {
+    font-size: 24px;
+  }
+
+  .pcalControls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .pcalFilters {
+    gap: 4px;
+  }
+
+  .pcalFilterBtn {
+    height: 27px;
+    padding: 0 10px;
+  }
+
+  .pcalSplit {
+    gap: 10px;
+  }
+
+  .pcalGridWrap {
+    gap: 4px;
+  }
+
+  .pcalWeekdays {
+    padding: 0 0 2px;
+  }
+
+  .pcalWeekdayFull {
+    display: none;
+  }
+
+  .pcalWeekdayNarrow {
+    display: inline;
+  }
+
+  .pcalMonthViewport {
+    min-height: 255px;
+  }
+
+  .pcalSelectionDisc,
+  .pcalCell {
+    height: 40px;
+  }
+
+  .pcalSelectionDiscFill,
+  .pcalCell {
+    border-radius: 10px;
+  }
+
+  .pcalCell {
+    padding: 3px 2px 2px;
+    gap: 2px;
+  }
+
+  .pcalCell.is-today:not(.is-selected)::after {
+    border-radius: 9px;
+  }
+
+  .pcalHeatFooter {
+    display: none;
+  }
+
+  .pcalJumpPanel {
+    gap: 10px;
+    padding: 2px 0;
+  }
+
+  .pcalJumpMonthGrid {
+    gap: 6px;
+  }
+
+  .pcalJumpMonthBtn {
+    height: 48px;
+  }
+
+  .pcalIconBtn,
+  .pcalTodayBtn,
+  .pcalViewBtn {
+    height: 32px;
+  }
+
+  .pcalIconBtn {
+    width: 32px;
+  }
+
+  .pcalDetail {
+    padding-top: 12px;
+    gap: 8px;
+  }
+
+  .pcalDetailHead {
+    gap: 2px;
+  }
+
+  .pcalDetailTitle {
+    font-size: 20px;
+  }
+
+  .pcalEvent {
+    padding: 8px 8px;
+    margin: 0 -8px;
+    gap: 10px;
+  }
+
+  .pcalEventSub {
+    white-space: normal;
+  }
+
+  .pcalAgendaGroup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 0;
+  }
+
+  .pcalAgendaDateCol {
+    padding-top: 0;
+  }
+}
+
+/* ---------------- Reduced Motion ---------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .pcal button,
+  .pcalMonthJumpToggle svg.lucide,
+  .pcalSelectionDisc,
+  .pcalCell,
+  .pcalDayNum,
+  .pcalChevron {
+    transition: none !important;
+  }
+
+  .pcalMonthPane.dir-next,
+  .pcalMonthPane.dir-prev,
+  .pcalJumpPanel {
+    animation: none !important;
+  }
+}
