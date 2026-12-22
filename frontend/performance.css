@@ -1,8 +1,8 @@
 .performance {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 22px 0 18px;
+  gap: 16px;
+  padding: 4px 0 18px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -30,7 +30,7 @@
 }
 
 .perfHeadline {
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .perfHeadline strong {

@@ -487,67 +487,94 @@ export default function CashflowStackChart({
         </span>
       </div>
 
-      {pinnedRow && (
-        <div
-          className="cfDetail"
-          role="region"
-          aria-label={`${label(pinnedRow.key, true)} cash flow details`}
-        >
-          <div className="cfDetailHead">
-            <div className="cfDetailTitle">
-              <strong>{label(pinnedRow.key, true)}</strong>
-              <span>Revenue {money(pinnedRow.income)}</span>
-              {!summary.isFullStack && summary.activeKeys.length > 1 && (
-                <span>
-                  {summary.visibleLabel} {money(pinnedRow.visibleSum)}
-                </span>
-              )}
+      {pinnedRow && (() => {
+        const isSingleMonth = rows.length === 1;
+        const hasDebtSplit =
+          pinnedRow.principalCents !== 0 || pinnedRow.interestCents !== 0;
+        const showVisibleSum =
+          !isSingleMonth &&
+          !summary.isFullStack &&
+          summary.activeKeys.length > 1;
+        return (
+          <div
+            className="cfDetail"
+            role="region"
+            aria-label={`${label(pinnedRow.key, true)} cash flow details`}
+          >
+            <div className="cfDetailHead">
+              <div className="cfDetailTitle">
+                <strong>{label(pinnedRow.key, true)}</strong>
+                {!isSingleMonth && (
+                  <span>Revenue {money(pinnedRow.income)}</span>
+                )}
+                {showVisibleSum && (
+                  <span>
+                    {summary.visibleLabel} {money(pinnedRow.visibleSum)}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="cfDetailClose"
+                aria-label="Close month details"
+                onClick={clearPin}
+              >
+                ×
+              </button>
             </div>
-            <button
-              type="button"
-              className="cfDetailClose"
-              aria-label="Close month details"
-              onClick={clearPin}
-            >
-              ×
-            </button>
-          </div>
-          <div className="cfDetailGrid">
-            {availableSeries.map((s) => (
-              <span className="cfDetailItem" key={s.key}>
-                <span className="cfSwatch" style={{ background: s.color }} />
-                {s.label} <b>{money(pinnedRow[s.key])}</b>
-              </span>
-            ))}
-            {(pinnedRow.principalCents !== 0 || pinnedRow.interestCents !== 0) && (
-              <span className="cfDetailItem">
-                Principal <b>{money(pinnedRow.principal)}</b> · Interest{" "}
-                <b>{money(pinnedRow.interest)}</b>
-              </span>
+            {(!isSingleMonth || hasDebtSplit) && (
+              <div className="cfDetailGrid">
+                {!isSingleMonth &&
+                  availableSeries.map((s) => (
+                    <span className="cfDetailItem" key={s.key}>
+                      <span
+                        className="cfSwatch"
+                        style={{ background: s.color }}
+                      />
+                      {s.label} <b>{money(pinnedRow[s.key])}</b>
+                    </span>
+                  ))}
+                {hasDebtSplit && (
+                  <span className="cfDetailItem">
+                    {pinnedRow.principalCents !== 0 && (
+                      <>
+                        Principal <b>{money(pinnedRow.principal)}</b>
+                      </>
+                    )}
+                    {pinnedRow.principalCents !== 0 &&
+                      pinnedRow.interestCents !== 0 && " · "}
+                    {pinnedRow.interestCents !== 0 && (
+                      <>
+                        Interest <b>{money(pinnedRow.interest)}</b>
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
             )}
+            {pinnedRow.hasMixedSigns && summary.isFullStack && (
+              <div className="cfTipNote">Tick marks net revenue</div>
+            )}
+            <div className="cfDetailActions">
+              <button
+                type="button"
+                onClick={() => onNavigate("Maintenance", pinnedRow.key)}
+              >
+                Maintenance →
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate("Expenses", pinnedRow.key)}
+              >
+                Expenses →
+              </button>
+              <button type="button" onClick={() => onNavigate("Books")}>
+                Books →
+              </button>
+            </div>
           </div>
-          {pinnedRow.hasMixedSigns && summary.isFullStack && (
-            <div className="cfTipNote">Tick marks net revenue</div>
-          )}
-          <div className="cfDetailActions">
-            <button
-              type="button"
-              onClick={() => onNavigate("Maintenance", pinnedRow.key)}
-            >
-              Maintenance →
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate("Expenses", pinnedRow.key)}
-            >
-              Expenses →
-            </button>
-            <button type="button" onClick={() => onNavigate("Books")}>
-              Books →
-            </button>
-          </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

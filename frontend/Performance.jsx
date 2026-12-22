@@ -45,7 +45,7 @@ const percent = (n) =>
     ? "—"
     : n.toLocaleString("en-US", { maximumFractionDigits: 2 }) + "%";
 
-export default function Performance({ report, ctx }) {
+export default function Performance({ report, ctx, extraAction }) {
   const [view, setView] = useState("Vacancy");
   const [focus, setFocus] = useState("");
   const [segment, setSegment] = useState(null);
@@ -97,6 +97,7 @@ export default function Performance({ report, ctx }) {
                 {trackedMonths} of {months.length} months tracked
               </span>
             )}
+            {extraAction}
             <button
               type="button"
               className="link"
@@ -158,7 +159,10 @@ export default function Performance({ report, ctx }) {
                 <span>No tracked history yet</span>
               ) : (
                 <>
-                  <span>{t12.vacant_days} vacant unit-days</span>
+                  <span>
+                    {t12.vacant_days} vacant{" "}
+                    {t12.vacant_days === 1 ? "unit-day" : "unit-days"}
+                  </span>
                   <span aria-hidden="true">·</span>
                   <span>{money(t12.vacancy_loss)} estimated loss</span>
                 </>

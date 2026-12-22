@@ -73,6 +73,18 @@ export function inListingsQueue(p, channels = []) {
   return !p.occupied || !p.booked || channels.some((c) => Boolean(listingAlert(p, c)));
 }
 
+// Return the shared checked date only when every channel in the set has the same non-empty date.
+export function uniformCheckedDate(channels = []) {
+  if (!channels.length) return null;
+  const first = channels[0]?.checked;
+  if (!first) return null;
+  return channels.every((c) => c?.checked === first) ? first : null;
+}
+
+export function externalLiveLabel(count) {
+  return `${count} ${count === 1 ? "external ad" : "external ads"} live`;
+}
+
 // Neat compact currency ticks for analytics axes ($0, not $0k; -$4.5k, $18k, $1.2M).
 export function formatAxisCurrency(value) {
   const n = Number(value) || 0;

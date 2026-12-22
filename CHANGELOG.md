@@ -2,6 +2,16 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## UI simplification pass
+
+- Simplified Overview and shell chrome: tightened metric tile and attention copy with descriptive labels, removed redundant breakdown rows from single-month cash-flow detail drawers while keeping non-zero debt splits, enlarged the drawer close target, and improved mobile header action wrapping.
+- Streamlined complex and listing views: replaced the complex hero stat cards with a compact inline summary strip, added unit labels and counts to Leasing, moved the Property valuation link into the Insights header, showed the Rent Roll pending-checks note only when applicable, and condensed Listings cards with deduplicated ad-check dates and inline footer actions instead of per-card disclosures.
+- Decluttered Tenants, Leases, and Applications: switched Tenants property filtering to a compact select, showed expiry years in lease badges and only exceptions in tenant rows (showing email or phone only on direct search), hid routine Active status tags while keeping exception tags, moved the expired-leases toggle into the Leases header, and trimmed Applications rows to a single move-in or applied date.
+- Focused operations, documents, messages, and dialogs: split Account and Settings into distinct views, trimmed Command Palette and Ask Glen helper boilerplate, tightened Notifications grouping, and added clean empty states, active-row highlights, and mobile back navigation across Messages and Documents.
+- Simplified analytics and money workflows: collapsed Valuation core inputs behind a disclosure once saved, corrected the comparable-sales total label, tightened Valuation chart ticks and Growth/Projections delta and reset controls, reduced repeated "No payment" and "Show more" labels in Spending Explorer, and disabled sticky hover tooltips on touch/compact bar charts.
+- Tightened Books, Bills, Payments, and Reports: combined the Cash book KPI strip and chart into one summary panel with an active filter chip, moved Bills filters into the list card and grouped aging/vendors into one accordion, removed single-segment and empty payment charts, showed renters their own share on paid rows, and formatted GL postings inline (`Dr → Cr`).
+- Verification: checked with a synthetic read-only capture covering all 14 host navigation pages, all 8 property tabs, demo Books tabs, and renter and available status filters. Private Sharing, DB-backed write flows (`flow.mjs`), and deployment have not been run or verified.
+
 ## Listings pricing removal
 
 - Removed the "Would a lower rent pay off?" (`Pricing`) disclosure component and its invocation from `frontend/Listings.jsx` (affecting both global and property Listings views), along with the unused `leaseTradeoff` import and `.pricing` styles in `frontend/owner.css`, while preserving `leaseTradeoff` in `frontend/owner.js` and its unit tests in `frontend/owner.test.js`.

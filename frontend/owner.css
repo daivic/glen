@@ -1354,6 +1354,35 @@ details.scenario[open] > summary .foldChevron {
   .paletteFoot {
     display: none;
   }
+  .heading {
+    align-items: center;
+    gap: 10px 12px;
+  }
+  .heading > h1 {
+    min-width: 0;
+  }
+}
+
+.heading > .flex:empty {
+  display: none;
+}
+
+@media (max-width: 500px) {
+  .heading > .flex {
+    flex-wrap: wrap;
+  }
+  .heading > .flex:has(> button:only-child) {
+    width: auto;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+  }
+  .heading .primary,
+  .heading .secondary {
+    padding-inline: 12px;
+    font-size: 13px;
+    min-height: 40px;
+    white-space: nowrap;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

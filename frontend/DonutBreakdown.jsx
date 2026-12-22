@@ -312,7 +312,7 @@ export default function DonutBreakdown({
               </>
             ) : (
               <>
-                Show all {signedRows.length} ({hiddenCount} more){" "}
+                Show {hiddenCount} more{" "}
                 <ChevronDown size={13} />
               </>
             )}
@@ -491,7 +491,7 @@ export default function DonutBreakdown({
               </>
             ) : (
               <>
-                Show all {slices.length} ({hiddenCount} more){" "}
+                Show {hiddenCount} more{" "}
                 <ChevronDown size={13} />
               </>
             )}

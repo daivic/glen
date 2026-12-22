@@ -531,10 +531,24 @@ function ComplexUnits({ scoped, model }) {
             onChange={(e) => search(e.target.value)}
           />
         </div>
+        <select
+          className="cxFilterSelect"
+          aria-label="Filter units by status"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          {statusPills.map((pill) => (
+            <option key={pill.key} value={pill.key}>
+              {pill.label} ({pill.count})
+            </option>
+          ))}
+        </select>
       </div>
 
       {visible.length > 0 ? (
-        <div className="cxMapGrid">{visible.map(renderTile)}</div>
+        <div className="cxMapGrid" data-count={visible.length}>
+          {visible.map(renderTile)}
+        </div>
       ) : (
         <Empty>No matching units</Empty>
       )}
@@ -594,23 +608,48 @@ function Landing(ctx) {
     model.missingRentCount > 0
       ? `Asking rent missing on ${model.missingRentCount} ${model.missingRentCount === 1 ? "unit" : "units"}`
       : null;
+  const unitMap = useMemo(
+    () => new Map(groups.map((g) => [g.property_id, g.unit])),
+    [groups],
+  );
+  const monthCharges = useMemo(() => monthly(scoped), [scoped.charges, scoped.selected]);
+  const rentSummary =
+    model.totalDue > 0
+      ? model.unscheduledOccupiedCount > 0
+        ? `${money(model.totalDue)} due (${model.unscheduledOccupiedCount} unscheduled)`
+        : `${money(model.totalDue)} rent due`
+      : model.scheduledCount === 0
+        ? "No rent charges"
+        : model.unscheduledOccupiedCount > 0
+          ? `$0 due (${model.unscheduledOccupiedCount} unscheduled)`
+          : "Rent paid";
+  const repairSummary =
+    model.openRepairsCount > 0
+      ? model.urgentRepairsCount > 0
+        ? `${model.openRepairsCount} open ${model.openRepairsCount === 1 ? "repair" : "repairs"} (${model.urgentRepairsCount} urgent)`
+        : `${model.openRepairsCount} open ${model.openRepairsCount === 1 ? "repair" : "repairs"}`
+      : "No open repairs";
 
   const rows = (items, title, info) =>
     items.length ? (
-      items.map((x) => (
-        <Row
-          key={
-            x.id ||
-            x.lease_id ||
-            x.application_id ||
-            x.repair_id ||
-            x.expense_id
-          }
-          title={x.title || x.tenant || x.name}
-          sub={ctx.prop(x).name + " · " + info(x)}
-          onClick={() => open(title, x)}
-        />
-      ))
+      items.map((x) => {
+        const unitNo = unitMap.get(x.property_id);
+        const place = unitNo ? `Unit ${unitNo}` : ctx.prop(x).name;
+        return (
+          <Row
+            key={
+              x.id ||
+              x.lease_id ||
+              x.application_id ||
+              x.repair_id ||
+              x.expense_id
+            }
+            title={x.title || x.tenant || x.name}
+            sub={place + " · " + info(x)}
+            onClick={() => open(title, x)}
+          />
+        );
+      })
     ) : (
       <Empty />
     );
@@ -629,47 +668,20 @@ function Landing(ctx) {
           <p className="cxIntro">
             {c.address}, {c.city}, {c.state} {c.zip}
           </p>
-          <div className="cxHeroStats">
-            <div className="cxHeroStat">
-              <span className="cxHeroStatVal">
-                {model.counts.Occupied} / {model.total}
-              </span>
-              <span className="cxHeroStatKey">
-                Occupied ({model.occupancyPct}%)
-              </span>
-            </div>
-            <div className="cxHeroStat">
-              <span
-                className={`cxHeroStatVal${model.totalDue > 0 ? " cxHeroStatVal--alert" : ""}`}
-              >
-                {model.totalDue > 0
-                  ? money(model.totalDue)
-                  : model.scheduledCount === 0
-                    ? "No charges"
-                    : model.unscheduledOccupiedCount > 0
-                      ? "$0 due"
-                      : "All paid"}
-              </span>
-              <span className="cxHeroStatKey">
-                {model.totalDue > 0
-                  ? model.unscheduledOccupiedCount > 0
-                    ? `Rent due (${model.unscheduledOccupiedCount} unscheduled)`
-                    : "Rent due this month"
-                  : model.unscheduledOccupiedCount > 0
-                    ? `${model.unscheduledOccupiedCount} occupied ${model.unscheduledOccupiedCount === 1 ? "unit" : "units"} unscheduled`
-                    : "Monthly rent"}
-              </span>
-            </div>
-            <div className="cxHeroStat">
-              <span className="cxHeroStatVal">
-                {model.openRepairsCount > 0 ? model.openRepairsCount : "None"}
-              </span>
-              <span className="cxHeroStatKey">
-                {model.urgentRepairsCount > 0
-                  ? `Open repairs (${model.urgentRepairsCount} urgent)`
-                  : "Open repairs"}
-              </span>
-            </div>
+          <div className="cxHeroMeta">
+            <span className="cxHeroItem">
+              {model.counts.Occupied}/{model.total} occupied
+            </span>
+            <span
+              className={`cxHeroItem${model.totalDue > 0 ? " cxHeroItem--alert" : ""}`}
+            >
+              {rentSummary}
+            </span>
+            <span
+              className={`cxHeroItem${model.urgentRepairsCount > 0 ? " cxHeroItem--alert" : ""}`}
+            >
+              {repairSummary}
+            </span>
           </div>
         </div>
       </div>
@@ -685,7 +697,12 @@ function Landing(ctx) {
           "Documents",
           "Insights",
         ].map((t) => (
-          <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>
+          <button
+            type="button"
+            key={t}
+            aria-pressed={t === tab}
+            onClick={() => setTab(t)}
+          >
             {t}
           </button>
         ))}
@@ -695,8 +712,10 @@ function Landing(ctx) {
       {tab === "Rent roll" && (
         <>
           {missingRentLabel && <p className="cxMissing">{missingRentLabel}</p>}
-          {monthly(scoped).length ? (
-            <RentRoll {...scoped} />
+          {monthCharges.length ? (
+            <div className="cxRentRoll">
+              <RentRoll {...scoped} />
+            </div>
           ) : (
             <Empty>No scheduled rent for this month</Empty>
           )}
@@ -704,9 +723,9 @@ function Landing(ctx) {
       )}
       {tab === "Listings" && <Listings {...scoped} />}
       {tab === "Leasing" && (
-        <>
+        <div className="cxLeasing">
           <section>
-            <h2>Leases</h2>
+            <h2>Leases ({leases.length})</h2>
             {rows(
               leases,
               "Lease details",
@@ -714,10 +733,10 @@ function Landing(ctx) {
             )}
           </section>
           <section>
-            <h2>Applications</h2>
+            <h2>Applications ({applications.length})</h2>
             {rows(applications, "Application", (a) => a.status)}
           </section>
-        </>
+        </div>
       )}
       {tab === "Maintenance" && (
         <SpendingExplorer
@@ -744,11 +763,21 @@ function Landing(ctx) {
       {tab === "Documents" && <Documents {...scoped} />}
       {tab === "Insights" && (
         <>
-          <button className="link" onClick={() => go("Valuation", c.building)}>
-            View property valuation <ChevronRight size={15} />
-          </button>
           {missingRentLabel && <p className="cxMissing">{missingRentLabel}</p>}
-          <Performance key={selected} ctx={scoped} report={report} />
+          <Performance
+            key={selected}
+            ctx={scoped}
+            report={report}
+            extraAction={
+              <button
+                type="button"
+                className="link"
+                onClick={() => go("Valuation", c.building)}
+              >
+                Property valuation <ChevronRight size={14} />
+              </button>
+            }
+          />
         </>
       )}
     </>

@@ -7,8 +7,10 @@ import {
   filterPaymentRows,
   filterPerformanceGaps,
   getBarOpacity,
+  paidRowAmount,
   paymentRowSegmentDisplay,
   performanceGapDisplay,
+  residentShare,
 } from "./collectionsChart.js";
 
 test("buildPerformanceSeries preserves null for untracked months vs zero for tracked months", () => {
@@ -318,4 +320,97 @@ test("paymentRowSegmentDisplay maps filtered host rows to the selected segment w
     hidePrepaidInSub: true,
     subAssistanceMode: "full",
   });
+});
+
+test("buildPaymentSegments exposes singleSegment only when exactly one nonzero segment exists", () => {
+  const paidOnly = [
+    {
+      payment_id: "p1",
+      amount: 2850,
+      resident_paid: 2850,
+      agency_paid: 0,
+      prepaid: 0,
+      resident_due: 0,
+      assistance: 0,
+      pending_check: 0,
+    },
+    {
+      payment_id: "p2",
+      amount: 2200,
+      resident_paid: 2200,
+      agency_paid: 0,
+      prepaid: 0,
+      resident_due: 0,
+      assistance: 0,
+      pending_check: 0,
+    },
+  ];
+  const single = buildPaymentSegments(paidOnly, { host: true, aging: false });
+  assert.equal(single.singleSegment?.key, "collected");
+  assert.equal(single.singleSegment?.label, "Collected");
+  assert.equal(single.singleSegment?.amount, 5050);
+
+  const agencyPendingOnly = [
+    {
+      payment_id: "p3",
+      amount: 2600,
+      resident_paid: 0,
+      agency_paid: 0,
+      prepaid: 0,
+      resident_due: 0,
+      assistance: 1800,
+      pending_check: 1800,
+    },
+  ];
+  const agencySingle = buildPaymentSegments(agencyPendingOnly, {
+    host: true,
+    aging: false,
+  });
+  assert.equal(agencySingle.singleSegment?.key, "agency_due");
+  assert.equal(agencySingle.singleSegment?.amount, 1800);
+  assert.equal(agencySingle.singleSegment?.pending, 1800);
+
+  const multi = buildPaymentSegments(
+    [
+      paidOnly[0],
+      {
+        payment_id: "p4",
+        amount: 2600,
+        resident_paid: 0,
+        agency_paid: 0,
+        prepaid: 0,
+        resident_due: 800,
+        assistance: 1800,
+        pending_check: 1800,
+      },
+    ],
+    { host: true, aging: false },
+  );
+  assert.equal(multi.singleSegment, null);
+  assert.equal(buildPaymentSegments([], { host: true, aging: false }), null);
+  assert.equal(buildPaymentSegments(paidOnly, { host: false, aging: false }), null);
+});
+
+test("residentShare and paidRowAmount isolate renter portion from agency assistance", () => {
+  const assisted = {
+    amount: 2600,
+    assistance: 1800,
+    resident_paid: 800,
+    resident_due: 0,
+    agency_paid: 0,
+  };
+  assert.equal(residentShare(assisted), 800);
+  assert.equal(paidRowAmount(assisted, false), 800);
+  assert.equal(paidRowAmount(assisted, true), 2600);
+
+  const fullySubsidized = {
+    amount: 1500,
+    assistance: 1500,
+    resident_paid: 0,
+    resident_due: 0,
+    agency_paid: 1500,
+  };
+  assert.equal(residentShare(fullySubsidized), 0);
+  assert.equal(paidRowAmount(fullySubsidized, false), 0);
+  assert.equal(paidRowAmount(fullySubsidized, true), 1500);
 });

@@ -24,8 +24,10 @@ import {
   ChevronRight,
   KeyRound,
   ShieldCheck,
+  Settings,
   X,
 } from "lucide-react";
+import "./operations.css";
 import {
   Field,
   Amount,
@@ -218,17 +220,16 @@ function CommandPalette({
             title={raw ? `Ask Glen: “${raw}”` : "Ask Glen"}
             sub={
               raw
-                ? "Ask the assistant about your records"
+                ? undefined
                 : host
-                ? "Rent, cash flow, bills, or valuation"
-                : "Payments, leases, or maintenance"
+                  ? "Rent, cash flow, bills, or valuation"
+                  : "Payments, leases, or maintenance"
             }
             left={
               <span className="rowIcon accent" aria-hidden="true">
                 <Feather size={16} />
               </span>
             }
-            right={cursor === 0 ? <kbd className="paletteKey">↵</kbd> : null}
             onClick={() => askGlen(raw, Boolean(raw))}
           />
         </div>
@@ -295,11 +296,6 @@ function CommandPalette({
             })}
           </div>
         )}
-      </div>
-      <div className="paletteFoot" aria-hidden="true">
-        <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
-        <span><kbd>↵</kbd> Select</span>
-        <span><kbd>Esc</kbd> Close</span>
       </div>
     </div>
   );
@@ -536,26 +532,77 @@ export default function Details({
           setQ((await api("recovery", v)).code),
         )(<Field name="current" type="password" label="Current password" />)
       );
-    case "Account":
-    case "Settings":
+    case "Account": {
+      const signOut = async () => {
+        await api("logout", {});
+        localStorage.session = Date.now();
+        location.assign("/");
+      };
       return (
-        <div className="prefs">
+        <div className="prefs opsDialog">
           <div className="profile">
             <span className="avatar">{initial(me.name)}</span>
             <div className="profileMeta">
               <b>{me.name}</b>
               <small>{me.email}</small>
+              <div className="opsRoleMeta">
+                {host ? "Host account" : "Renter account"}
+              </div>
             </div>
-            <span className="rolePill">{host ? "Host" : "Renter"}</span>
           </div>
-          <h3>{host ? "Host" : "Renter"} workspace</h3>
-          <div className="dialogGroup">
+          <div className="opsRows">
+            <button
+              type="button"
+              className="dialogRow"
+              onClick={() => open("Settings")}
+            >
+              <span className="rowIcon" aria-hidden="true">
+                <Settings size={16} />
+              </span>
+              <span className="grow">
+                Workspace &amp; security settings
+              </span>
+              <ChevronRight
+                size={15}
+                className="rowChevron"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+          <div className="opsDivider" />
+          <div className="opsRows">
+            <button
+              type="button"
+              className="dialogRow dangerRow"
+              onClick={signOut}
+            >
+              <span className="rowIcon danger" aria-hidden="true">
+                <LogOut size={16} />
+              </span>
+              <span className="grow">Sign out</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+    case "Settings": {
+      const hasSecurity = !me.email.endsWith("@demo.glen.invalid");
+      return (
+        <div className="prefs opsDialog">
+          <h3 className="opsSectionLabel">Workspace</h3>
+          <div className="opsRows">
             <button type="button" className="dialogRow" onClick={switchRole}>
               <span className="rowIcon" aria-hidden="true">
                 <ArrowLeftRight size={16} />
               </span>
-              <span className="grow">Switch to {host ? "renter" : "host"} view</span>
-              <ChevronRight size={15} className="rowChevron" aria-hidden="true" />
+              <span className="grow">
+                Switch to {host ? "renter" : "host"} view
+              </span>
+              <ChevronRight
+                size={15}
+                className="rowChevron"
+                aria-hidden="true"
+              />
             </button>
             {config.demo && (
               <button
@@ -575,14 +622,38 @@ export default function Details({
                 <span className="grow">
                   Open {me.email.startsWith("demo@") ? "renter" : "host"} demo
                 </span>
-                <ChevronRight size={15} className="rowChevron" aria-hidden="true" />
+                <ChevronRight
+                  size={15}
+                  className="rowChevron"
+                  aria-hidden="true"
+                />
               </button>
             )}
+            <button
+              type="button"
+              className="dialogRow"
+              onClick={() => open("Account")}
+            >
+              <span className="rowIcon" aria-hidden="true">
+                <UserRound size={16} />
+              </span>
+              <span className="grow">
+                Account
+                <span className="opsRowSub">
+                  {me.name} · {me.email}
+                </span>
+              </span>
+              <ChevronRight
+                size={15}
+                className="rowChevron"
+                aria-hidden="true"
+              />
+            </button>
           </div>
-          {!me.email.endsWith("@demo.glen.invalid") && (
+          {hasSecurity && (
             <>
-              <h3>Security</h3>
-              <div className="dialogGroup">
+              <h3 className="opsSectionLabel">Security</h3>
+              <div className="opsRows">
                 {config.private && (
                   <div className="dialogMetaRow">
                     Two-step verification enabled
@@ -597,7 +668,11 @@ export default function Details({
                     <KeyRound size={16} />
                   </span>
                   <span className="grow">Change password</span>
-                  <ChevronRight size={15} className="rowChevron" aria-hidden="true" />
+                  <ChevronRight
+                    size={15}
+                    className="rowChevron"
+                    aria-hidden="true"
+                  />
                 </button>
                 <button
                   type="button"
@@ -608,12 +683,17 @@ export default function Details({
                     <ShieldCheck size={16} />
                   </span>
                   <span className="grow">Recovery code</span>
-                  <ChevronRight size={15} className="rowChevron" aria-hidden="true" />
+                  <ChevronRight
+                    size={15}
+                    className="rowChevron"
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
             </>
           )}
-          <div className="dialogGroup sessionGroup">
+          <div className="opsDivider" />
+          <div className="opsRows">
             <button
               type="button"
               className="dialogRow dangerRow"
@@ -631,6 +711,7 @@ export default function Details({
           </div>
         </div>
       );
+    }
     case "Change password":
       return submit("Change password", (v) => run("password", v))(
         <>
@@ -668,12 +749,20 @@ export default function Details({
           Date.parse(l.end_date) - Date.parse(today) <= 30 * 86400000,
       );
       const fresh = (n) => x.unread?.includes(n.id);
+      const newNotices = data.notices.filter((n) => !!fresh(n));
+      const earlierNotices = data.notices.filter((n) => !fresh(n));
+      const groups = [
+        ...(newNotices.length ? [["New", newNotices, true]] : []),
+        ...(earlierNotices.length
+          ? [[newNotices.length ? "Earlier" : "Recent", earlierNotices, false]]
+          : []),
+      ];
       return (
-        <div className="finder noticesDialog">
+        <div className="finder noticesDialog opsDialog">
           {!!expiring.length && (
             <>
-              <h3>Leases ending within 30 days</h3>
-              <div className="dialogGroup">
+              <h3>Ending soon</h3>
+              <div className="opsNoticeList">
                 {expiring
                   .sort((a, b) => a.end_date.localeCompare(b.end_date))
                   .map((l) => (
@@ -692,39 +781,36 @@ export default function Details({
               </div>
             </>
           )}
-          {["New", "Earlier"].map((group, i) => {
-            const list = data.notices.filter((n) => !!fresh(n) === (i === 0));
-            return list.length ? (
-              <React.Fragment key={group}>
-                <h3>{group}</h3>
-                <div className="dialogGroup">
-                  {list.map((n) => (
-                    <Row
-                      key={n.id}
-                      left={
-                        <span
-                          className={i === 0 ? "rowIcon accent" : "rowIcon"}
-                          aria-hidden="true"
-                        >
-                          <Bell size={15} />
-                        </span>
-                      }
-                      title={n.body}
-                      sub={
-                        n.page +
-                        " · " +
-                        new Date(n.created).toLocaleString(undefined, {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })
-                      }
-                      onClick={() => go(n.page)}
-                    />
-                  ))}
-                </div>
-              </React.Fragment>
-            ) : null;
-          })}
+          {groups.map(([group, list, isNew]) => (
+            <React.Fragment key={group}>
+              <h3>{group}</h3>
+              <div className="opsNoticeList">
+                {list.map((n) => (
+                  <Row
+                    key={n.id}
+                    left={
+                      <span
+                        className={isNew ? "rowIcon accent" : "rowIcon"}
+                        aria-hidden="true"
+                      >
+                        <Bell size={15} />
+                      </span>
+                    }
+                    title={n.body}
+                    sub={
+                      n.page +
+                      " · " +
+                      new Date(n.created).toLocaleString(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })
+                    }
+                    onClick={() => go(n.page)}
+                  />
+                ))}
+              </div>
+            </React.Fragment>
+          ))}
           {!expiring.length && !data.notices.length && (
             <Empty>
               You're caught up. No upcoming lease deadlines or updates.

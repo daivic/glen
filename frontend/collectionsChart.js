@@ -4,6 +4,11 @@ export const roundCents = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 export const agencyDue = (p) =>
   roundCents((Number(p?.assistance) || 0) - (Number(p?.agency_paid) || 0));
+export const residentShare = (p) =>
+  roundCents(Math.max(0, (Number(p?.amount) || 0) - (Number(p?.assistance) || 0)));
+
+export const paidRowAmount = (p, host = false) =>
+  host ? roundCents(p?.amount) : residentShare(p);
 
 /**
  * Opacity helper adapted from EvilCharts (MIT, legions-developer/evilcharts,
@@ -292,32 +297,35 @@ export function buildPaymentSegments(rows = [], { host = false, aging = false } 
   if (aging) {
     const total = roundCents(resident + agency);
     if (total <= 0) return null;
+    const agingSegments = [
+      {
+        key: "resident_due",
+        label: "Resident due",
+        amount: resident,
+        count: residentCount,
+        color: "#b5532c",
+        filterable: true,
+      },
+      {
+        key: "agency_due",
+        label: "Agency due",
+        amount: agency,
+        pending,
+        count: agencyCount,
+        color: "#c88a3b",
+        filterable: true,
+      },
+    ].map((s) => ({
+      ...s,
+      share: total > 0 ? Math.round((1000 * s.amount) / total) / 10 : 0,
+    }));
+    const nonzeroAging = agingSegments.filter((s) => s.amount > 0);
     return {
       headlineLabel: "Total outstanding",
       headlineValue: total,
       totalValue: total,
-      segments: [
-        {
-          key: "resident_due",
-          label: "Resident due",
-          amount: resident,
-          count: residentCount,
-          color: "#b5532c",
-          filterable: true,
-        },
-        {
-          key: "agency_due",
-          label: "Agency due",
-          amount: agency,
-          pending,
-          count: agencyCount,
-          color: "#c88a3b",
-          filterable: true,
-        },
-      ].map((s) => ({
-        ...s,
-        share: total > 0 ? Math.round((1000 * s.amount) / total) / 10 : 0,
-      })),
+      segments: agingSegments,
+      singleSegment: nonzeroAging.length === 1 ? nonzeroAging[0] : null,
     };
   }
 
@@ -367,11 +375,13 @@ export function buildPaymentSegments(rows = [], { host = false, aging = false } 
     share: total > 0 ? Math.round((1000 * s.amount) / total) / 10 : 0,
   }));
 
+  const nonzero = segments.filter((s) => s.amount > 0);
   return {
     headlineLabel: "Total billed",
     headlineValue: total,
     totalValue: total,
     segments,
+    singleSegment: nonzero.length === 1 ? nonzero[0] : null,
   };
 }
 

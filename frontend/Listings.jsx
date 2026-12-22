@@ -1,7 +1,8 @@
-import { inListingsQueue, listingAlert } from "./owner";
+import { externalLiveLabel, inListingsQueue, listingAlert, uniformCheckedDate } from "./owner";
 import React, { useEffect, useState } from "react";
 import { ArrowUpRight, Copy, Download, Plus } from "lucide-react";
 import { Disclosure, Field, Thumb, download, money, date, Empty, status } from "./common";
+import "./listings.css";
 const providers = [
   "Zillow",
   "Apartments.com",
@@ -15,7 +16,7 @@ const links = {
 };
 const link = (p) => location.origin + "/?listing=" + p.property_id;
 const ageLabel = (days, external = false) => {
-  if (days == null) return external ? "Live" : "Live · start unknown";
+  if (days == null) return "Live";
   const since =
     days === 0 ? "today" : `for ${days} ${days === 1 ? "day" : "days"}`;
   return (external ? "Tracked live " : "Live ") + since;
@@ -153,6 +154,8 @@ export function Listings({
         Number(a.p.booked) - Number(b.p.booked) ||
         Number(a.p.occupied) - Number(b.p.occupied),
     );
+  const allChannels = all.flatMap((r) => r.channels);
+  const commonChecked = uniformCheckedDate(allChannels);
   async function key(method) {
     show("");
     try {
@@ -200,23 +203,34 @@ export function Listings({
           </button>
         </div>
       </div>
-      <div className="channel-summary">
-        <b>{props.filter(live).length} live on Glen</b>
-        <span>{externalLive} external ads marked live</span>
-        <button className="link" onClick={() => choose("Needs action")}>
-          {actionCount} {actionCount === 1 ? "unit needs" : "units need"} action
-        </button>
-        {filter !== "All units" ? (
-          <button className="link" onClick={() => choose("All units")}>
-            See all {all.length} {all.length === 1 ? "unit" : "units"}
-          </button>
-        ) : (
-          queueCount < all.length && (
-            <button className="link" onClick={() => choose("Open & exceptions")}>
-              Back to queue ({queueCount})
+      <div className="channel-summary lsSummary">
+        <div className="lsSummaryStats">
+          <b>{props.filter(live).length} live on Glen</b>
+          <span>{externalLiveLabel(externalLive)}</span>
+          {commonChecked && (
+            <span className="lsCheckedGlobal">
+              Ads checked {date(commonChecked)}
+            </span>
+          )}
+        </div>
+        <div className="lsSummaryActions">
+          {actionCount > 0 && (
+            <button type="button" className="link" onClick={() => choose("Needs action")}>
+              {actionCount} {actionCount === 1 ? "unit needs" : "units need"} action
             </button>
-          )
-        )}
+          )}
+          {filter !== "All units" ? (
+            <button type="button" className="link" onClick={() => choose("All units")}>
+              See all {all.length} {all.length === 1 ? "unit" : "units"}
+            </button>
+          ) : (
+            queueCount < all.length && (
+              <button type="button" className="link" onClick={() => choose("Open & exceptions")}>
+                Back to queue ({queueCount})
+              </button>
+            )
+          )}
+        </div>
       </div>
       <div className="marketGrid">
         {!rows.length && (
@@ -235,8 +249,17 @@ export function Listings({
         )}
         {rows.map(({ p, channels }) => {
           const unitAlert = channels.map((c) => alertFor(p, c)).find(Boolean);
+          const unitTitle =
+            complex?.building && p.name.startsWith(complex.building + " · ")
+              ? "Unit " + p.name.slice(complex.building.length + 3)
+              : p.name;
+          const cardChecked = !commonChecked ? uniformCheckedDate(channels) : null;
+          const showPerRowChecked = !commonChecked && !cardChecked;
           return (
-            <section key={p.property_id} className="listing-unit">
+            <section
+              key={p.property_id}
+              className={`listing-unit${unitAlert ? " listing-unit--alert" : ""}`}
+            >
               <div className="listing-title">
                 <Thumb p={p} />
                 <div className="listing-lead">
@@ -252,132 +275,156 @@ export function Listings({
                       {unitAlert ? `${unitAlert} ad` : status(p)}
                     </span>
                   </div>
-                  <b>{p.name}</b>
+                  <b>{unitTitle}</b>
                 </div>
-                <button className="secondary" onClick={() => open("Track ad", p)}>
-                  <Plus />
-                  Track ad
-                </button>
               </div>
-            <div className="channel">
-              <b>Glen</b>
-              <span>
-                {live(p)
-                  ? ageLabel(p.listed_days)
-                  : p.booked
-                  ? "Leased"
-                  : "Off"}
-              </span>
-              {!p.rent_amount ? (
-                <button
-                  className="link"
-                  onClick={() => open("Edit property", p)}
-                >
-                  Set rent
-                </button>
-              ) : (
-                !p.booked && (
+              <div className="lsChannels">
+                <div className="channel">
+                  <b>Glen</b>
+                  <span>
+                    {live(p)
+                      ? ageLabel(p.listed_days)
+                      : p.booked
+                        ? "Leased"
+                        : "Off"}
+                  </span>
+                  {!p.rent_amount ? (
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => open("Edit property", p)}
+                    >
+                      Set rent
+                    </button>
+                  ) : (
+                    !p.booked && (
+                      <button
+                        type="button"
+                        className="link"
+                        disabled={busy}
+                        onClick={() =>
+                          run(
+                            "market",
+                            { property: p.property_id, available: !live(p) },
+                            live(p) ? "Unlisted on Glen" : "Listed on Glen",
+                          )
+                        }
+                      >
+                        {live(p) ? "Unlist" : "List on Glen"}
+                      </button>
+                    )
+                  )}
+                </div>
+                {channels.map((c) => (
+                  <div className="channel" key={c.channel}>
+                    {c.url ? (
+                      <a href={c.url} target="_blank" rel="noreferrer">
+                        {c.channel} <ArrowUpRight size={13} />
+                      </a>
+                    ) : (
+                      <b>{c.channel}</b>
+                    )}
+                    <span>
+                      {c.status === "Live"
+                        ? ageLabel(c.tracked_days, true)
+                        : c.status}
+                      {showPerRowChecked && c.checked && (
+                        <small className="lsRowChecked">Checked {date(c.checked)}</small>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => open("Update ad", { ...p, ad: c })}
+                    >
+                      {alertFor(p, c) || "Manage"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="lsCardFoot">
+                <div className="lsCardLinks">
                   <button
-                    className="link"
-                    disabled={busy}
-                    onClick={() =>
-                      run(
-                        "market",
-                        { property: p.property_id, available: !live(p) },
-                        live(p) ? "Unlisted on Glen" : "Listed on Glen",
-                      )
-                    }
+                    type="button"
+                    aria-label={"Copy listing " + p.name}
+                    className="lsCardLink"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(listing(p));
+                        toast("Listing copied");
+                      } catch {
+                        open("Listing text", { text: listing(p) });
+                      }
+                    }}
                   >
-                    {live(p) ? "Unlist" : "List on Glen"}
+                    <Copy size={13} />
+                    Copy text
                   </button>
-                )
-              )}
-            </div>
-            {channels.map((c) => (
-              <div className="channel" key={c.channel}>
-                {c.url ? (
-                  <a href={c.url} target="_blank" rel="noreferrer">
-                    {c.channel} <ArrowUpRight size={13} />
-                  </a>
-                ) : (
-                  <b>{c.channel}</b>
-                )}
-                <span>
-                  {c.status === "Live"
-                    ? ageLabel(c.tracked_days, true)
-                    : c.status}
-                  <small>Checked {date(c.checked)}</small>
-                </span>
-                <button
-                  className="link"
-                  onClick={() => open("Update ad", { ...p, ad: c })}
-                >
-                  {alertFor(p, c) || "Manage"}
-                </button>
+                  <button
+                    type="button"
+                    className="lsCardLink"
+                    onClick={() => open("Edit property", p)}
+                  >
+                    Edit listing
+                  </button>
+                </div>
+                <div className="lsCardMeta">
+                  {cardChecked && (
+                    <span className="lsCardChecked">Checked {date(cardChecked)}</span>
+                  )}
+                  <button
+                    type="button"
+                    className="secondary lsTrackBtn"
+                    onClick={() => open("Track ad", p)}
+                  >
+                    <Plus size={14} />
+                    Track ad
+                  </button>
+                </div>
               </div>
-            ))}
-            <Disclosure summary="Listing text & unit details" className="listingMore">
-              <div className="listingMoreActions">
-                <button
-                  aria-label={"Copy listing " + p.name}
-                  className="secondary"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(listing(p));
-                      toast("Listing copied");
-                    } catch {
-                      open("Listing text", { text: listing(p) });
-                    }
-                  }}
-                >
-                  <Copy />
-                  Copy listing text
-                </button>
-                <button
-                  className="secondary"
-                  onClick={() => open("Edit property", p)}
-                >
-                  Edit listing
-                </button>
-              </div>
-            </Disclosure>
-          </section>
-        );
+            </section>
+          );
         })}
       </div>
       {!complex && (
         <Disclosure summary="Partner inventory feed" className="feed">
-          <p>
-            Read-only feed at GET {location.origin}/api/inventory with a bearer
-            key (excludes drafts; booked, paused, and removed ads request
-            withdrawal). Glen does not push directly to external platforms.
-          </p>
-          {data.distribution.length ? (
-            <>
-              <small>
-                Active since {date(data.distribution[0].created)} · Revocation
-                stops future access.
-              </small>
-              <button className="link" onClick={() => key("DELETE")}>
-                Revoke feed key
-              </button>
-            </>
-          ) : (
-            <button className="link" onClick={() => key("POST")}>
-              Create read-only feed key
-            </button>
-          )}
-          {token && (
-            <label>
-              Copy this private key now. It appears only once.
-              <input
-                readOnly
-                value={token}
-                onFocus={(e) => e.target.select()}
-              />
-            </label>
-          )}
-          {message && <p role="alert">{message}</p>}
+          <div className="lsFeedBody">
+            <div className="lsFeedEndpoint">
+              <code>GET {location.origin}/api/inventory</code>
+              <span className="lsFeedNote">Bearer key required</span>
+            </div>
+            <p className="lsFeedNote">
+              Read-only pull feed. Excludes drafts; booked, paused, or removed ads
+              request withdrawal. Glen does not push to external platforms.
+            </p>
+            <div className="lsFeedRow">
+              {data.distribution.length ? (
+                <>
+                  <small>
+                    Active since {date(data.distribution[0].created)} · Revoking stops future access.
+                  </small>
+                  <button type="button" className="link" onClick={() => key("DELETE")}>
+                    Revoke feed key
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="link" onClick={() => key("POST")}>
+                  Create read-only feed key
+                </button>
+              )}
+            </div>
+            {token && (
+              <label>
+                Copy this private key now. It appears only once.
+                <input
+                  readOnly
+                  value={token}
+                  onFocus={(e) => e.target.select()}
+                />
+              </label>
+            )}
+            {message && <p role="alert">{message}</p>}
+          </div>
         </Disclosure>
       )}
     </>

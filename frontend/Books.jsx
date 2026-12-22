@@ -31,6 +31,7 @@ import { date, month, money, Field, sum, Empty, Row, Tag } from "./common";
 import { csv } from "./Payments";
 import { parseBank } from "./statement";
 import "./books.css";
+import "./booksWalk.css";
 const defaultBank = "Bank of America";
 const label = (e, prop) => prop(e).name + " · " + e.kind + " · " + e.memo;
 const INITIAL_LEDGER_ROWS = 6;
@@ -237,141 +238,141 @@ export default function Books(ctx) {
         <Reviews {...ctx} />
       ) : tab === "Cash book" ? (
         <>
-          <div className="panel balances">
-            {kpis.map(([k, v]) => (
-              <div key={k}>
-                <small>{k}</small>
-                <b>{money(v)}</b>
-              </div>
-            ))}
-          </div>
-          {hasChartData && (
-            <section className="panel booksChartPanel">
-              <div className="booksChartHead">
-                <div>
-                  <h3>
-                    {byComplex
-                      ? "Cash flow by property"
-                      : "Cash flow by category"}
-                  </h3>
-                  <div className="booksLegend">
-                    {hasInflow && (
-                      <span>
-                        <i className="booksDot in" /> Cash in
-                      </span>
-                    )}
-                    {hasOutflow && (
-                      <span>
-                        <i className="booksDot out" /> Cash out
-                      </span>
-                    )}
-                  </div>
+          <section className="panel booksSummaryPanel">
+            <div className="booksKpiStrip">
+              {kpis.map(([k, v]) => (
+                <div key={k}>
+                  <small>{k}</small>
+                  <b>{money(v)}</b>
                 </div>
-                {summaryGroups.length > 1 && (
-                  <div className="booksGroupControl">
-                    <select
-                      className="booksGroupSelect"
-                      aria-label={
-                        byComplex
-                          ? "Filter ledger by property"
-                          : "Filter ledger by category"
-                      }
-                      value={activeGroup}
-                      onChange={(e) => {
-                        setGroupFilter(e.target.value);
-                        setExpanded(false);
+              ))}
+            </div>
+            {hasChartData && (
+              <div className="booksChartSection">
+                <div className="booksChartHead">
+                  <div className="booksChartTitleRow">
+                    <h3>
+                      {byComplex
+                        ? "Cash flow by property"
+                        : "Cash flow by category"}
+                    </h3>
+                    <div className="booksLegend">
+                      {hasInflow && (
+                        <span>
+                          <i className="booksDot in" /> Cash in
+                        </span>
+                      )}
+                      {hasOutflow && (
+                        <span>
+                          <i className="booksDot out" /> Cash out
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {summaryGroups.length > 1 && (
+                    <div className="booksGroupControl">
+                      <select
+                        className="booksGroupSelect"
+                        aria-label={
+                          byComplex
+                            ? "Filter ledger by property"
+                            : "Filter ledger by category"
+                        }
+                        value={activeGroup}
+                        onChange={(e) => {
+                          setGroupFilter(e.target.value);
+                          setExpanded(false);
+                        }}
+                      >
+                        <option value="">
+                          {byComplex ? "All properties" : "All categories"}
+                        </option>
+                        {summaryGroups.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.label}
+                          </option>
+                        ))}
+                        {otherGroup && (
+                          <option value={otherGroup.id}>
+                            {otherGroup.label}
+                          </option>
+                        )}
+                      </select>
+                    </div>
+                  )}
+                </div>
+                <div
+                  className="booksChartWrap"
+                  role="img"
+                  aria-label="Cash in and cash out summary chart"
+                >
+                  <ResponsiveContainer width="100%" height={180}>
+                    <BarChart
+                      data={chartGroups}
+                      margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
+                      onClick={(state) => {
+                        const clicked = state?.activeLabel;
+                        if (clicked) toggleGroup(clicked);
                       }}
                     >
-                      <option value="">
-                        {byComplex
-                          ? `All properties (${rows.length})`
-                          : `All categories (${rows.length})`}
-                      </option>
-                      {summaryGroups.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.label} ({g.count})
-                        </option>
-                      ))}
-                      {otherGroup && (
-                        <option value={otherGroup.id}>
-                          {otherGroup.label} ({otherGroup.count})
-                        </option>
-                      )}
-                    </select>
-                  </div>
-                )}
-              </div>
-              <div
-                className="booksChartWrap"
-                role="img"
-                aria-label="Cash in and cash out summary chart"
-              >
-                <ResponsiveContainer width="100%" height={180}>
-                  <BarChart
-                    data={chartGroups}
-                    margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
-                    onClick={(state) => {
-                      const clicked = state?.activeLabel;
-                      if (clicked) toggleGroup(clicked);
-                    }}
-                  >
-                    <CartesianGrid
-                      vertical={false}
-                      stroke="#ece6dd"
-                      strokeDasharray="2 4"
-                    />
-                    <XAxis
-                      dataKey="id"
-                      interval={0}
-                      tickFormatter={(id) =>
-                        chartGroups.find((g) => g.id === id)?.shortLabel || id
-                      }
-                      tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis
-                      width={compact ? 44 : 52}
-                      tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
-                      tickLine={false}
-                      axisLine={false}
-                      tickFormatter={formatAxisCurrency}
-                    />
-                    <Tooltip
-                      cursor={{ fill: "#f4efe7", radius: 6 }}
-                      content={
-                        <BooksChartTooltip
-                          hasInflow={hasInflow}
-                          hasOutflow={hasOutflow}
+                      <CartesianGrid
+                        vertical={false}
+                        stroke="#ece6dd"
+                        strokeDasharray="2 4"
+                      />
+                      <XAxis
+                        dataKey="id"
+                        interval={0}
+                        tickFormatter={(id) =>
+                          chartGroups.find((g) => g.id === id)?.shortLabel || id
+                        }
+                        tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <YAxis
+                        width={compact ? 44 : 52}
+                        tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
+                        tickLine={false}
+                        axisLine={false}
+                        tickFormatter={formatAxisCurrency}
+                      />
+                      <Tooltip
+                        cursor={{ fill: "#f4efe7", radius: 6 }}
+                        content={
+                          <BooksChartTooltip
+                            hasInflow={hasInflow}
+                            hasOutflow={hasOutflow}
+                          />
+                        }
+                        isAnimationActive={false}
+                      />
+                      {hasInflow && (
+                        <Bar
+                          dataKey="inflow"
+                          name="Cash in"
+                          fill="#627251"
+                          maxBarSize={32}
+                          isAnimationActive={false}
+                          shape={renderBarShape("#627251", "#3d4931")}
                         />
-                      }
-                      isAnimationActive={false}
-                    />
-                    {hasInflow && (
-                      <Bar
-                        dataKey="inflow"
-                        name="Cash in"
-                        fill="#627251"
-                        maxBarSize={32}
-                        isAnimationActive={false}
-                        shape={renderBarShape("#627251", "#3d4931")}
-                      />
-                    )}
-                    {hasOutflow && (
-                      <Bar
-                        dataKey="outflow"
-                        name="Cash out"
-                        fill="#b6552d"
-                        maxBarSize={32}
-                        isAnimationActive={false}
-                        shape={renderBarShape("#b6552d", "#7d3518")}
-                      />
-                    )}
-                  </BarChart>
-                </ResponsiveContainer>
+                      )}
+                      {hasOutflow && (
+                        <Bar
+                          dataKey="outflow"
+                          name="Cash out"
+                          fill="#b6552d"
+                          maxBarSize={32}
+                          isAnimationActive={false}
+                          shape={renderBarShape("#b6552d", "#7d3518")}
+                        />
+                      )}
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
-            </section>
-          )}
+            )}
+          </section>
           <section className="panel flush">
             {rows.length > 0 && (
               <div className="booksLedgerHead">
@@ -382,6 +383,22 @@ export default function Books(ctx) {
                       ? `${rows.length} ${rows.length === 1 ? "entry" : "entries"}`
                       : `${filteredRows.length} of ${rows.length} entries`}
                   </small>
+                  {activeGroup && (
+                    <span className="booksActiveFilter">
+                      {summaryGroups.find((g) => g.id === activeGroup)?.label ||
+                        otherGroup?.label}
+                      <button
+                        type="button"
+                        aria-label="Clear property filter"
+                        onClick={() => {
+                          setGroupFilter("");
+                          setExpanded(false);
+                        }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  )}
                 </span>
                 <div className="booksFilterPills" role="group" aria-label="Entry type">
                   {[
@@ -470,7 +487,7 @@ function Reconcile(ctx) {
   const [bank, set] = useState(defaultBank);
   return (
     <>
-      <label>
+      <label className="booksBankField">
         Bank account
         <input
           list="banks"
@@ -535,38 +552,41 @@ function Statement({ data, bank, period, run, busy, prop, props, config }) {
         <details className="panel" open={!lines.length || !!preview.length}>
           <summary>Import bank CSV</summary>
           <p>
-            {config.demo && "Use fictional statements only. "}Choose a monthly
-            export with Date, Description and signed Amount. Deposits should be
-            positive. Matching imports skip repeated lines.
+            {config.demo && "Fictional statements only. "}Monthly CSV with Date,
+            Description, and signed Amount (deposits positive). Duplicate lines
+            are skipped.
           </p>
-          {config.demo && book.some((e) => e.posted.startsWith(period)) && (
-            <button
-              className="secondary"
-              onClick={() =>
-                csv("demo-statement-" + period, [
-                  ["Date", "Description", "Amount"],
-                  ...book
-                    .filter((e) => e.posted.startsWith(period))
-                    .map((e) => [
-                      e.posted,
-                      "Demo · " + label(e, prop),
-                      e.amount,
-                    ]),
-                ])
-              }
-            >
-              Download sample CSV
-            </button>
-          )}
-          <input
-            type="file"
-            aria-label="Statement CSV"
-            accept=".csv,text/csv"
-            onChange={(e) => {
-              read(e.target.files[0]);
-              e.target.value = "";
-            }}
-          />
+          <div className="booksImportActions">
+            {config.demo && book.some((e) => e.posted.startsWith(period)) && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  csv("demo-statement-" + period, [
+                    ["Date", "Description", "Amount"],
+                    ...book
+                      .filter((e) => e.posted.startsWith(period))
+                      .map((e) => [
+                        e.posted,
+                        "Demo · " + label(e, prop),
+                        e.amount,
+                      ]),
+                  ])
+                }
+              >
+                Download sample CSV
+              </button>
+            )}
+            <input
+              type="file"
+              aria-label="Statement CSV"
+              accept=".csv,text/csv"
+              onChange={(e) => {
+                read(e.target.files[0]);
+                e.target.value = "";
+              }}
+            />
+          </div>
           {error && <p role="alert">{error}</p>}
           {!!preview.length && (
             <>
@@ -646,60 +666,102 @@ function Statement({ data, bank, period, run, busy, prop, props, config }) {
                   </div>
                   <p>
                     {opening && ending ? money(diff) + " difference · " : ""}
-                    Closing locks this statement’s matches. Unmatched book
-                    entries carry forward.
+                    Closing locks this statement’s matches; unmatched entries
+                    carry forward.
                   </p>
-                  <button
-                    disabled={
-                      busy ||
-                      !!remaining.length ||
-                      !opening ||
-                      !ending ||
-                      !!diff
-                    }
-                    className="primary"
-                  >
-                    Close statement
-                  </button>
+                  <div className="booksStmtActions">
+                    <button
+                      disabled={
+                        busy ||
+                        !!remaining.length ||
+                        !opening ||
+                        !ending ||
+                        !!diff
+                      }
+                      className="primary"
+                    >
+                      Close statement
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() =>
+                        csv("statement-" + period, [
+                          [
+                            "Bank",
+                            bank,
+                            "Month",
+                            period,
+                            "Status",
+                            closed ? "Closed" : "Open",
+                          ],
+                          [
+                            "Opening",
+                            closed?.opening ?? opening,
+                            "Net",
+                            sum(lines),
+                            "Ending",
+                            closed?.ending ?? ending,
+                          ],
+                          ["Posted", "Description", "Amount", "Matched", "Entries"],
+                          ...lines.map((l) => [
+                            l.posted,
+                            l.description,
+                            l.amount,
+                            l.matched,
+                            data.book
+                              .filter((e) => e.line_id === l.id)
+                              .map((e) => e.id)
+                              .join(" "),
+                          ]),
+                        ])
+                      }
+                    >
+                      Export statement
+                    </button>
+                  </div>
                 </form>
               </>
             )}
-            <button
-              className="secondary"
-              onClick={() =>
-                csv("statement-" + period, [
-                  [
-                    "Bank",
-                    bank,
-                    "Month",
-                    period,
-                    "Status",
-                    closed ? "Closed" : "Open",
-                  ],
-                  [
-                    "Opening",
-                    closed?.opening ?? opening,
-                    "Net",
-                    sum(lines),
-                    "Ending",
-                    closed?.ending ?? ending,
-                  ],
-                  ["Posted", "Description", "Amount", "Matched", "Entries"],
-                  ...lines.map((l) => [
-                    l.posted,
-                    l.description,
-                    l.amount,
-                    l.matched,
-                    data.book
-                      .filter((e) => e.line_id === l.id)
-                      .map((e) => e.id)
-                      .join(" "),
-                  ]),
-                ])
-              }
-            >
-              Export statement
-            </button>
+            {closed && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  csv("statement-" + period, [
+                    [
+                      "Bank",
+                      bank,
+                      "Month",
+                      period,
+                      "Status",
+                      "Closed",
+                    ],
+                    [
+                      "Opening",
+                      closed.opening,
+                      "Net",
+                      sum(lines),
+                      "Ending",
+                      closed.ending,
+                    ],
+                    ["Posted", "Description", "Amount", "Matched", "Entries"],
+                    ...lines.map((l) => [
+                      l.posted,
+                      l.description,
+                      l.amount,
+                      l.matched,
+                      data.book
+                        .filter((e) => e.line_id === l.id)
+                        .map((e) => e.id)
+                        .join(" "),
+                    ]),
+                  ])
+                }
+              >
+                Export statement
+              </button>
+            )}
           </section>
           <section className="panel flush">
             {[...remaining, ...lines.filter((l) => l.matched)].map((l) => (
@@ -770,10 +832,7 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
         </>
       ) : (
         <>
-          <p>
-            {l.description} · Exact amounts appear first. Verify the payer
-            before matching.
-          </p>
+          <p>Exact amounts appear first. Verify the payer before matching.</p>
           {l.amount < 0 &&
             data.bills
               .filter(
@@ -781,7 +840,7 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
                   b.approved && b.balance === -l.amount && b.issued <= l.posted,
               )
               .map((b) => (
-                <div key={b.id} className="panel">
+                <div key={b.id} className="matchSuggestion">
                   <b>
                     {b.vendor} · {b.invoice}
                   </b>
@@ -811,7 +870,7 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
                 !c.cleared,
             )
             .map((c) => (
-              <div key={c.id} className="panel">
+              <div key={c.id} className="matchSuggestion">
                 <strong>
                   {
                     prop(
@@ -821,7 +880,7 @@ function Match({ l, book, prop, data, closed, call, busy, props }) {
                   · {c.authority} #{c.reference}
                 </strong>
                 <p>
-                  Deposit {c.deposit_ref} · {date(c.deposited)}. This posts{" "}
+                  Deposit {c.deposit_ref} · {date(c.deposited)}. Posts{" "}
                   {money(c.amount)} on {date(l.posted)} and credits the agency
                   share.
                 </p>

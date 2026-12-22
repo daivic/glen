@@ -5,6 +5,7 @@ import { X, Feather, ArrowUp, ArrowRight } from "lucide-react";
 import { money, date, month, today, sum } from "./common";
 import { monthAt, forecast, statement, label } from "./finance";
 import { cashFlowAnswer } from "./owner";
+import "./operations.css";
 
 async function answer(question, ctx) {
   const q = question.toLowerCase();
@@ -517,7 +518,8 @@ export function Assistant({
     <div className={inline ? "ideas ideasInline" : "ideas"}>
       {suggestions.map((q) => (
         <button key={q} disabled={busy} onClick={() => send(q)}>
-          {q}
+          <span>{q}</span>
+          {inline && <ArrowRight size={14} aria-hidden="true" />}
         </button>
       ))}
     </div>
@@ -528,7 +530,7 @@ export function Assistant({
       onMouseDown={(e) => e.target === e.currentTarget && dismiss()}
     >
       <section role="dialog" aria-label="Ask Glen">
-        <div className="between">
+        <div className="between aiHead">
           <h2>
             <Feather /> Ask Glen
           </h2>
@@ -540,10 +542,6 @@ export function Assistant({
           {!dialogue.length && (
             <div className="askIntro">
               <h1>What would you like to know?</h1>
-              <p>
-                Ask about your {ctx.host ? "portfolio" : "rental"} or mention a
-                property by name.
-              </p>
               {ideaButtons(true)}
             </div>
           )}

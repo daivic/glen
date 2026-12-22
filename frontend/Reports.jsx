@@ -3,6 +3,7 @@ import { date, money, Field, Amount, today, Empty } from "./common";
 import { csv } from "./Payments";
 import { balances, periodEnd } from "./ledger";
 import { label, monthAt } from "./finance";
+import "./booksWalk.css";
 
 export function ExpenseAccount({ data }) {
   return (
@@ -182,44 +183,54 @@ export default function Reports(ctx) {
         </button>
       </div>
       <section className="panel">
-        <h2>{report}</h2>
-        <p>
-          {title} · {dates}
-        </p>
+        <div className="booksReportHead">
+          <h2>{report}</h2>
+          <span className="booksReportMeta">
+            {title} · {dates}
+          </span>
+        </div>
         {journal ? (
           <>
             {ctx.readOnly && (
-              <p>
+              <p className="booksNotice">
                 Current bank matches ·{" "}
                 {entries.filter((e) => e.bank_status === "Unmatched").length}{" "}
                 unmatched cash entries.
               </p>
             )}
             {!entries.length && <Empty>No entries in this range.</Empty>}
-            {(glExpanded ? entries : entries.slice(0, 10)).map((e) => (
-              <div className="bookItem" key={e.id}>
-                <span>
-                  {ctx.readOnly ? prop(e).name : e.memo + " · " + prop(e).name}
-                  <small>
-                    {date(e.posted)} · {e.kind}
-                    {ctx.readOnly && " · " + e.bank_status}
-                    {e.reversal_of ? " · Reversal" : ""}
-                  </small>
-                  <small>
-                    Dr {names[e.debit]}
-                    <br />
-                    Cr {names[e.credit]}
-                  </small>
-                  {!ctx.readOnly &&
-                    ["Adjustment", "Opening"].includes(e.kind) &&
-                    !e.reversal_of &&
-                    !data.journal.some((x) => x.reversal_of === e.id) && (
-                      <Reverse {...{ e, run, busy }} />
-                    )}
-                </span>
-                <b>{money(e.amount)}</b>
+            {!!entries.length && (
+              <div className="booksGlList">
+                {(glExpanded ? entries : entries.slice(0, 10)).map((e) => (
+                  <div className="bookItem" key={e.id}>
+                    <span>
+                      {ctx.readOnly
+                        ? prop(e).name
+                        : e.memo + " · " + prop(e).name}
+                      <small>
+                        {date(e.posted)} · {e.kind}
+                        {ctx.readOnly && " · " + e.bank_status}
+                        {e.reversal_of ? " · Reversal" : ""}
+                      </small>
+                      <span className="glPosting">
+                        <span>Dr {names[e.debit]}</span>
+                        <span className="glPostingSep" aria-hidden="true">
+                          →
+                        </span>
+                        <span>Cr {names[e.credit]}</span>
+                      </span>
+                      {!ctx.readOnly &&
+                        ["Adjustment", "Opening"].includes(e.kind) &&
+                        !e.reversal_of &&
+                        !data.journal.some((x) => x.reversal_of === e.id) && (
+                          <Reverse {...{ e, run, busy }} />
+                        )}
+                    </span>
+                    <b>{money(e.amount)}</b>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
             {entries.length > 10 && (
               <div className="listRevealBar">
                 <button
@@ -261,23 +272,23 @@ export default function Reports(ctx) {
           </div>
         )}
         {!pnl && !trial && !journal && (
-          <p>Enter opening balances before relying on balance sheet totals.</p>
+          <p className="booksNotice">
+            Enter opening balances before relying on balance sheet totals.
+          </p>
         )}
       </section>
       {!ctx.readOnly && (
-        <>
-          {" "}
+        <div className="panel flush booksAccordionGroup">
           <Entry {...{ units, run, busy, data }} />
-          <details className="panel">
+          <details>
             <summary>
               Close books ·{" "}
               {locked ? "Locked through " + date(locked) : "All periods open"}
             </summary>
             <p>
-              Applies to all properties. Review outstanding items and close
-              imported statements first. Locking prevents backdated postings and
-              bank edits through the selected month. Unlocking removes the
-              entire accounting lock and keeps statement locks in place.
+              Applies to all properties. Locking prevents backdated postings and
+              bank edits through the selected month; unlocking removes the
+              accounting lock while keeping statement locks.
             </p>
             {end < today && (!locked || locked < end) && (
               <Lock
@@ -296,7 +307,7 @@ export default function Reports(ctx) {
             )}
             {end >= today && <p>Select a completed month to lock it.</p>}
           </details>
-        </>
+        </div>
       )}
     </>
   );
@@ -363,7 +374,7 @@ function Entry({ units, run, busy, data }) {
       .map((a) => [a.code, a.code + " · " + a.name]),
   ];
   return (
-    <details className="panel">
+    <details>
       <summary>New journal entry</summary>
       <p>
         Opening balances set starting amounts without bank entries. Use Payments

@@ -68,6 +68,7 @@ function Analysis(ctx) {
   const [adding, toggle] = useState(false),
     [salesOpen, setSalesOpen] = useState(false),
     [error, warn] = useState("");
+  const [inputsOpen, setInputsOpen] = useState(null);
   const missing = roll.filter((r) => !r.rent);
   if (missing.length)
     return (
@@ -88,6 +89,7 @@ function Analysis(ctx) {
       </section>
     );
   const a = appraise(roll, model, today);
+  const showInputs = inputsOpen ?? (!saved || !a.value);
   const savedA = saved?.model ? appraise(roll, saved.model, today) : null;
   const signature = (m) =>
     JSON.stringify(m, [
@@ -141,77 +143,81 @@ function Analysis(ctx) {
         saved={saved}
         dirty={dirty}
       />
-      <form
-        className="assumptions"
-        onSubmit={(e) => {
-          e.preventDefault();
-          saveModel();
-        }}
+      <Disclosure
+        summary="Core inputs"
+        meta={`${model.loss}% vacancy · ${usd(model.cost)}/yr costs`}
+        open={showInputs}
+        onToggle={(e) => setInputsOpen(e.currentTarget.open)}
       >
-        <h2>Core inputs</h2>
-        <div className="pair">
-          {[
-            ["loss", "Vacancy & loss (%)"],
-            ["other", "Other income ($/yr)"],
-            ["cost", "Operating costs ($/yr)"],
-            ["fallback", "Fallback cap (%)"],
-          ].map(([k, label]) => (
-            <label key={k}>
-              {label}
-              <input
-                type="number"
-                name={k}
-                min={k === "cost" ? 0.01 : 0}
-                max={["loss", "fallback"].includes(k) ? 100 : 1e12}
-                step=".01"
-                required
-                defaultValue={model[k]}
-                key={k === "cost" ? recordedKey : undefined}
-                placeholder="0"
-                onChange={(e) => set({ ...model, [k]: +e.target.value || 0 })}
-              />
-            </label>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            set({ ...model, cost: Math.round(recorded * 100) / 100 });
-            bump(recordedKey + 1);
+        <form
+          className="assumptions"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveModel();
           }}
         >
-          Use recorded expenses · {money(Math.round(recorded * 100) / 100)}
-        </button>
-        <div className="saveBar">
-          <button className="primary" disabled={busy || !dirty}>
-            {busy ? "Saving…" : "Save assumptions & sales"}
+          <div className="pair">
+            {[
+              ["loss", "Vacancy & loss (%)"],
+              ["other", "Other income ($/yr)"],
+              ["cost", "Operating costs ($/yr)"],
+              ["fallback", "Fallback cap (%)"],
+            ].map(([k, label]) => (
+              <label key={k}>
+                {label}
+                <input
+                  type="number"
+                  name={k}
+                  min={k === "cost" ? 0.01 : 0}
+                  max={["loss", "fallback"].includes(k) ? 100 : 1e12}
+                  step=".01"
+                  required
+                  defaultValue={model[k]}
+                  key={k === "cost" ? recordedKey : undefined}
+                  placeholder="0"
+                  onChange={(e) => {
+                    set({ ...model, [k]: +e.target.value || 0 });
+                    setInputsOpen(true);
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              set({ ...model, cost: Math.round(recorded * 100) / 100 });
+              bump(recordedKey + 1);
+              setInputsOpen(true);
+            }}
+          >
+            Use recorded expenses · {money(Math.round(recorded * 100) / 100)}
           </button>
-          <small>
-            {dirty ? "Unsaved changes" : "Saved · " + date(saved?.updated)}
-          </small>
-        </div>
-      </form>
+          <div className="saveBar">
+            <button className="primary" disabled={busy || !dirty}>
+              {busy ? "Saving…" : "Save assumptions & sales"}
+            </button>
+          </div>
+        </form>
+      </Disclosure>
       <Disclosure
         summary="Comparable sales"
         meta={
           `${a.count} eligible` +
           (model.sales.length !== a.count
             ? ` (${model.sales.length} total)`
-            : !a.count
-            ? " · Add sales to set cap rate"
             : "")
         }
         open={salesOpen || adding}
         onToggle={(e) => setSalesOpen(e.currentTarget.open)}
       >
           <div className="between">
-            <p>
-              {a.salesValue
-                ? `Comparable price-per-unit cross-check: ${usd(a.salesValue)}. `
-                : ""}
-              {a.count < 3 ? "Limited evidence. Verify the rate locally." : ""}
-            </p>
+            {a.count < 3 ? (
+              <p>Limited evidence — verify cap rate locally.</p>
+            ) : (
+              <span />
+            )}
             <button
               type="button"
               className="secondary"
@@ -281,8 +287,7 @@ function Analysis(ctx) {
             </div>
           ))}
           {dirty && (
-            <div className="between salesSave">
-              <small>Unsaved sales or input changes.</small>
+            <div className="salesSave">
               <button
                 type="button"
                 className="secondary"
@@ -295,8 +300,8 @@ function Analysis(ctx) {
           )}
           <Disclosure summary="Import sales from CSV" className="comp-import">
             <p>
-              One row per sale (YYYY-MM-DD dates, distance in miles, and annual
-              NOI or cap rate %). Review and save after importing.
+              One row per sale: YYYY-MM-DD date, distance (mi), and NOI or cap
+              rate %.
             </p>
             <button
               type="button"
@@ -374,19 +379,13 @@ function Analysis(ctx) {
       </Disclosure>
       <Disclosure summary="Valuation basis">
         <p>
-          {a.value
-            ? `Average value per unit: ${usd(a.value / roll.length)}. `
-            : ""}
-          Stabilized NOI uses active leases plus vacant asking rents, less
-          vacancy loss and operating costs (excluding debt and capital
-          projects). Recorded expenses cover the prior 12 full months.
+          {a.value ? `${usd(a.value / roll.length)}/unit · ` : ""}
+          Stabilized NOI uses active leases and vacant asking rents, less
+          vacancy and operating costs (excl. debt &amp; capex). Recorded
+          expenses cover the prior 12 full months.
         </p>
         <p>
-          Eligible comps are within 15 miles, 730 days, and 0.25×–4× the unit
-          count, weighted by recency, distance, and size.
-          {a.value
-            ? ` Range reflects ${a.lowRate.toFixed(2)}%–${a.highRate.toFixed(2)}% cap.`
-            : ""}{" "}
+          Eligible comps: within 15 mi, 730 days, and 0.25×–4× unit count.
           Scenario estimate, not a certified appraisal.
         </p>
       </Disclosure>

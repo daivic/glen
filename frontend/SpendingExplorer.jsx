@@ -471,11 +471,18 @@ export default function SpendingExplorer({
       ? `${windowFiltered.requestCount} ${windowFiltered.requestCount === 1 ? "request" : "requests"}`
       : money(fromCents(windowFiltered.totalCents));
 
+  const allRequestsUnpaid =
+    activeMetric === "requests" &&
+    windowFiltered.requestCount > 0 &&
+    windowFiltered.unpaidRequestCount === windowFiltered.requestCount;
+
   const rangeSummary = `${date(startDate)} – ${date(endDate)}${
     series.granularity === "day" ? " · Daily" : ""
   }${
     activeMetric === "requests" && windowFiltered.unpaidRequestCount > 0
-      ? ` · ${windowFiltered.unpaidRequestCount} without payment`
+      ? allRequestsUnpaid
+        ? " · No payments recorded"
+        : ` · ${windowFiltered.unpaidRequestCount} unpaid`
       : ""
   }`;
 
@@ -506,13 +513,6 @@ export default function SpendingExplorer({
     allRecordsDates,
     query,
   ]);
-
-  const totalScopedExpenses = useMemo(() => {
-    if (mode !== "expenses") return 0;
-    const propIds = new Set((ctx.props || []).map((p) => p.property_id));
-    return (ctx.expenses || []).filter((e) => propIds.has(e.property_id))
-      .length;
-  }, [mode, ctx.expenses, ctx.props]);
 
   const allExpenseTotalCents = useMemo(
     () => allExpenseRecords.reduce((acc, r) => acc + r.cents, 0),
@@ -806,12 +806,16 @@ export default function SpendingExplorer({
                   dimensionPlural={DIM_PLURAL[activeDim] || "groups"}
                   formatRowValue={(s) =>
                     activeMetric === "requests"
-                      ? `${s.requestCount} ${s.requestCount === 1 ? "req" : "reqs"}`
+                      ? breakdown.slices.every((x) => x.requestCount === 1)
+                        ? `${Math.round(s.share * 100)}%`
+                        : String(s.requestCount)
                       : money(s.amount)
                   }
                   formatRowMeta={(s, pct) => {
                     if (activeMetric === "requests") {
-                      // Avoid repeating "No payment" or $0 per legend item when measuring requests
+                      if (breakdown.slices.every((x) => x.requestCount === 1)) {
+                        return s.cents !== 0 ? money(s.amount) : "";
+                      }
                       return s.cents !== 0
                         ? `${money(s.amount)} · ${pct}%`
                         : `${pct}%`;
@@ -890,12 +894,18 @@ export default function SpendingExplorer({
                 ? "Maintenance records"
                 : "Expense records"}
             </h3>
-            <span className="spListCount">
-              {listCount}
-              {showingAllRecords && allExpenseRecords.length > 0
-                ? ` · ${money(fromCents(allExpenseTotalCents))}`
-                : ""}
-            </span>
+            {(mode !== "maintenance" ||
+              activeMetric !== "requests" ||
+              activeDrill ||
+              statusFilter !== "All" ||
+              query.trim() !== "") && (
+              <span className="spListCount">
+                {listCount}
+                {showingAllRecords && allExpenseRecords.length > 0
+                  ? ` · ${money(fromCents(allExpenseTotalCents))}`
+                  : ""}
+              </span>
+            )}
             {mode === "expenses" && (
               <div
                 className="spSeg"
@@ -915,7 +925,6 @@ export default function SpendingExplorer({
                   onClick={() => setExpenseView("all")}
                 >
                   All records
-                  {totalScopedExpenses > 0 ? ` (${totalScopedExpenses})` : ""}
                 </button>
               </div>
             )}
@@ -1008,9 +1017,9 @@ export default function SpendingExplorer({
                           <span className="spPaidOutsideBadge">
                             Paid outside range
                           </span>
-                        ) : (
+                        ) : !allRequestsUnpaid ? (
                           <span className="spUnpaidBadge">No payment</span>
-                        )}
+                        ) : null}
                         <Tag>
                           {r.status === "Open" ? r.priority : r.status}
                         </Tag>
@@ -1146,7 +1155,7 @@ export default function SpendingExplorer({
                   </>
                 ) : (
                   <>
-                    Show all {listCount} records ({hiddenRecordCount} more){" "}
+                    Show {hiddenRecordCount} more{" "}
                     <ChevronDown size={14} />
                   </>
                 )}

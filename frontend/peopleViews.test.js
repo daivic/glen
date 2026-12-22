@@ -7,6 +7,8 @@ import {
   filterLeasesForView,
   isExpiringSoon,
   leaseState,
+  matchedContactDetail,
+  shouldShowLeaseTag,
 } from "./peopleViews.js";
 
 const TODAY = "2026-12-22";
@@ -243,4 +245,30 @@ test("applications view groups by unit with pending units first and no redundant
   assert.equal(queue.groups[0].items.length, 2);
   assert.equal(queue.groups[0].items[0].app.name, "Mia Davis");
   assert.equal(queue.groups[1].title, "The Meridian · Unit 202");
+});
+test("status tags only show for non-active exceptions and contact details only surface when searched directly", () => {
+  assert.equal(shouldShowLeaseTag("Active"), false);
+  assert.equal(shouldShowLeaseTag("Upcoming"), true);
+  assert.equal(shouldShowLeaseTag("Expired"), true);
+
+  const dir = buildTenantGroups({
+    leases,
+    props,
+    groups,
+    complexes,
+    applications: [
+      {
+        guest_id: "g1",
+        property_id: "p1",
+        personal_info: { phone: "512-555-0199" },
+      },
+    ],
+    businessToday: TODAY,
+    filter: "All",
+  });
+  const olivia = dir.groups[0].items[0];
+  assert.equal(matchedContactDetail(olivia, ""), "");
+  assert.equal(matchedContactDetail(olivia, "Olivia"), "");
+  assert.equal(matchedContactDetail(olivia, "512-555-0199"), "512-555-0199");
+  assert.equal(matchedContactDetail(olivia, olivia.lease.email.split("@")[1]), olivia.lease.email);
 });

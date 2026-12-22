@@ -71,7 +71,7 @@ export default function Overview(ctx) {
           id: "overdue",
           Icon: Clock3,
           title: "Overdue payments",
-          detail: `${late.length} resident ${late.length === 1 ? "payment" : "payments"}`,
+          detail: `${late.length} resident ${late.length === 1 ? "charge" : "charges"}`,
           value: money(sum(late)),
           tone: "urgent",
           page: "Payments",
@@ -83,7 +83,7 @@ export default function Overview(ctx) {
           id: "bills",
           Icon: Files,
           title: "Bills due soon",
-          detail: `${bills.length} due within 7 days`,
+          detail: `${bills.length} within 7 days`,
           value: money(sum(bills.map((b) => ({ amount: b.balance })))),
           tone: "urgent",
           page: "Books",
@@ -184,6 +184,7 @@ export default function Overview(ctx) {
             <button
               type="button"
               className="cmdTile"
+              aria-label={`Occupancy: ${occPct}%, ${occupied} of ${props.length} units occupied`}
               onClick={() => go("Properties", "Occupied")}
             >
               <span className="cmdTileTop">
@@ -201,13 +202,20 @@ export default function Overview(ctx) {
                 <b>
                   {occupied} of {props.length}
                 </b>{" "}
-                units occupied
+                units
               </span>
             </button>
 
             <button
               type="button"
               className="cmdTile"
+              aria-label={
+                collectPct !== null
+                  ? unpaidTotal > 0
+                    ? `Rent collected: ${collectPct}%, ${money(unpaidTotal)} unpaid for ${label(selected, true)}`
+                    : `Rent collected: ${collectPct}%, ${money(collectedTotal)} collected for ${label(selected, true)}`
+                  : `Rent collected: no rent billed for ${label(selected, true)}`
+              }
               onClick={() => go("Payments", "Unpaid")}
             >
               <span className="cmdTileTop">
@@ -231,8 +239,7 @@ export default function Overview(ctx) {
                   </>
                 ) : billedTotal > 0 ? (
                   <>
-                    <b>{money(collectedTotal)}</b> collected ·{" "}
-                    {label(selected)}
+                    <b>{money(collectedTotal)}</b> · {label(selected)}
                   </>
                 ) : (
                   `No rent billed · ${label(selected)}`

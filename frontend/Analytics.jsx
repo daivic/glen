@@ -30,6 +30,22 @@ export function useCompactChart() {
   return compact;
 }
 
+function useHoverCapable() {
+  const [hoverable, setHoverable] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const update = () => setHoverable(mq.matches);
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return hoverable;
+}
+
 function ChartTooltip({ active, payload, label: key, metricLabel }) {
   if (!active || !payload?.length) return null;
   const entry = payload[0];
@@ -57,9 +73,15 @@ export function AnalyticsChart({
   compact: compactProp,
 }) {
   const detectedCompact = useCompactChart();
+  const hoverCapable = useHoverCapable();
   const compact = compactProp ?? detectedCompact;
+  const allowHover = hoverCapable && !compact;
   const [hovered, setHovered] = useState(null);
   const ticks = chartTicks(data, compact);
+
+  useEffect(() => {
+    setHovered(null);
+  }, [allowHover, dataKey]);
 
   return (
     <div className="chart" role="img" aria-label={ariaLabel}>
@@ -67,12 +89,16 @@ export function AnalyticsChart({
         <BarChart
           data={data}
           margin={{ left: 0, right: 4, top: 8, bottom: 0 }}
-          onMouseMove={(state) => {
-            if (state && typeof state.activeTooltipIndex === "number") {
-              setHovered(state.activeTooltipIndex);
-            }
-          }}
-          onMouseLeave={() => setHovered(null)}
+          onMouseMove={
+            allowHover
+              ? (state) => {
+                  if (state && typeof state.activeTooltipIndex === "number") {
+                    setHovered(state.activeTooltipIndex);
+                  }
+                }
+              : undefined
+          }
+          onMouseLeave={allowHover ? () => setHovered(null) : undefined}
         >
           <CartesianGrid
             vertical={false}
@@ -97,6 +123,7 @@ export function AnalyticsChart({
             tickFormatter={formatAxisCurrency}
           />
           <Tooltip
+            trigger={allowHover ? "hover" : "click"}
             cursor={{ fill: "#f4efe7", radius: 6 }}
             content={<ChartTooltip metricLabel={metricLabel} />}
             isAnimationActive={false}
@@ -108,8 +135,8 @@ export function AnalyticsChart({
             radius={[5, 5, 2, 2]}
             maxBarSize={36}
             isAnimationActive={false}
-            onMouseEnter={(_, idx) => setHovered(idx)}
-            onMouseLeave={() => setHovered(null)}
+            onMouseEnter={allowHover ? (_, idx) => setHovered(idx) : undefined}
+            onMouseLeave={allowHover ? () => setHovered(null) : undefined}
           >
             {data.map((row, idx) => {
               const inPeriod = isInPeriod ? isInPeriod(row) : true;

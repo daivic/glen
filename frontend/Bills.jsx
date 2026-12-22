@@ -13,8 +13,10 @@ import {
 } from "./common";
 import { csv } from "./Payments";
 import { ExpenseAccount } from "./Reports";
+import "./booksWalk.css";
 
-const days = (b) => (Date.parse(today) - Date.parse(b.due)) / 86400000;
+const days = (b) =>
+  Math.round((Date.parse(today) - Date.parse(b.due)) / 86400000);
 const aging = (b) =>
   !b.balance
     ? b.status
@@ -70,7 +72,8 @@ export function Bills({ data, props, prop, open }) {
           New vendor
         </button>
         <button
-          className="link"
+          type="button"
+          className="secondary"
           onClick={() =>
             csv("payables-" + today, [
               [
@@ -104,62 +107,71 @@ export function Bills({ data, props, prop, open }) {
             ])
           }
         >
-          <Download />
+          <Download size={15} />
           Export
         </button>
       </div>
       {!props.length && <p>Add a property to start tracking vendor bills.</p>}
-      <div className="panel balances">
-        {[
-          ["Open", selected],
-          ["Overdue", late],
-          ["Ready to pay", selected.filter(payable)],
-        ].map(([k, list]) => (
-          <button key={k} onClick={() => choose(k)}>
-            <small>{k}</small>
-            <b>{money(outstanding(list))}</b>
-          </button>
-        ))}
-      </div>
-      <div className="tools">
-        <input
-          aria-label="Find bills"
-          placeholder="Invoice, unit or vendor"
-          value={q}
-          onChange={(e) => search(e.target.value)}
-        />
-        <select
-          aria-label="Bill status"
-          value={status}
-          onChange={(e) => choose(e.target.value)}
-        >
+      {data.bills.length > 0 && (
+        <div className="panel balances billsBalances">
           {[
-            "Open",
-            "Pending",
-            "Ready to pay",
-            "Overdue",
-            "Partial",
-            "Paid",
-            "Void",
-            "All",
-          ].map((t) => (
-            <option key={t}>{t}</option>
+            ["Open", selected],
+            ["Overdue", late],
+            ["Ready to pay", selected.filter(payable)],
+          ].map(([k, list]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={status === k}
+              onClick={() => choose(k)}
+            >
+              <small>{k}</small>
+              <b>{money(outstanding(list))}</b>
+            </button>
           ))}
-        </select>
-        <select
-          aria-label="Filter vendor"
-          value={vendor}
-          onChange={(e) => filter(e.target.value)}
-        >
-          <option value="">All vendors</option>
-          {data.vendors.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
-      </div>
+        </div>
+      )}
       <section className="panel flush">
+        {data.bills.length > 0 && (
+          <div className="billsFilterBar">
+            <input
+              aria-label="Find bills"
+              placeholder="Invoice, unit or vendor"
+              value={q}
+              onChange={(e) => search(e.target.value)}
+            />
+            <select
+              aria-label="Bill status"
+              value={status}
+              onChange={(e) => choose(e.target.value)}
+            >
+              {[
+                "Open",
+                "Pending",
+                "Ready to pay",
+                "Overdue",
+                "Partial",
+                "Paid",
+                "Void",
+                "All",
+              ].map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter vendor"
+              value={vendor}
+              onChange={(e) => filter(e.target.value)}
+            >
+              <option value="">All vendors</option>
+              {data.vendors.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {rows.length ? (
           rows.map((b) => (
             <Row
@@ -170,14 +182,16 @@ export function Bills({ data, props, prop, open }) {
                   {b.title} · {prop(b).name}
                   <br />
                   {b.balance && days(b) > 0
-                    ? days(b) + " days overdue"
-                    : "Due " + date(b.due)}{" "}
-                  · {money(b.amount)} billed
+                    ? days(b) + "d overdue"
+                    : "Due " + date(b.due)}
+                  {b.paid > 0 && b.balance > 0 && (
+                    <> · {money(b.amount)} billed</>
+                  )}
                 </>
               }
               right={
                 <>
-                  <b>{money(b.balance)}</b>
+                  <b>{money(b.balance > 0 ? b.balance : b.amount)}</b>
                   <Tag>{b.status}</Tag>
                 </>
               }
@@ -185,45 +199,52 @@ export function Bills({ data, props, prop, open }) {
             />
           ))
         ) : (
-          <Empty>No matching bills</Empty>
+          <Empty>
+            {data.bills.length ? "No matching bills" : "No bills yet"}
+          </Empty>
         )}
       </section>
-      <p>
-        Balances include bills awaiting approval. Only payments appear on
-        cash-basis reports. Glen records external payments and does not send
-        money.
-      </p>
-      <details className="panel">
-        <summary>Payables aging · {date(today)}</summary>
-        {["Current", "1–30 days", "31–60 days", "61–90 days", "91+ days"].map(
-          (label) => (
-            <div className="bookItem" key={label}>
-              {label}
-              <b>
-                {money(outstanding(selected.filter((b) => aging(b) === label)))}
-              </b>
-            </div>
-          ),
-        )}
-      </details>
-      <details className="panel">
-        <summary>Vendor directory · {data.vendors.length}</summary>
-        {data.vendors.map((v) => (
-          <Row
-            key={v.id}
-            title={v.name}
-            sub={[v.trade, v.email, v.phone].filter(Boolean).join(" · ")}
-            right={
-              <b>
-                {money(
-                  outstanding(data.bills.filter((b) => b.vendor_id === v.id)),
-                )}
-              </b>
-            }
-            onClick={() => open("Edit vendor", v)}
-          />
-        ))}
-      </details>
+      <div className="panel flush booksAccordionGroup">
+        <details>
+          <summary>Payables aging · {date(today)}</summary>
+          {["Current", "1–30 days", "31–60 days", "61–90 days", "91+ days"].map(
+            (label) => (
+              <div className="bookItem" key={label}>
+                {label}
+                <b>
+                  {money(
+                    outstanding(selected.filter((b) => aging(b) === label)),
+                  )}
+                </b>
+              </div>
+            ),
+          )}
+        </details>
+        <details>
+          <summary>Vendor directory · {data.vendors.length}</summary>
+          {data.vendors.length ? (
+            data.vendors.map((v) => (
+              <Row
+                key={v.id}
+                title={v.name}
+                sub={[v.trade, v.email, v.phone].filter(Boolean).join(" · ")}
+                right={
+                  <b>
+                    {money(
+                      outstanding(
+                        data.bills.filter((b) => b.vendor_id === v.id),
+                      ),
+                    )}
+                  </b>
+                }
+                onClick={() => open("Edit vendor", v)}
+              />
+            ))
+          ) : (
+            <Empty>No vendors yet</Empty>
+          )}
+        </details>
+      </div>
     </>
   );
 }
@@ -382,8 +403,8 @@ export function BillForm({
           ["Due", date(b.due)],
           ["Category", data.chart.find((a) => a.code === b.account)?.name],
           ["Invoice total", money(b.amount)],
-          ["Paid", money(b.paid)],
-          ["Outstanding", money(b.balance)],
+          ...(b.paid > 0 ? [["Paid", money(b.paid)]] : []),
+          ...(b.balance > 0 ? [["Outstanding", money(b.balance)]] : []),
         ].map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
@@ -424,9 +445,10 @@ export function BillForm({
       ) : (
         b.balance > 0 && (
           <>
-            <p>
-              Record funds already sent. For bank matching, use this expense
-              when the withdrawal appears.
+            <p className="booksActionNote">
+              Records funds already sent outside Glen — Glen does not send
+              money. Match this expense when the withdrawal appears on your bank
+              statement.
             </p>
             {submit("Record bill payment", (v) =>
               run(

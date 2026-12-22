@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Upload, Download, FileText, Trash2, ArrowRight } from "lucide-react";
-import { api, download, Row, date, Empty } from "./common";
+import { Upload, Download, FileText, Trash2, ArrowRight, Lock } from "lucide-react";
+import { api, download, Row, date } from "./common";
 import { parseFields } from "./parseFields";
+import "./operations.css";
 
 function AskDocument({ text }) {
   const [result, show] = useState(""),
@@ -102,28 +103,32 @@ export function Documents({
     if (!res.ok) throw Error(await res.text());
     return res;
   }
+  const hasFiles = data.files.length > 0;
   return (
     <div className="documents">
-      <div className="tools">
-        <input
-          placeholder="Search files and extracted text"
-          value={q}
-          onChange={(e) => search(e.target.value)}
-        />
-        <button
-          className="primary"
-          onClick={() => {
-            toggle(!upload);
-            fail("");
-          }}
-        >
-          <Upload />
-          {upload ? "Cancel" : "Upload file"}
-        </button>
-      </div>
+      {hasFiles && (
+        <div className="tools">
+          <input
+            aria-label="Search files"
+            placeholder="Search files and extracted text"
+            value={q}
+            onChange={(e) => search(e.target.value)}
+          />
+          <button
+            className="primary"
+            onClick={() => {
+              toggle(!upload);
+              fail("");
+            }}
+          >
+            <Upload />
+            {upload ? "Cancel" : "Upload file"}
+          </button>
+        </div>
+      )}
       {upload && (
         <form
-          className="panel upload"
+          className="panel upload opsUpload"
           onSubmit={(e) => {
             e.preventDefault();
             const body = new FormData(e.target);
@@ -142,190 +147,256 @@ export function Documents({
             });
           }}
         >
-          <label className="drop">
-            PDF, JPG, PNG, TXT or CSV · Up to 8 MB
-            <input
-              type="file"
-              required
-              accept=".pdf,.jpg,.jpeg,.png,.txt,.csv"
-              name="file"
-            />
-          </label>
-          <label>
-            Category
-            <select name="category">
-              {["Lease", "Invoice", "Receipt", "Inspection", "Other"].map(
-                (k) => (
-                  <option key={k}>{k}</option>
-                ),
+          <div className="opsUploadHead">
+            <h2>Upload file</h2>
+            <span className="opsPrivacyBadge">
+              <Lock size={13} aria-hidden="true" />
+              Private to your account
+            </span>
+          </div>
+          <div className="opsUploadFields">
+            <label className="drop">
+              PDF, JPG, PNG, TXT or CSV · Up to 8 MB
+              <input
+                type="file"
+                required
+                accept=".pdf,.jpg,.jpeg,.png,.txt,.csv"
+                name="file"
+              />
+            </label>
+            <label>
+              Category
+              <select name="category">
+                {["Lease", "Invoice", "Receipt", "Inspection", "Other"].map(
+                  (k) => (
+                    <option key={k}>{k}</option>
+                  ),
+                )}
+              </select>
+            </label>
+            <label>
+              Property
+              <select name="property">
+                {!complex && <option value="">Unassigned</option>}
+                {options.map((p) => (
+                  <option value={p.property_id} key={p.property_id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="opsUploadFoot">
+            <p className="opsUploadNote">
+              To share a signed lease with a resident, upload the PDF in Leases.
+            </p>
+            <div className="opsUploadActions">
+              {!hasFiles && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    toggle(false);
+                    fail("");
+                  }}
+                >
+                  Cancel
+                </button>
               )}
-            </select>
-          </label>
-          <label>
-            Property
-            <select name="property">
-              {!complex && <option value="">Unassigned</option>}
-              {options.map((p) => (
-                <option value={p.property_id} key={p.property_id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button disabled={busy} className="primary">
-            {busy ? "Reading file…" : "Upload and parse"}
-          </button>
+              <button disabled={busy} className="primary">
+                {busy ? "Reading file…" : "Upload and parse"}
+              </button>
+            </div>
+          </div>
         </form>
       )}
       {error && <p role="alert">{error}</p>}
-      <p className="explain">
-        Only you can see these files. To share a signed agreement, use the PDF
-        upload in Leases.
-      </p>
-      <div className="file-grid">
-        <section>
-          {list.length ? (
-            list.map((f) => (
-              <Row
+      {!hasFiles ? (
+        !upload && (
+          <div className="opsEmpty">
+            <span className="opsEmptyIcon" aria-hidden="true">
+              <FileText size={20} />
+            </span>
+            <h2>No documents yet</h2>
+            <p>
+              Store receipts, invoices, and notices privately on your account.
+            </p>
+            <button
+              className="primary"
+              onClick={() => {
+                toggle(true);
+                fail("");
+              }}
+            >
+              <Upload />
+              Upload file
+            </button>
+          </div>
+        )
+      ) : !list.length ? (
+        <div className="opsEmpty">
+          <span className="opsEmptyIcon" aria-hidden="true">
+            <FileText size={20} />
+          </span>
+          <h2>No matching files</h2>
+          <p>No files matched “{q}”.</p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => search("")}
+          >
+            Clear search
+          </button>
+        </div>
+      ) : (
+        <div className="file-grid">
+          <section>
+            {list.map((f) => (
+              <div
                 key={f.id}
-                left={<FileText />}
-                title={f.name}
-                sub={[prop(f).name, f.category, date(f.created)]
-                  .filter(Boolean)
-                  .join(" · ")}
-                onClick={() =>
-                  perform(async () => {
-                    ask(false);
-                    set({ ...f, ...(await api("files?id=" + f.id + "&text")) });
-                  })
+                className={
+                  "docRowWrap" + (current?.id === f.id ? " isActive" : "")
                 }
-              />
-            ))
-          ) : (
-            <Empty>
-              {q ? "No matching files" : "Upload your first document"}
-            </Empty>
-          )}
-        </section>
-        {current ? (
-          <section className="panel">
-            <div className="between">
-              <h2>{current.name}</h2>
-              <div className="flex">
-                <button
-                  aria-label="Download file"
+              >
+                <Row
+                  left={<FileText />}
+                  title={f.name}
+                  sub={[prop(f).name, f.category, date(f.created)]
+                    .filter(Boolean)
+                    .join(" · ")}
                   onClick={() =>
-                    perform(async () =>
-                      download(
-                        await (
-                          await request("?id=" + current.id, "GET")
-                        ).blob(),
-                        current.name,
-                      ),
-                    )
+                    perform(async () => {
+                      ask(false);
+                      set({ ...f, ...(await api("files?id=" + f.id + "&text")) });
+                    })
                   }
-                >
-                  <Download />
-                </button>
-                <button aria-label="Delete file" onClick={() => ask(!confirm)}>
-                  <Trash2 />
-                </button>
+                />
               </div>
-            </div>
-            {confirm && (
-              <button
-                className="danger"
-                disabled={busy}
-                onClick={() =>
-                  perform(async () => {
-                    await request("?id=" + current.id, "DELETE");
-                    await refresh();
-                    set(null);
-                    ask(false);
-                  })
-                }
-              >
-                Permanently delete file
-              </button>
-            )}
-            {linked ? (
-              <button
-                className="link"
-                onClick={() => open("Bill details", linked)}
-              >
-                View bill {linked.invoice} <ArrowRight />
-              </button>
-            ) : (
-              host &&
-              props.length > 0 && (
+            ))}
+          </section>
+          {current ? (
+            <section className="panel">
+              <div className="between">
+                <h2>{current.name}</h2>
+                <div className="flex">
+                  <button
+                    aria-label="Download file"
+                    onClick={() =>
+                      perform(async () =>
+                        download(
+                          await (
+                            await request("?id=" + current.id, "GET")
+                          ).blob(),
+                          current.name,
+                        ),
+                      )
+                    }
+                  >
+                    <Download />
+                  </button>
+                  <button aria-label="Delete file" onClick={() => ask(!confirm)}>
+                    <Trash2 />
+                  </button>
+                </div>
+              </div>
+              {confirm && (
                 <button
-                  className="link"
+                  className="danger"
+                  disabled={busy}
                   onClick={() =>
-                    open("New bill", {
-                      document: current.id,
-                      name: current.name,
-                      property_id: current.property_id,
-                      parsed,
+                    perform(async () => {
+                      await request("?id=" + current.id, "DELETE");
+                      await refresh();
+                      set(null);
+                      ask(false);
                     })
                   }
                 >
-                  Create vendor bill <ArrowRight />
+                  Permanently delete file
                 </button>
-              )
-            )}
-            {Object.values(parsed).some(Boolean) && (
-              <>
-                <h3>Review extracted values</h3>
-                <dl>
-                  {Object.entries(parsed)
-                    .filter(([, v]) => v)
-                    .map(([k, v]) => (
-                      <div key={k}>
-                        <dt>{k}</dt>
-                        <dd>{v}</dd>
-                      </div>
-                    ))}
-                </dl>
-                {host && !linked && parsed.amount && props.length > 0 && (
+              )}
+              {linked ? (
+                <button
+                  className="link"
+                  onClick={() => open("Bill details", linked)}
+                >
+                  View bill {linked.invoice} <ArrowRight />
+                </button>
+              ) : (
+                host &&
+                props.length > 0 && (
                   <button
                     className="link"
-                    onClick={() => open("Add expense", { ...current, parsed })}
+                    onClick={() =>
+                      open("New bill", {
+                        document: current.id,
+                        name: current.name,
+                        property_id: current.property_id,
+                        parsed,
+                      })
+                    }
                   >
-                    Review expense <ArrowRight />
+                    Create vendor bill <ArrowRight />
                   </button>
-                )}
-                {host &&
-                  parsed.rent &&
-                  applications
-                    .filter(
-                      (a) =>
-                        a.status === "APPROVED" &&
-                        a.property_id === current.property_id,
-                    )
-                    .map((a) => (
-                      <button
-                        key={a.application_id}
-                        className="link"
-                        onClick={() => open("Lease terms", { ...a, parsed })}
-                      >
-                        Review terms for {a.name} <ArrowRight />
-                      </button>
-                    ))}
-              </>
-            )}
-            {current.text && (
-              <AskDocument key={current.id} text={current.text} />
-            )}
-            <h3>Document text</h3>
-            <pre>
-              {current.text ||
-                "No text detected. Try uploading a clear photo of the page."}
-            </pre>
-          </section>
-        ) : (
-          <Empty>Select a file to review its contents</Empty>
-        )}
-      </div>
+                )
+              )}
+              {Object.values(parsed).some(Boolean) && (
+                <>
+                  <h3>Review extracted values</h3>
+                  <dl>
+                    {Object.entries(parsed)
+                      .filter(([, v]) => v)
+                      .map(([k, v]) => (
+                        <div key={k}>
+                          <dt>{k}</dt>
+                          <dd>{v}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                  {host && !linked && parsed.amount && props.length > 0 && (
+                    <button
+                      className="link"
+                      onClick={() => open("Add expense", { ...current, parsed })}
+                    >
+                      Review expense <ArrowRight />
+                    </button>
+                  )}
+                  {host &&
+                    parsed.rent &&
+                    applications
+                      .filter(
+                        (a) =>
+                          a.status === "APPROVED" &&
+                          a.property_id === current.property_id,
+                      )
+                      .map((a) => (
+                        <button
+                          key={a.application_id}
+                          className="link"
+                          onClick={() => open("Lease terms", { ...a, parsed })}
+                        >
+                          Review terms for {a.name} <ArrowRight />
+                        </button>
+                      ))}
+                </>
+              )}
+              {current.text && (
+                <AskDocument key={current.id} text={current.text} />
+              )}
+              <h3>Document text</h3>
+              <pre>
+                {current.text ||
+                  "No text detected. Try uploading a clear photo of the page."}
+              </pre>
+            </section>
+          ) : (
+            <div className="docSelectEmpty">
+              <FileText size={20} aria-hidden="true" />
+              <span>Select a file to review its contents</span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

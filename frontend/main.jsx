@@ -926,7 +926,6 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                 user,
                 run,
                 busy,
-                open,
               }}
             />
           ) : (
@@ -1128,7 +1127,6 @@ function Inbox({
   user,
   run,
   busy,
-  open,
 }) {
   const list = thread
     ? messages.filter(
@@ -1148,35 +1146,79 @@ function Inbox({
         () => {},
       );
   }, [thread, list.length]);
-  return (
-    <div className="panel inbox">
-      <div className="threads">
-        {[...conversations].map(([k, x]) => (
-          <Row
-            key={k}
-            left={<span className="avatar">{initial(x.name)}</span>}
-            right={
-              messages.some(
-                (m) =>
-                  m.property_id === x.property_id &&
-                  m.sender_id === x.to &&
-                  !m.is_read,
-              ) ? (
-                <i />
-              ) : null
-            }
-            title={x.name}
-            sub={prop(x).name + " · " + x.notes}
-            onClick={() => setThread(x)}
-          />
-        ))}
-        {!conversations.size && <Empty>No conversations</Empty>}
+  const entries = [...conversations];
+  if (!entries.length && !thread) {
+    return (
+      <div className="panel inbox inboxEmpty">
+        <div className="opsEmpty">
+          <span className="opsEmptyIcon" aria-hidden="true">
+            <MessageSquare size={20} />
+          </span>
+          <h2>No messages yet</h2>
+        </div>
       </div>
-      {thread ? (
+    );
+  }
+  return (
+    <div className={"panel inbox " + (thread ? "inboxOpen" : "inboxListOnly")}>
+      <div className="threads">
+        {entries.map(([k, x]) => {
+          const unread = messages.some(
+            (m) =>
+              m.property_id === x.property_id &&
+              m.sender_id === x.to &&
+              !m.is_read,
+          );
+          const isActive =
+            thread &&
+            thread.property_id === x.property_id &&
+            thread.to === x.to;
+          return (
+            <div
+              key={k}
+              className={
+                "inboxThreadItem" +
+                (isActive ? " isActive" : "") +
+                (unread ? " isUnread" : "")
+              }
+            >
+              <Row
+                left={<span className="avatar">{initial(x.name)}</span>}
+                right={
+                  unread ? (
+                    <span className="inboxUnread" aria-label="Unread">
+                      <i />
+                    </span>
+                  ) : null
+                }
+                title={
+                  <span className="inboxTitle">
+                    <span className="inboxName">{x.name}</span>
+                    <span className="inboxPlace">{prop(x).name}</span>
+                  </span>
+                }
+                sub={x.notes}
+                onClick={() => setThread(x)}
+              />
+            </div>
+          );
+        })}
+      </div>
+      {thread && (
         <div className="conversation">
-          <b>
-            {thread.name} · {prop(thread).name}
-          </b>
+          <div className="inboxConvHead">
+            <button
+              type="button"
+              className="inboxBack"
+              aria-label="Back to messages"
+              onClick={() => setThread(null)}
+            >
+              ← Messages
+            </button>
+            <b>
+              {thread.name} · {prop(thread).name}
+            </b>
+          </div>
           <div className="stream">
             {list.map((m) => (
               <div
@@ -1217,8 +1259,6 @@ function Inbox({
             </button>
           </form>
         </div>
-      ) : (
-        <Empty>Select a conversation or start a new message.</Empty>
       )}
     </div>
   );

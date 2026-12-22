@@ -386,6 +386,13 @@ section.estimate.valCard .valStop.active small {
     overflow-wrap: anywhere;
   }
 }
+.inputsReset {
+  display: flex;
+  justify-content: flex-end;
+}
+.analysis details > .assumptions {
+  margin-top: 10px;
+}
 @media (prefers-reduced-motion: reduce) {
   .outlookReset,
   .outlookToggle,

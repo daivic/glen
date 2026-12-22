@@ -77,10 +77,9 @@ export default function RentRoll({
           <Download size={16} /> Export
         </button>
       </div>
-      <p>
-        Current balances for rent due in this month. Pending checks are included
-        in agency balances.
-      </p>
+      {lines.some((l) => l.pending > 0) && (
+        <p>Pending checks included in agency due.</p>
+      )}
       <div className="scroll">
         <table>
           <thead>

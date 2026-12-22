@@ -3,7 +3,7 @@
 .pvStack {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
 }
 
 .pvControls {
@@ -32,38 +32,17 @@
   min-width: 120px;
 }
 
-/* Property drill pills for Tenants at scale */
-.pvPills {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.pvPill {
-  padding: 6px 13px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 520;
-  color: #5c5147;
-  background: #f6f2eb;
-  gap: 6px;
-}
-
-.pvPill:hover {
-  background: #ede6da;
-  color: var(--ink);
-}
-
-.pvPill.active {
-  background: var(--ink);
-  color: var(--ivory);
-}
-
-.pvPill span {
-  font-size: 11.5px;
-  opacity: 0.78;
-  font-variant-numeric: tabular-nums;
+/* Visually hidden text for accessible status semantics */
+.pvSrOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Grouped sections: whitespace over rules */
@@ -85,7 +64,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 4px 2px 6px;
+  padding: 2px 0 4px;
 }
 
 .pvGroupToggle {
@@ -94,6 +73,7 @@
   gap: 8px;
   padding: 2px 0;
   color: var(--ink);
+  transition: color 120ms ease;
 }
 
 .pvGroupToggle:hover {
@@ -116,7 +96,7 @@
 
 .pvGroupToggle .pvChevron {
   color: var(--muted);
-  transition: transform 0.15s ease;
+  transition: transform 120ms ease;
 }
 
 .pvGroupToggle[aria-expanded="false"] .pvChevron {
@@ -131,14 +111,15 @@
 }
 
 .pvList .row {
-  width: 100%;
-  padding: 12px 14px;
+  align-items: center;
+  padding: 11px 14px;
   margin: 0 -14px;
   width: calc(100% + 28px);
   border-radius: 12px;
   border: 0;
   background: transparent;
   gap: 14px;
+  transition: background-color 120ms ease;
 }
 
 .pvList .row:hover {
@@ -148,6 +129,14 @@
 
 .pvList .row .grow {
   min-width: 0;
+}
+.pvList .row small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.pvList .row small:empty {
+  display: none;
 }
 
 .pvList .row .grow b {
@@ -242,8 +231,9 @@
 
 /* Lease expiry date badge */
 .pvDateBadge {
+  position: relative;
   width: 46px;
-  min-height: 44px;
+  min-height: 46px;
   border-radius: 10px;
   background: #f5f0e8;
   color: var(--ink);
@@ -252,8 +242,8 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  padding: 5px 4px;
-  line-height: 1.1;
+  padding: 4px;
+  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
 
@@ -267,18 +257,30 @@
   color: var(--muted);
 }
 
-.pvDateBadge span {
-  font-size: 10px;
+.pvDateBadge .pvDateMon {
+  font-size: 9.5px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   opacity: 0.82;
 }
 
-.pvDateBadge strong {
-  font-size: 15px;
+.pvDateBadge .pvDateDay {
+  font-size: 14px;
   font-weight: 640;
-  margin-top: 2px;
+  margin-top: 1px;
+}
+
+.pvDateBadge .pvDateYear {
+  font-size: 9.5px;
+  font-weight: 560;
+  letter-spacing: 0.02em;
+  margin-top: 1px;
+  opacity: 0.82;
+}
+
+.pvDateBadge.muted .pvDateYear {
+  opacity: 0.92;
 }
 
 /* Leases Renewal Calendar */
@@ -317,6 +319,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  transition: background-color 120ms ease;
 }
 
 .pvMetricBtn:hover {
@@ -395,24 +398,24 @@
   color: var(--green);
   padding: 6px 10px;
   border-radius: 8px;
+  transition: background-color 120ms ease;
 }
 
 .pvClearBtn:hover {
   background: #faf3ee;
 }
 
-.pvHistoryRow {
-  padding-top: 6px;
-}
-
 .pvHistoryBtn {
   font-size: 13px;
   font-weight: 530;
   color: var(--muted);
-  padding: 6px 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .pvHistoryBtn:hover {
+  background: #f6f2eb;
   color: var(--ink);
 }
 
@@ -459,6 +462,7 @@
   color: var(--ink);
   justify-content: flex-start;
   white-space: nowrap;
+  transition: background-color 120ms ease;
 }
 
 .pvMenuItem:hover,
@@ -471,6 +475,12 @@
   .pvControls input[type="search"] {
     max-width: none;
     flex: 1 1 180px;
+  }
+  .pvControls select {
+    flex: 1 1 140px;
+  }
+  .pvControls3 input[type="search"] {
+    flex: 1 1 100%;
   }
 
   .pvList .row {
@@ -505,5 +515,16 @@
   .pvMenu {
     right: auto;
     left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pvList .row,
+  .pvGroupToggle,
+  .pvGroupToggle .pvChevron,
+  .pvMetricBtn,
+  .pvClearBtn,
+  .pvHistoryBtn,
+  .pvMenuItem {
+    transition: none;
   }
 }

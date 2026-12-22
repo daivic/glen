@@ -160,9 +160,7 @@ export function GrowthTimelineChart({ timeline, horizon }) {
       dashed: false,
       available: true,
       valueText: money(active.value),
-      deltaText: active.isToday
-        ? "Current"
-        : `${signedMoney(valDelta)} vs today`,
+      deltaText: active.isToday || valDelta === 0 ? null : signedMoney(valDelta),
       negative: false,
     },
     {
@@ -172,11 +170,10 @@ export function GrowthTimelineChart({ timeline, horizon }) {
       dashed: false,
       available: complete,
       valueText: complete ? money(active.equity) : "—",
-      deltaText: complete
-        ? active.isToday
-          ? "Current"
-          : `${signedMoney(eqDelta)} vs today`
-        : null,
+      deltaText:
+        complete && !active.isToday && eqDelta !== 0
+          ? signedMoney(eqDelta)
+          : null,
       negative: Boolean(complete && active.equity < 0),
     },
     {
@@ -189,9 +186,9 @@ export function GrowthTimelineChart({ timeline, horizon }) {
       deltaText: complete
         ? todayPt.debt === 0 && active.debt === 0
           ? "No loan"
-          : active.isToday
-            ? "Current"
-            : `${signedMoney(debtDelta)} vs today`
+          : active.isToday || debtDelta === 0
+            ? null
+            : signedMoney(debtDelta)
         : null,
       negative: false,
     },
@@ -212,8 +209,8 @@ export function GrowthTimelineChart({ timeline, horizon }) {
             {!complete && (
               <span className="outlookNote">
                 Add financing for {unknownCount}{" "}
-                {unknownCount === 1 ? "property" : "properties"} to project
-                equity &amp; debt
+                {unknownCount === 1 ? "property" : "properties"} for equity
+                &amp; debt
               </span>
             )}
           </div>
@@ -506,7 +503,7 @@ export function ValuationRangeChart({
   const statusText = isIllustrative
     ? "Illustrative"
     : dirty
-      ? "Unsaved draft"
+      ? "Unsaved"
       : saved?.updated
         ? `Saved · ${date(saved.updated)}`
         : "Base estimate";
@@ -521,7 +518,7 @@ export function ValuationRangeChart({
     <section className="estimate valCard">
       <div className="valHero">
         <div className="valHeroTop">
-          <span>Estimated complex value</span>
+          <span>Estimated value</span>
           <div className="valBadges">
             <span
               className={
@@ -553,12 +550,17 @@ export function ValuationRangeChart({
         <p className="valMeta">
           {curve.ready ? (
             <>
-              NOI {usd(a.noi)}/yr · {active.capLabel} cap
-              {isIllustrative
-                ? ` · ${signedUsd(active.deltaFromBase)} vs base (${usd(curve.baseValue)})`
-                : a.salesValue
-                  ? ` · Comp $/unit ${usd(a.salesValue)}`
-                  : ""}
+              {isIllustrative ? (
+                <>
+                  {active.capLabel} cap · {signedUsd(active.deltaFromBase)} vs
+                  base
+                </>
+              ) : (
+                <>
+                  NOI {usd(a.noi)}/yr
+                  {a.salesValue ? ` · Comps ${usd(a.salesValue)}` : ""}
+                </>
+              )}
             </>
           ) : (
             <>
@@ -615,9 +617,9 @@ export function ValuationRangeChart({
                   type="number"
                   scale="linear"
                   domain={[curve.minCap, curve.maxCap]}
-                  tickCount={compact ? 4 : 6}
+                  ticks={[...new Set([curve.lowRate, curve.baseCap, curve.highRate])]}
+                  interval={0}
                   tickFormatter={(v) => formatCapRate(Number(v))}
-                  minTickGap={compact ? 36 : 44}
                   tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
                   tickLine={false}
                   axisLine={false}
@@ -626,6 +628,7 @@ export function ValuationRangeChart({
                 <YAxis
                   width={leftInset}
                   domain={["auto", "auto"]}
+                  tickCount={4}
                   tick={{ fontSize: compact ? 11 : 12, fill: "#7d7266" }}
                   tickLine={false}
                   axisLine={false}
@@ -723,7 +726,6 @@ export function ValuationRangeChart({
                   }}
                 >
                   <span>{stop.label}</span>
-                  <small>{stop.rate}</small>
                 </button>
               );
             })}

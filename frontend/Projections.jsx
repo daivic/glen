@@ -49,7 +49,9 @@ export function Projections(ctx) {
     );
   const rangeText = `${label(rows[0].key, true)} – ${label(rows.at(-1).key, true)}`;
   const basisText =
-    view === "signed" ? "Scheduled unpaid rent" : "Before debt";
+    view === "signed" ? "Upcoming rent" : "Before debt";
+  const isCustomScenario =
+    scenario.renew !== 80 || scenario.growth !== 0 || scenario.cost !== 0;
 
   return (
     <div className="projection">
@@ -117,18 +119,19 @@ export function Projections(ctx) {
         }}
       >
         <div className="inputs">
-          <div className="between">
-            <h2>Assumptions</h2>
-            <button
-              type="button"
-              className="link"
-              onClick={() =>
-                set({ ...scenario, renew: 80, growth: 0, cost: 0 })
-              }
-            >
-              Reset
-            </button>
-          </div>
+          {isCustomScenario && (
+            <div className="inputsReset">
+              <button
+                type="button"
+                className="link"
+                onClick={() =>
+                  set({ ...scenario, renew: 80, growth: 0, cost: 0 })
+                }
+              >
+                Reset defaults
+              </button>
+            </div>
+          )}
           {[
             [0, 100, "renew", "Renewal likelihood"],
             [-20, 30, "growth", "Rent change at renewal"],
@@ -154,7 +157,7 @@ export function Projections(ctx) {
           ))}
         </div>
         <p className="explain">
-          Before debt · expenses average the prior 6 full months.
+          Expenses average the prior 6 full months.
         </p>
       </Disclosure>
       <Disclosure summary="Monthly breakdown">

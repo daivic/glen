@@ -75,6 +75,30 @@ function matchesSearch(query, values) {
   if (!q) return true;
   return values.filter(Boolean).join(" ").toLowerCase().includes(q);
 }
+export function shouldShowLeaseTag(state) {
+  return String(state || "").toLowerCase() !== "active";
+}
+
+export function matchedContactDetail({ lease, phone, ctx, p }, search) {
+  const q = String(search || "").trim().toLowerCase();
+  if (!q) return "";
+  const primaryMatch = matchesSearch(q, [
+    lease.tenant,
+    ctx.buildingName,
+    ctx.unitLabel,
+    p.name,
+    p.address_line1,
+    p.city,
+  ]);
+  if (primaryMatch) return "";
+  if (lease.email && String(lease.email).toLowerCase().includes(q)) {
+    return lease.email;
+  }
+  if (phone && String(phone).toLowerCase().includes(q)) {
+    return phone;
+  }
+  return "";
+}
 
 export function buildTenantGroups({
   leases = [],
@@ -105,7 +129,9 @@ export function buildTenantGroups({
       lease.phone_number ||
       phoneLookup.get(`${lease.guest_id}::${lease.property_id}`) ||
       "";
-    return { lease, p, state, ctx, phone };
+    const expiringSoon = isExpiringSoon(lease, businessToday);
+    const daysLeft = daysUntil(lease.end_date, businessToday);
+    return { lease, p, state, ctx, phone, expiringSoon, daysLeft };
   });
 
   // Prevent double-counting the same resident in the same unit across renewals under "All".

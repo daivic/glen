@@ -3,7 +3,9 @@ import { CollectionsStackedBar } from "./CollectionsCharts";
 import {
   buildPaymentSegments,
   filterPaymentRows,
+  paidRowAmount,
   paymentRowSegmentDisplay,
+  residentShare,
 } from "./collectionsChart";
 import React, { useEffect, useState } from "react";
 import {
@@ -19,6 +21,7 @@ import {
   download,
   sum,
 } from "./common";
+import "./booksWalk.css";
 
 const round = (n) => Math.round(n * 100) / 100;
 const agency = (p) => round(p.assistance - p.agency_paid);
@@ -143,8 +146,10 @@ export function Payments({
     host && filter !== "Collected"
       ? buildPaymentSegments(rows, { host, aging })
       : null;
+  const singleSegment = breakdown?.singleSegment || null;
   const activeSegment =
     breakdown &&
+    !singleSegment &&
     segment &&
     breakdown.segments.some((s) => s.key === segment && s.amount > 0)
       ? segment
@@ -249,75 +254,92 @@ export function Payments({
           Export
         </button>
       </div>
-      {breakdown ? (
-        <div className="panel payBreakdown">
-          <div className="payBreakdownHead">
-            <div className="payBreakdownLead">
-              <small>{breakdown.headlineLabel}</small>
-              <b>{money(breakdown.headlineValue)}</b>
+      {rows.length > 0 &&
+        (breakdown ? (
+          <div className="panel payBreakdown">
+            <div className="payBreakdownHead">
+              <div className="payBreakdownLead">
+                <small>
+                  {singleSegment
+                    ? singleSegment.label
+                    : breakdown.headlineLabel}
+                </small>
+                <b>
+                  {money(
+                    singleSegment
+                      ? singleSegment.amount
+                      : breakdown.headlineValue,
+                  )}
+                </b>
+                {singleSegment?.pending > 0 && (
+                  <span className="payBreakdownSub">
+                    ({money(singleSegment.pending)} pending)
+                  </span>
+                )}
+              </div>
+              <span className="payBreakdownSub">
+                {aging
+                  ? `${rows.length} past due ${rows.length === 1 ? "charge" : "charges"}`
+                  : `${rows.length} ${rows.length === 1 ? "charge" : "charges"}`}
+              </span>
             </div>
-            <span className="payBreakdownSub">
-              {aging
-                ? `${rows.length} past due ${rows.length === 1 ? "charge" : "charges"}`
-                : `${rows.length} ${rows.length === 1 ? "charge" : "charges"}`}
-            </span>
-          </div>
-          <CollectionsStackedBar
-            segments={breakdown.segments}
-            total={breakdown.totalValue}
-            activeKey={activeSegment}
-            onSelect={setSegment}
-            ariaLabel={
-              aging
-                ? "Past due rent breakdown by payer. Select a segment to filter charges."
-                : "Payment balances breakdown. Select a segment to filter charges."
-            }
-          />
-        </div>
-      ) : (
-        <div className="panel balances">
-          {(filter === "Collected"
-            ? [
-                [
-                  "Received in period",
-                  sum(
-                    events(rows, host).filter(
-                      (e) => e.paid_on && monthMatch(e.paid_on),
-                    ),
-                  ),
-                ],
-              ]
-            : host
-              ? [
+            {!singleSegment && (
+              <CollectionsStackedBar
+                segments={breakdown.segments}
+                total={breakdown.totalValue}
+                activeKey={activeSegment}
+                onSelect={setSegment}
+                ariaLabel={
                   aging
-                    ? ["Total outstanding", total(dueBalance)]
-                    : [
-                        "Collected",
-                        total((p) => p.resident_paid + p.agency_paid),
-                      ],
-                  ["Resident due", total((p) => p.resident_due)],
-                  ["Agency due", total(agency)],
+                    ? "Past due rent breakdown by payer. Select a segment to filter charges."
+                    : "Payment balances breakdown. Select a segment to filter charges."
+                }
+              />
+            )}
+          </div>
+        ) : (
+          <div className="panel balances">
+            {(filter === "Collected"
+              ? [
+                  [
+                    "Received in period",
+                    sum(
+                      events(rows, host).filter(
+                        (e) => e.paid_on && monthMatch(e.paid_on),
+                      ),
+                    ),
+                  ],
                 ]
-              : [
-                  ["Your share", total((p) => p.amount - p.assistance)],
-                  ["You paid", total((p) => p.resident_paid)],
-                  ["You owe", total((p) => p.resident_due)],
-                ]
-          ).map(([k, v]) => (
-            <div key={k}>
-              <small>{k}</small>
-              <b>{money(v)}</b>
-            </div>
-          ))}
-        </div>
-      )}
-      {aging && (
+              : host
+                ? [
+                    aging
+                      ? ["Total outstanding", total(dueBalance)]
+                      : [
+                          "Collected",
+                          total((p) => p.resident_paid + p.agency_paid),
+                        ],
+                    ["Resident due", total((p) => p.resident_due)],
+                    ["Agency due", total(agency)],
+                  ]
+                : [
+                    ["Your share", total(residentShare)],
+                    ["You paid", total((p) => p.resident_paid)],
+                    ["You owe", total((p) => p.resident_due)],
+                  ]
+            ).map(([k, v]) => (
+              <div key={k}>
+                <small>{k}</small>
+                <b>{money(v)}</b>
+              </div>
+            ))}
+          </div>
+        ))}
+      {aging && rows.length > 0 && (
         <section className="panel">
-          <h3>Rent aging · {date(today)}</h3>
-          <p>
-            All past due rent in this search. Agency balances include pending
-            checks.
-          </p>
+          <div className="agingHead">
+            <h3>Rent aging · {date(today)}</h3>
+            <small>Agency balances include pending checks.</small>
+          </div>
           <div className="scroll">
             <table>
               <thead>
@@ -343,32 +365,57 @@ export function Payments({
         </section>
       )}
       <section className="panel flush">
-        {!visibleRows.length && <Empty>No charges match this view.</Empty>}
+        {!visibleRows.length && (
+          <Empty>
+            {search.trim()
+              ? "No charges match this search."
+              : aging
+                ? "No past-due rent."
+                : filter === "Collected"
+                  ? period === "All dates"
+                    ? "No payments collected yet."
+                    : "No payments collected in this month."
+                  : filter !== "All"
+                    ? `No ${filter.toLowerCase()} charges${period === "All dates" ? "." : " for this month."}`
+                    : "No charges match this view."}
+          </Empty>
+        )}
         {displayRows.map((p) => {
           const segView =
             host && filter !== "Collected"
               ? paymentRowSegmentDisplay(p, activeSegment)
               : null;
           const rowState = paymentState(p, host);
+          const receivedInPeriod =
+            filter === "Collected"
+              ? sum(
+                  p.receipts.filter(
+                    (r) =>
+                      (host || r.kind !== "Assistance") && monthMatch(r.posted),
+                  ),
+                )
+              : 0;
+          const paidAmount = paidRowAmount(p, host);
+          const chargeBasis = host ? p.amount : residentShare(p);
+          const rightAmount = segView
+            ? segView.amount
+            : filter === "Collected"
+              ? receivedInPeriod
+              : rowState === "Paid"
+                ? paidAmount
+                : rowState === "Agency pending"
+                  ? agency(p)
+                  : p.resident_due;
           const rightFigure = segView ? (
             <>
               {money(segView.amount)}
               {segView.suffix}
             </>
           ) : filter === "Collected" ? (
-            <>
-              {money(
-                sum(
-                  p.receipts.filter(
-                    (r) =>
-                      (host || r.kind !== "Assistance") &&
-                      monthMatch(r.posted),
-                  ),
-                ),
-              )}{" "}
-              received
-            </>
-          ) : rowState === "Paid" ? null : rowState === "Agency pending" ? (
+            <>{money(receivedInPeriod)} received</>
+          ) : rowState === "Paid" ? (
+            money(paidAmount)
+          ) : rowState === "Agency pending" ? (
             <>{money(agency(p))} agency due</>
           ) : (
             <>
@@ -376,26 +423,43 @@ export function Payments({
               {host && p.assistance ? " resident due" : " due"}
             </>
           );
+          const showBilledInSub =
+            chargeBasis > 0 && round(rightAmount) !== round(chargeBasis);
+          const rightShowsResidentDue =
+            segView?.subAssistanceMode === "resident_filtered" ||
+            (!segView &&
+              filter !== "Collected" &&
+              rowState !== "Paid" &&
+              rowState !== "Agency pending");
+          const rightShowsAgencyDue =
+            segView?.subAssistanceMode === "agency_filtered" ||
+            (!segView &&
+              filter !== "Collected" &&
+              rowState === "Agency pending");
           return (
             <Row
               key={p.payment_id}
               title={
                 (host ? byLease(p)?.tenant : prop(p).name) +
                 " · " +
-                (p.carried ? "Prior rent" : p.payment_type) +
-                " · " +
-                money(p.amount)
+                (p.carried ? "Prior rent" : p.payment_type)
               }
               sub={
                 <>
                   {host && prop(p).name + " · "}
                   {date(p.payment_date)}
-                  {aging && " · " + daysLate(p, today) + " days past due"}
+                  {aging && " · " + daysLate(p, today) + "d past due"}
+                  {showBilledInSub && (
+                    <>
+                      {" "}
+                      · {money(chargeBasis)} {host ? "billed" : "share"}
+                    </>
+                  )}
                   {!!p.prepaid && !segView?.hidePrepaidInSub && (
                     <> · {money(p.prepaid)} prepaid</>
                   )}
                   {!!p.assistance &&
-                    (segView?.subAssistanceMode === "resident_filtered" ? (
+                    (rightShowsResidentDue ? (
                       <>
                         <br />
                         {p.authority}{" "}
@@ -404,7 +468,7 @@ export function Payments({
                           ? " (" + money(p.pending_check) + " pending)"
                           : ""}
                       </>
-                    ) : segView?.subAssistanceMode === "agency_filtered" ? (
+                    ) : rightShowsAgencyDue ? (
                       <>
                         <br />
                         {p.authority}
@@ -412,18 +476,29 @@ export function Payments({
                           ? " (" + money(p.pending_check) + " pending)"
                           : ""}
                         {p.resident_due > 0 && (
-                          <> · Resident owes {money(p.resident_due)}</>
+                          <> · Resident due {money(p.resident_due)}</>
                         )}
                       </>
                     ) : (
                       <>
                         <br />
-                        {host ? "Resident" : "You"} owe{host ? "s" : ""}{" "}
-                        {money(p.resident_due)} · {p.authority}{" "}
-                        {agency(p) ? money(agency(p)) + " due" : "paid"}
-                        {p.pending_check
-                          ? " (" + money(p.pending_check) + " pending)"
-                          : ""}
+                        {p.authority} · {money(p.assistance)} assistance
+                        {p.resident_due > 0 && (
+                          <>
+                            {" "}
+                            · {host ? "Resident" : "You"} due{" "}
+                            {money(p.resident_due)}
+                          </>
+                        )}
+                        {agency(p) > 0 && (
+                          <>
+                            {" "}
+                            · {money(agency(p))} agency due
+                            {p.pending_check
+                              ? " (" + money(p.pending_check) + " pending)"
+                              : ""}
+                          </>
+                        )}
                       </>
                     ))}
                 </>
@@ -480,9 +555,8 @@ function Scan({ available, demo }) {
   return (
     <>
       <p>
-        {demo && "Fictional checks only. "}Optional scan for data entry. Glen
-        discards the image and keeps a duplicate detection code. Deposit
-        separately through your bank.
+        {demo && "Fictional checks only. "}Optional scan for data entry; image
+        is discarded. Deposit separately through your bank.
       </p>
       <Field
         label="Check image or PDF · up to 8 MB"
@@ -576,8 +650,8 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
       </h3>
       {p.carried && (
         <p>
-          Balance brought forward from the previous ledger. Amounts below show
-          the unpaid portion at import and subsequent activity in Glen.
+          Carried forward from the prior ledger. Amounts reflect the unpaid
+          balance at import and activity since.
         </p>
       )}
       <dl>
@@ -589,14 +663,29 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
             round(p.amount - p.assistance),
           ],
           ...(p.prepaid ? [["Prepaid before import", p.prepaid]] : []),
-          [owner ? "Resident paid" : "You paid", p.resident_paid],
+          ...(p.resident_paid > 0
+            ? [[owner ? "Resident paid" : "You paid", p.resident_paid]]
+            : []),
           [owner ? "Resident due" : "You owe", p.resident_due],
           ...(p.assistance
             ? [
                 [p.authority, p.assistance],
-                ["Agency cleared", p.agency_paid],
-                ["Checks pending", p.pending_check],
-                ["Agency due incl. pending", agency(p)],
+                ...(p.agency_paid > 0
+                  ? [["Agency cleared", p.agency_paid]]
+                  : []),
+                ...(p.pending_check > 0
+                  ? [["Checks pending", p.pending_check]]
+                  : []),
+                ...(agency(p) > 0 || !p.pending_check
+                  ? [
+                      [
+                        p.pending_check > 0
+                          ? "Agency due (incl. pending)"
+                          : "Agency due",
+                        agency(p),
+                      ],
+                    ]
+                  : []),
               ]
             : []),
         ].map(([label, n], i) => (
@@ -788,6 +877,10 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
                 name="method"
                 options={["Bank transfer", "Check", "Cash"]}
               />
+              <p className="booksActionNote">
+                Records funds already received outside Glen. Does not charge the
+                resident or move money.
+              </p>
             </>,
             { revision: p.revision },
           )
@@ -818,9 +911,9 @@ export function PaymentDetails({ p, owner, act, byLease, config, busy, data }) {
       {owner && p.payment_type === "Deposit" && held > 0 && (
         <details>
           <summary>Record deposit refund</summary>
-          <p>
-            Record only funds already returned outside Glen. This reduces the
-            deposit held without reopening the original charge.
+          <p className="booksActionNote">
+            Records funds already returned outside Glen without reopening the
+            original charge.
           </p>
           {form(
             "Record refund",

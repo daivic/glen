@@ -115,9 +115,7 @@ export function PurchaseFields({ record: i }) {
           {busy ? "Searching…" : "Find public sales"}
         </button>
         <small>
-          Search shares the address above with the records provider. Connecticut
-          and NYC have public feeds. Other US areas require a connected
-          provider.
+          Shares address with the records provider (public feeds: CT, NYC).
         </small>
         {note && <p role="status">{note}</p>}
         {rows.map((r, n) => (
@@ -283,7 +281,7 @@ export function Investment({ record: i, property, open, run, busy }) {
             {money(a.monthly)}/mo P&amp;I · {money(a.paid)} est. principal
             repaid.
           </p>
-          <small>Scheduled P&amp;I basis (excludes extra principal).</small>
+          <small>Scheduled P&amp;I (excludes extra principal).</small>
         </>
       ) : (
         <p>
@@ -372,8 +370,7 @@ export function Growth({ records, prop, open, horizon }) {
   if (!records.length)
     return (
       <p className="explain">
-        Add purchase details under Properties to project equity alongside cash
-        flow.
+        Add purchase details in Properties to project equity.
       </p>
     );
   const timeline = buildGrowthTimeline(records, today, horizon, rate);

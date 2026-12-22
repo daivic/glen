@@ -5,9 +5,11 @@ import {
   cashHistory,
   chartTicks,
   formatAxisCurrency,
+  externalLiveLabel,
   inListingsQueue,
   leaseTradeoff,
   listingAlert,
+  uniformCheckedDate,
 } from "./owner.js";
 test("cash bridge excludes deposits and loan proceeds, counts interest once and reverses principal", () => {
   const entry = (debit, credit, amount) => ({
@@ -86,6 +88,30 @@ test("listings default queue includes open units and live-ad exceptions only", (
     listingAlert(vacant, { status: "Live", stale: true }),
     "Update",
   );
+});
+
+test("uniformCheckedDate requires every channel to share a non-empty checked date", () => {
+  assert.equal(uniformCheckedDate([]), null);
+  assert.equal(uniformCheckedDate([{ checked: "2026-12-22" }]), "2026-12-22");
+  assert.equal(
+    uniformCheckedDate([{ checked: "2026-12-22" }, { checked: "2026-12-22" }]),
+    "2026-12-22",
+  );
+  assert.equal(
+    uniformCheckedDate([{ checked: "2026-12-22" }, { checked: "2026-12-20" }]),
+    null,
+  );
+  assert.equal(
+    uniformCheckedDate([{ checked: "2026-12-22" }, { checked: "" }]),
+    null,
+  );
+  assert.equal(
+    uniformCheckedDate([{ checked: "2026-12-22" }, {}]),
+    null,
+  );
+  assert.equal(externalLiveLabel(0), "0 external ads live");
+  assert.equal(externalLiveLabel(1), "1 external ad live");
+  assert.equal(externalLiveLabel(3), "3 external ads live");
 });
 
 test("formatAxisCurrency formats zero without k suffix and compacts thousands cleanly", () => {

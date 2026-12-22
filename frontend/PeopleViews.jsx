@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -19,14 +19,25 @@ import {
   buildRenewalCalendar,
   buildTenantGroups,
   filterLeasesForView,
+  matchedContactDetail,
+  shouldShowLeaseTag,
 } from "./peopleViews.js";
 import "./peopleViews.css";
 
-const FILTERS = {
-  Tenants: ["All", "Active", "Upcoming", "Expired"],
-  Applications: ["All", "Pending", "Approved", "Rejected", "Withdrawn"],
-  Leases: ["All", "Expiring", "Active", "Upcoming", "Expired"],
-};
+const TENANT_FILTERS = [
+  { value: "All", label: "All statuses" },
+  { value: "Active", label: "Active" },
+  { value: "Upcoming", label: "Upcoming" },
+  { value: "Expired", label: "Expired" },
+];
+
+const APPLICATION_FILTERS = [
+  { value: "All", label: "All statuses" },
+  { value: "Pending", label: "Pending" },
+  { value: "Approved", label: "Approved" },
+  { value: "Rejected", label: "Rejected" },
+  { value: "Withdrawn", label: "Withdrawn" },
+];
 
 function Avatar({ name }) {
   return (
@@ -36,29 +47,87 @@ function Avatar({ name }) {
   );
 }
 
-function ExpiryBadge({ endDate, urgent, muted }) {
+function SubLine({ parts }) {
+  if (!parts.length) return null;
+  return (
+    <span className="pvSub">
+      {parts.map((part, idx) => (
+        <React.Fragment key={part.key}>
+          {idx > 0 && (
+            <span className="pvDot" aria-hidden="true">
+              ·
+            </span>
+          )}
+          <span className={part.urgent ? "pvUrgent" : undefined}>
+            {part.text}
+          </span>
+        </React.Fragment>
+      ))}
+    </span>
+  );
+}
+
+function ExpiryBadge({ endDate, urgent, muted, expired }) {
   if (endDate === "9999-12-31") {
     return (
       <span className="pvDateBadge muted" aria-hidden="true">
-        <span>M2M</span>
-        <strong>—</strong>
+        <span className="pvDateMon">M2M</span>
+        <strong className="pvDateDay">—</strong>
       </span>
     );
   }
   const d = endDate ? new Date(endDate.slice(0, 10) + "T12:00:00Z") : null;
-  const mon = d
+  const valid = Boolean(d && !Number.isNaN(d.getTime()));
+  const mon = valid
     ? d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })
     : "—";
-  const day = d ? d.getUTCDate() : "—";
+  const day = valid ? d.getUTCDate() : "—";
+  const year = valid ? String(d.getUTCFullYear()) : "";
+  const fullDate = valid ? date(endDate) : "";
   return (
     <span
       className={`pvDateBadge${urgent ? " urgent" : muted ? " muted" : ""}`}
-      aria-hidden="true"
     >
-      <span>{mon}</span>
-      <strong>{day}</strong>
+      {fullDate && (
+        <span className="pvSrOnly">
+          {expired ? `Ended ${fullDate}` : `Ends ${fullDate}`}
+        </span>
+      )}
+      <span className="pvDateMon" aria-hidden="true">
+        {mon}
+      </span>
+      <strong className="pvDateDay" aria-hidden="true">
+        {day}
+      </strong>
+      {year && (
+        <span className="pvDateYear" aria-hidden="true">
+          {year}
+        </span>
+      )}
     </span>
   );
+}
+
+function useHoverCapable() {
+  const [hoverable, setHoverable] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches,
+  );
+  useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return;
+    }
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const update = () => setHoverable(mq.matches);
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return hoverable;
 }
 
 function RenewalTooltip({ active, payload }) {
@@ -79,12 +148,18 @@ function RenewalTooltip({ active, payload }) {
 
 function RenewalChart({ series, selectedMonth, onSelectMonth }) {
   const compact = useCompactChart();
+  const hoverCapable = useHoverCapable();
+  const allowHover = hoverCapable && !compact;
   const [hovered, setHovered] = useState(null);
   const ticks = compact
     ? series.filter((_, i) => i % 2 === 0).map((d) => d.key)
     : series.map((d) => d.key);
   const selectedIndex = series.findIndex((d) => d.key === selectedMonth);
   const maxCount = Math.max(2, ...series.map((d) => d.count));
+
+  useEffect(() => {
+    setHovered(null);
+  }, [allowHover]);
 
   const toggleByIndex = (idx) => {
     if (typeof idx !== "number" || !series[idx]) return;
@@ -103,12 +178,16 @@ function RenewalChart({ series, selectedMonth, onSelectMonth }) {
         <BarChart
           data={series}
           margin={{ top: 8, right: 12, bottom: 0, left: -12 }}
-          onMouseMove={(state) => {
-            if (state && typeof state.activeTooltipIndex === "number") {
-              setHovered(state.activeTooltipIndex);
-            }
-          }}
-          onMouseLeave={() => setHovered(null)}
+          onMouseMove={
+            allowHover
+              ? (state) => {
+                  if (state && typeof state.activeTooltipIndex === "number") {
+                    setHovered(state.activeTooltipIndex);
+                  }
+                }
+              : undefined
+          }
+          onMouseLeave={allowHover ? () => setHovered(null) : undefined}
           onClick={(state) => {
             if (state && typeof state.activeTooltipIndex === "number") {
               toggleByIndex(state.activeTooltipIndex);
@@ -140,6 +219,7 @@ function RenewalChart({ series, selectedMonth, onSelectMonth }) {
             axisLine={false}
           />
           <Tooltip
+            trigger={allowHover ? "hover" : "click"}
             cursor={{ fill: "#f4efe7", radius: 6 }}
             content={<RenewalTooltip />}
             isAnimationActive={false}
@@ -154,7 +234,7 @@ function RenewalChart({ series, selectedMonth, onSelectMonth }) {
               if (width <= 0) return null;
               const isSelected = index === selectedIndex;
               const opacity = getBarOpacity({
-                hoveredIndex: hovered,
+                hoveredIndex: allowHover ? hovered : null,
                 index,
                 selectedIndex,
               });
@@ -247,7 +327,11 @@ function TenantsView({
 
   return (
     <div className="pvStack">
-      <div className="pvControls">
+      <div
+        className={`pvControls${
+          directory.allPropertyOptions.length > 1 ? " pvControls3" : ""
+        }`}
+      >
         <input
           type="search"
           placeholder="Search tenants"
@@ -255,48 +339,32 @@ function TenantsView({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        {directory.allPropertyOptions.length > 1 && (
+          <select
+            aria-label="Property"
+            value={propertyKey}
+            onChange={(e) => setPropertyKey(e.target.value)}
+          >
+            <option value="">All properties</option>
+            {directory.allPropertyOptions.map((opt) => (
+              <option key={opt.key} value={opt.key}>
+                {opt.name} ({opt.count})
+              </option>
+            ))}
+          </select>
+        )}
         <select
           aria-label="Status"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         >
-          {FILTERS.Tenants.map((f) => (
-            <option key={f} value={f}>
-              {f}
+          {TENANT_FILTERS.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
             </option>
           ))}
         </select>
       </div>
-
-      {directory.allPropertyOptions.length > 1 && (
-        <div className="pvPills" role="group" aria-label="Filter by property">
-          <button
-            type="button"
-            className={`pvPill${!propertyKey ? " active" : ""}`}
-            aria-pressed={!propertyKey}
-            onClick={() => setPropertyKey("")}
-          >
-            All properties
-            <span>
-              {directory.allPropertyOptions.reduce((a, b) => a + b.count, 0)}
-            </span>
-          </button>
-          {directory.allPropertyOptions.map((opt) => (
-            <button
-              type="button"
-              key={opt.key}
-              className={`pvPill${propertyKey === opt.key ? " active" : ""}`}
-              aria-pressed={propertyKey === opt.key}
-              onClick={() =>
-                setPropertyKey((cur) => (cur === opt.key ? "" : opt.key))
-              }
-            >
-              {opt.name}
-              <span>{opt.count}</span>
-            </button>
-          ))}
-        </div>
-      )}
 
       {!directory.groups.length ? (
         <Empty>
@@ -334,8 +402,47 @@ function TenantsView({
                 </div>
                 {expanded && (
                   <div className="pvList">
-                    {group.items.map(({ lease, state, ctx, phone }) => {
-                      const details = [lease.email, phone].filter(Boolean);
+                    {group.items.map((item) => {
+                      const { lease, state, ctx, expiringSoon, daysLeft } = item;
+                      const urgencyText =
+                        expiringSoon && daysLeft != null
+                          ? daysLeft === 0
+                            ? "Ends today"
+                            : `${daysLeft}d left`
+                          : "";
+                      const matchedContact = matchedContactDetail(item, search);
+                      const subParts = [];
+                      if (state === "Expired") {
+                        subParts.push({
+                          key: "expired",
+                          text: `Ended ${date(lease.end_date)}`,
+                        });
+                      } else if (state === "Upcoming") {
+                        subParts.push({
+                          key: "upcoming",
+                          text: `Starts ${date(lease.start_date)}`,
+                        });
+                      } else if (expiringSoon) {
+                        if (daysLeft !== 0 && lease.end_date) {
+                          subParts.push({
+                            key: "ends",
+                            text: `Ends ${date(lease.end_date)}`,
+                          });
+                        }
+                        if (urgencyText) {
+                          subParts.push({
+                            key: "urgency",
+                            text: urgencyText,
+                            urgent: true,
+                          });
+                        }
+                      }
+                      if (matchedContact) {
+                        subParts.push({
+                          key: "contact",
+                          text: matchedContact,
+                        });
+                      }
                       return (
                         <Row
                           key={lease.lease_id}
@@ -350,26 +457,15 @@ function TenantsView({
                               )}
                             </>
                           }
-                          sub={
-                            <span className="pvSub">
-                              {details.length > 0 ? (
-                                details.map((d, i) => (
-                                  <React.Fragment key={d}>
-                                    {i > 0 && <span className="pvDot">·</span>}
-                                    <span>{d}</span>
-                                  </React.Fragment>
-                                ))
-                              ) : (
-                                <span>
-                                  {date(lease.start_date)} – {date(lease.end_date)}
-                                </span>
-                              )}
-                            </span>
-                          }
+                          sub={<SubLine parts={subParts} />}
                           right={
-                            <span className="pvRight">
-                              <Tag>{state}</Tag>
-                            </span>
+                            shouldShowLeaseTag(state) ? (
+                              <span className="pvRight">
+                                <Tag>{state}</Tag>
+                              </span>
+                            ) : (
+                              <span className="pvSrOnly">{state}</span>
+                            )
                           }
                           onClick={() => open("Lease details", lease)}
                         />
@@ -455,11 +551,15 @@ function LeasesView({
             setSelectedMonth("");
           }}
         >
-          {FILTERS.Leases.map((f) => (
-            <option key={f} value={f}>
-              {f}
-            </option>
-          ))}
+          <option value="All">Current leases</option>
+          <option value="Expiring">Ending in 30 days</option>
+          <option value="Active">Active</option>
+          <option value="Upcoming">Upcoming</option>
+          <option value="Expired">
+            {calendar.expiredCount > 0
+              ? `Expired (${calendar.expiredCount})`
+              : "Expired"}
+          </option>
         </select>
       </div>
 
@@ -507,12 +607,17 @@ function LeasesView({
         <div className="pvDrillHead">
           <div className="pvDrillTitle">
             <h2>{drillHeading}</h2>
-            <span className="pvGroupMeta">
-              {items.length} {items.length === 1 ? "lease" : "leases"}
-            </span>
+            {(selectedMonth ||
+              filter !== "All" ||
+              search.trim() ||
+              items.length !== calendar.inWindowCount) && (
+              <span className="pvGroupMeta">
+                {items.length} {items.length === 1 ? "lease" : "leases"}
+              </span>
+            )}
           </div>
           <div className="pvDrillActions">
-            {monthsWithExpiries.length > 0 && (
+            {filter !== "Expired" && monthsWithExpiries.length > 0 && (
               <select
                 className="pvMonthSelect"
                 aria-label="Filter by expiry month"
@@ -523,7 +628,7 @@ function LeasesView({
                   if (val && filter !== "All") setFilter("All");
                 }}
               >
-                <option value="">All upcoming months</option>
+                <option value="">All expiry months</option>
                 {monthsWithExpiries.map((b) => (
                   <option key={b.key} value={b.key}>
                     {b.fullLabel} ({b.count})
@@ -531,6 +636,18 @@ function LeasesView({
                 ))}
               </select>
             )}
+            {filter === "All" &&
+              !selectedMonth &&
+              !search.trim() &&
+              calendar.expiredCount > 0 && (
+                <button
+                  type="button"
+                  className="pvHistoryBtn"
+                  onClick={() => setFilter("Expired")}
+                >
+                  Expired ({calendar.expiredCount})
+                </button>
+              )}
             {(selectedMonth || filter !== "All") && (
               <button
                 type="button"
@@ -550,9 +667,11 @@ function LeasesView({
           <Empty>
             {selectedMonth
               ? `No leases ending in ${activeBucket?.fullLabel || selectedMonth}`
-              : search || filter !== "All"
-                ? "No matching leases"
-                : "No active leases"}
+              : filter === "Expired" && !search.trim()
+                ? "No expired leases"
+                : search || filter !== "All"
+                  ? "No matching leases"
+                  : "No active leases"}
           </Empty>
         ) : (
           <div className="pvList">
@@ -566,6 +685,24 @@ function LeasesView({
                     ? "Ends today"
                     : `${daysLeft}d left`
                   : "";
+              const subParts = [];
+              if (place) subParts.push({ key: "place", text: place });
+              if (lease.end_date === "9999-12-31") {
+                subParts.push({ key: "m2m", text: "Month-to-month" });
+              }
+              if (state === "Upcoming" && lease.start_date) {
+                subParts.push({
+                  key: "starts",
+                  text: `Starts ${date(lease.start_date)}`,
+                });
+              }
+              if (urgencyText) {
+                subParts.push({
+                  key: "urgency",
+                  text: urgencyText,
+                  urgent: true,
+                });
+              }
               return (
                 <Row
                   key={lease.lease_id}
@@ -574,33 +711,21 @@ function LeasesView({
                       endDate={lease.end_date}
                       urgent={expiringSoon}
                       muted={state === "Expired"}
+                      expired={state === "Expired"}
                     />
                   }
-                  title={
-                    <>
-                      <span>{lease.tenant}</span>
-                      <span className="pvUnitTag">{place}</span>
-                    </>
-                  }
-                  sub={
-                    <span className="pvSub">
-                      <span>
-                        {date(lease.start_date)} – {date(lease.end_date)}
-                      </span>
-                      {urgencyText && (
-                        <>
-                          <span className="pvDot">·</span>
-                          <span className="pvUrgent">{urgencyText}</span>
-                        </>
-                      )}
-                    </span>
-                  }
+                  title={lease.tenant}
+                  sub={<SubLine parts={subParts} />}
                   right={
                     <span className="pvRight">
                       <span className="pvRent">
                         {money(lease.rent_amount)}/mo
                       </span>
-                      <Tag>{state}</Tag>
+                      {shouldShowLeaseTag(state) ? (
+                        <Tag>{state}</Tag>
+                      ) : (
+                        <span className="pvSrOnly">{state}</span>
+                      )}
                     </span>
                   }
                   onClick={() => open("Lease details", lease)}
@@ -610,22 +735,6 @@ function LeasesView({
           </div>
         )}
 
-        {filter === "All" &&
-          !selectedMonth &&
-          !search.trim() &&
-          calendar.expiredCount > 0 && (
-            <div className="pvHistoryRow">
-              <button
-                type="button"
-                className="pvHistoryBtn"
-                onClick={() => setFilter("Expired")}
-              >
-                View {calendar.expiredCount} expired{" "}
-                {calendar.expiredCount === 1 ? "lease" : "leases"}
-                <ChevronRight size={15} aria-hidden="true" />
-              </button>
-            </div>
-          )}
       </section>
     </div>
   );
@@ -669,9 +778,9 @@ function ApplicationsView({
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         >
-          {FILTERS.Applications.map((f) => (
-            <option key={f} value={f}>
-              {f}
+          {APPLICATION_FILTERS.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
             </option>
           ))}
         </select>
@@ -704,29 +813,22 @@ function ApplicationsView({
                 </div>
                 <div className="pvList">
                   {group.items.map(({ app }) => {
-                    const facts = [
-                      app.personal_info?.move
-                        ? `Move-in ${date(app.personal_info.move)}`
-                        : "",
-                      app.employment_details || "",
-                      app.submitted_at
+                    const subText = app.personal_info?.move
+                      ? `Move-in ${date(app.personal_info.move)}`
+                      : app.submitted_at
                         ? `Applied ${date(app.submitted_at)}`
-                        : "",
-                    ].filter(Boolean);
+                        : "";
                     return (
                       <Row
                         key={app.application_id}
                         left={<Avatar name={app.name} />}
                         title={app.name}
                         sub={
-                          <span className="pvSub">
-                            {facts.map((fact, idx) => (
-                              <React.Fragment key={fact}>
-                                {idx > 0 && <span className="pvDot">·</span>}
-                                <span>{fact}</span>
-                              </React.Fragment>
-                            ))}
-                          </span>
+                          subText ? (
+                            <span className="pvSub">
+                              <span>{subText}</span>
+                            </span>
+                          ) : null
                         }
                         right={
                           <span className="pvRight">

@@ -220,18 +220,19 @@
 
 .cxHero {
   display: grid;
-  grid-template-columns: 196px minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: 60px minmax(0, 1fr);
+  gap: 14px;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .cxHeroMedia {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  border-radius: 14px;
+  width: 60px;
+  height: 44px;
+  border-radius: 10px;
   overflow: hidden;
   background: #eee7dc;
+  flex: none;
 }
 
 .cxHeroMedia img,
@@ -245,46 +246,37 @@
 .cxHeroContent {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 4px;
   min-width: 0;
 }
 
 .cxIntro {
   color: var(--muted);
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 1.35;
 }
 
-.cxHeroStats {
+.cxHeroMeta {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px 36px;
+  align-items: center;
+  gap: 3px 14px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #3d332a;
   font-variant-numeric: tabular-nums;
 }
 
-.cxHeroStat {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+.cxHeroItem {
+  font-weight: 540;
 }
 
-.cxHeroStatVal {
-  font-family: var(--serif);
-  font-size: 24px;
-  font-weight: 520;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  color: #2c231c;
-}
-
-.cxHeroStatVal--alert {
+.cxHeroItem--alert {
   color: #9e3d1e;
+  font-weight: 580;
 }
 
-.cxHeroStatKey {
-  font-size: 12.5px;
-  color: var(--muted);
-}
 
 .cxMissing {
   display: inline-block;
@@ -298,24 +290,65 @@
 
 .cxTabs {
   display: flex;
-  overflow: auto;
-  gap: 24px;
-  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin-bottom: 20px;
   border-bottom: 1px solid var(--line);
   max-width: 100%;
 }
 
 .cxTabs button {
   flex: none;
+  font-size: 13.5px;
   font-weight: 550;
   color: var(--muted);
-  padding: 11px 0;
+  padding: 10px 0;
   border-bottom: 2px solid transparent;
+  white-space: nowrap;
 }
 
 .cxTabs button[aria-pressed="true"] {
   color: var(--green);
   border-color: currentColor;
+}
+
+.cxRentRoll .rentroll {
+  margin: 0;
+}
+
+.cxRentRoll .rentroll .between {
+  margin-bottom: 10px;
+  align-items: center;
+}
+
+.cxRentRoll .rentroll h2 {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--muted);
+}
+
+.cxRentRoll .rentroll > p {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cxLeasing {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.cxLeasing h2 {
+  margin: 0 0 6px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 /* Complex Units Command View */
@@ -377,6 +410,10 @@
   font-size: 13px;
 }
 
+.cxFilterSelect {
+  display: none;
+}
+
 .cxStatusDot {
   display: inline-block;
   width: 7px;
@@ -409,8 +446,8 @@
 
 .cxMapGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(204px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
 }
 
 .cxTile {
@@ -706,11 +743,13 @@ body:has(.cxInspectorLayer) {
 
 @media (max-width: 950px) {
   .cxHero {
-    grid-template-columns: 1fr;
-    gap: 16px;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 12px;
+    margin-bottom: 14px;
   }
   .cxHeroMedia {
-    max-width: none;
+    width: 52px;
+    height: 40px;
   }
   .cxGallery,
   .cxGallery[data-count="2"],
@@ -732,17 +771,76 @@ body:has(.cxInspectorLayer) {
   .cxSearch select {
     flex: 1 1 130px;
   }
-  .cxTabs {
-    scrollbar-width: none;
-    padding-right: 28px;
-    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  }
-  .cxTabs::-webkit-scrollbar {
-    display: none;
-  }
   .cxUnitSearch {
     flex: 1 1 100%;
     min-width: 0;
+  }
+  .cxMapGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .cxTabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 0.92fr) minmax(0, 1.04fr) minmax(0, 0.82fr);
+    gap: 2px;
+    padding: 4px;
+    margin-bottom: 14px;
+    border-bottom: 0;
+    border-radius: 12px;
+    background: #f4efe8;
+  }
+  .cxTabs button {
+    justify-content: center;
+    min-height: 38px;
+    padding: 8px 4px;
+    font-size: 12px;
+    font-weight: 540;
+    line-height: 1.2;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #5c5147;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .cxTabs button[aria-pressed="true"] {
+    background: #fffdf9;
+    color: var(--green);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(50, 41, 33, 0.08);
+  }
+  .cxUnits {
+    gap: 14px;
+  }
+  .cxUnitBar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+  }
+  .cxFilterPills {
+    display: none;
+  }
+  .cxUnitSearch {
+    min-width: 0;
+  }
+  .cxUnitSearch input {
+    min-height: 38px;
+  }
+  .cxFilterSelect {
+    display: block;
+    width: auto;
+    max-width: 168px;
+    min-height: 38px;
+    background: white;
+    border: 1px solid var(--line);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -753,12 +851,6 @@ body:has(.cxInspectorLayer) {
   }
   .cxTileMain {
     padding: 12px 32px 12px 13px;
-  }
-  .cxHeroStats {
-    gap: 16px 24px;
-  }
-  .cxHeroStatVal {
-    font-size: 20px;
   }
   .cxInspectorActions {
     grid-template-columns: 1fr;

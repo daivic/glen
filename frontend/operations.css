@@ -1,0 +1,452 @@
+/* Scoped layout and visual refinement for Documents, Messages (Inbox),
+   Account/Settings/Notifications/Search dialogs, and Ask Glen. */
+
+/* Shared quiet empty state */
+.opsEmpty {
+  max-width: 480px;
+  margin: 28px auto;
+  padding: 36px 28px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.opsEmptyIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #f5ede3;
+  color: #8c4a2b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.opsEmpty h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.opsEmpty p {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: 38ch;
+}
+
+/* Documents */
+.documents .opsUpload {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.documents .opsUploadHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.documents .opsUploadHead h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.documents .opsPrivacyBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6f5b4a;
+  background: var(--surface-muted);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  padding: 4px 10px;
+}
+
+.documents .opsUploadFields {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+
+.documents .opsUploadFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.documents .opsUploadNote {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.documents .opsUploadActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.documents .docRowWrap {
+  border-radius: var(--r-sm);
+}
+
+.documents .docRowWrap.isActive .row {
+  background: var(--surface-muted);
+}
+
+.documents .docSelectEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 220px;
+  padding: 32px 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13.5px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+  background: transparent;
+}
+
+/* Messages (Inbox) */
+.panel.inbox.inboxEmpty {
+  display: block;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.panel.inbox.inboxListOnly {
+  display: block;
+  max-width: 760px;
+}
+
+.panel.inbox.inboxListOnly .threads {
+  border-right: 0;
+  max-height: none;
+}
+
+.panel.inbox.inboxOpen {
+  grid-template-columns: minmax(260px, 34%) minmax(0, 1fr);
+}
+
+.inboxThreadItem + .inboxThreadItem {
+  border-top: 1px solid var(--line);
+}
+
+.inboxThreadItem .row {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 14px 16px;
+  gap: 12px;
+  align-items: center;
+}
+
+.inboxThreadItem.isActive .row {
+  background: var(--surface-muted);
+}
+
+.inboxThreadItem .row .grow {
+  min-width: 0;
+}
+
+.inboxTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.inboxName {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.inboxPlace {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.inboxThreadItem .row .grow small {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.inboxThreadItem.isUnread .row .grow small {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.inboxUnread {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.inboxUnread i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b3502a;
+}
+
+.inboxConvHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.inboxConvHead b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inboxBack {
+  display: none;
+  flex: none;
+  padding: 4px 8px 4px 4px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.inboxBack:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+/* Account, Settings & Notifications dialogs */
+.prefs.opsDialog {
+  gap: 0;
+}
+
+.prefs.opsDialog .profile {
+  border: 0;
+  background: var(--surface-muted);
+  margin-bottom: 10px;
+}
+
+.opsRoleMeta {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #7c6b5c;
+  font-weight: 500;
+}
+
+.opsSectionLabel {
+  margin: 14px 4px 4px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #827365;
+  font-weight: 600;
+}
+
+.opsSectionLabel:first-child {
+  margin-top: 2px;
+}
+
+.opsRows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.opsRows .dialogRow {
+  border-radius: var(--r-sm);
+  padding: 10px 10px;
+  min-height: 44px;
+}
+
+.opsRows .dialogRow + .dialogRow,
+.opsRows .dialogMetaRow + .dialogRow {
+  border-top: 0;
+}
+
+.opsRows .dialogMetaRow {
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+  margin-bottom: 2px;
+}
+
+.opsRowSub {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.opsDivider {
+  height: 1px;
+  background: var(--line);
+  margin: 10px 0;
+}
+
+.noticesDialog.opsDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.noticesDialog.opsDialog h3 {
+  margin: 12px 4px 4px;
+}
+
+.noticesDialog.opsDialog h3:first-child {
+  margin-top: 0;
+}
+
+.noticesDialog.opsDialog .opsNoticeList {
+  display: flex;
+  flex-direction: column;
+}
+
+.noticesDialog.opsDialog .opsNoticeList .row {
+  width: 100%;
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: 10px 8px;
+  min-height: 50px;
+  gap: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.noticesDialog.opsDialog .opsNoticeList .row + .row {
+  border-top: 1px solid var(--line);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.noticesDialog.opsDialog .opsNoticeList .row:hover {
+  background: #faf6f0;
+}
+
+.noticesDialog.opsDialog .opsNoticeList .row .grow > b {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.35;
+}
+
+/* Command Palette */
+.paletteInner .paletteList {
+  padding: 8px 8px 10px;
+}
+
+/* Ask Glen */
+.ai .aiHead {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ai .askIntro {
+  padding-top: 6px;
+}
+
+.ai .askIntro h1 {
+  font-size: 25px;
+  line-height: 1.25;
+  margin: 0 0 18px;
+}
+
+.ai .ideasInline {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 0;
+}
+
+.ai .ideasInline button {
+  width: 100%;
+  justify-content: space-between;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 11px 14px;
+  font-size: 13.5px;
+  color: var(--ink);
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.ai .ideasInline button:hover {
+  background: var(--surface-muted);
+  border-color: #cbb9a7;
+}
+
+@media (max-width: 780px) {
+  .documents .docSelectEmpty {
+    display: none;
+  }
+
+  .opsEmpty {
+    margin: 14px auto;
+    padding: 28px 20px;
+  }
+
+  .panel.inbox.inboxListOnly {
+    max-width: none;
+  }
+
+  .panel.inbox.inboxListOnly .threads {
+    max-height: none;
+    border-right: 0;
+  }
+
+  .panel.inbox.inboxOpen .threads {
+    display: none;
+  }
+
+  .panel.inbox.inboxOpen .conversation {
+    height: min(70dvh, 560px);
+    padding: 16px;
+  }
+
+  .panel.inbox.inboxOpen .inboxBack {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .inboxThreadItem .row {
+    padding: 13px 14px;
+  }
+}
