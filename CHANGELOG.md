@@ -2,6 +2,16 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Portfolio performance, onboarding and migration
+
+- Added migration 015 and an owner-scoped monthly and T12 API with vacancy weighted by tracked days, estimated vacancy loss, potential rent, prepaid rent, due-month collections and missing schedule counts.
+- Added interactive vacancy and potential versus collected charts, month drilldown, current occupancy label, T12 CSV, resident and agency amounts, pending check amounts and clickable payment and vacancy rows. Kept posting-date cash flow separate.
+- Fixed calendar labels, initial empty data handling, rent-only navigation and the mobile action layout. Added a first-property view and a shortcut for incoming financial reviews.
+- Added address search using U.S. Census results and a labeled local fallback. Added upload previews for searchable PDF, photo and text with unit count, asking price, NOI and basic rental fields. Prefilled units default off market. An offering price never becomes a purchase price automatically.
+- Added server-side AppFolio CSV grouping and summary removal. Added vacancy market-rent fallback, property selection, per-row corrections, memo count warning, balance-column warning and review confirmation reset. Import still uses one transaction per building.
+- Added calendar, document, Census format, grouped CSV and vacancy tests. Expanded browser coverage for T12 export, prefill, multi-property selection and row edits. Aligned browser test dates to UTC. Checked desktop and mobile layouts and a live Census lookup.
+- Added AGENTS.md, the handoff and the prioritized backlog. Updated operating instructions to cover migrations through 015.
+
 ## Accountant review
 - Added migration 014, MFA-only building grants, exact unit selection, cutoff month, expiry, owner password confirmation and audit entries.
 - Added Books sharing and revocation, read-only reports and CSV, redacted memos and current bank match indicators. Suspension revokes grants.

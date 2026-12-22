@@ -1,3 +1,5 @@
+import PropertyStart from "./PropertyStart";
+import Performance, { usePerformance } from "./Performance";
 import RentRoll from "./RentRoll";
 import React, { useState } from "react";
 import {
@@ -33,6 +35,8 @@ export default function Overview(ctx) {
     statement(ctx, monthAt(selected, i - months + 1)),
   );
   const current = data.at(-1);
+  const report = usePerformance(selected, ctx.data);
+  const tracked = report?.months?.at(-1);
   const rent = payments.filter(
     (x) =>
       x.payment_type === "Rent" &&
@@ -101,6 +105,31 @@ export default function Overview(ctx) {
     ],
   ];
   const buildings = [...new Set(ctx.data.groups.map((g) => g.building))];
+  if (!props.length)
+    return (
+      <section className="welcomeProperty">
+        <div>
+          <h2>Bring your first property into Glen</h2>
+          <p>
+            Find a U.S. address, upload an offering memorandum or bring over an
+            AppFolio rent roll. Review the details before you save.
+          </p>
+          <PropertyStart open={open} welcome />
+          <button className="link" onClick={() => open("Add property")}>
+            Enter details manually <ArrowRight size={15} />
+          </button>
+          {ctx.data.reviews?.some((r) => !r.outgoing) && (
+            <p>
+              Reviewing someone else’s books? Open{" "}
+              <button className="link" onClick={() => go("Books", "Sharing")}>
+                Shared reports
+              </button>
+            </p>
+          )}
+        </div>
+        <img src="/hills.svg" alt="" />
+      </section>
+    );
   const cards = [
     [
       Building2,
@@ -113,7 +142,7 @@ export default function Overview(ctx) {
     ],
     [
       DoorOpen,
-      "Occupancy",
+      "Occupancy today",
       Math.round((occupied * 100) / (props.length || 1)) + "%",
       "Properties",
       "Occupied",
@@ -122,10 +151,14 @@ export default function Overview(ctx) {
     [
       Wallet,
       "Rent collected",
-      money(current.income),
+      tracked?.unit_days ? money(tracked.collected) : "—",
       "Payments",
-      "Paid",
-      label(selected, true),
+      "Due month",
+      tracked?.unit_days
+        ? "of " + money(tracked.potential) + " potential"
+        : tracked
+          ? "No recorded history"
+          : label(selected, true),
     ],
     [
       Clock3,
@@ -154,6 +187,7 @@ export default function Overview(ctx) {
           </button>
         ))}
       </div>
+      {!!props.length && <Performance key={selected} {...{ ctx, report }} />}
       <div className="overview">
         <section className="cash">
           <div className="between">
@@ -177,7 +211,7 @@ export default function Overview(ctx) {
             <div className="legend">
               <span>
                 <i />
-                Rent collected
+                Rent receipts
               </span>
               <span>
                 <i className="sage" />
@@ -222,7 +256,7 @@ export default function Overview(ctx) {
                   contentStyle={{ borderRadius: 8 }}
                 />
                 <Bar
-                  name="Rent collected"
+                  name="Rent receipts"
                   dataKey="income"
                   fill="#bd5c36"
                   radius={[4, 4, 0, 0]}

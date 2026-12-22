@@ -414,17 +414,27 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   function go(p, f = "All") {
     showAssistant(false);
     setRentOnly(
-      page === "Overview" && p === "Payments" && ["Paid", "Unpaid"].includes(f),
+      page === "Overview" &&
+        p === "Payments" &&
+        ["Due month", "Paid", "Unpaid"].includes(f),
     );
     setPeriod(
-      page === "Overview" && p === "Payments" && ["Paid", "Unpaid"].includes(f)
+      page === "Overview" &&
+        p === "Payments" &&
+        ["Due month", "Paid", "Unpaid"].includes(f)
         ? selected
         : p === "Payments" && f === "All"
           ? month
           : "All dates",
     );
     setPage(p);
-    setFilter(f === "Paid" && page === "Overview" ? "Collected" : f);
+    setFilter(
+      f === "Due month"
+        ? "All"
+        : f === "Paid" && page === "Overview"
+          ? "Collected"
+          : f,
+    );
     setMenu(false);
     setSearch("");
     close();
@@ -763,7 +773,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
               {page === "Overview" ? complexName || "Portfolio overview" : page}
             </h1>
             <div className="flex">
-              {page === "Overview" && (
+              {page === "Overview" && props.length > 0 && (
                 <div className="picker calendar">
                   <CalendarDays />
                   <select
@@ -782,6 +792,14 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
                   </select>
                   <ChevronDown />
                 </div>
+              )}
+              {host && page === "Overview" && props.length > 0 && (
+                <button
+                  className="secondary migrationShortcut"
+                  onClick={() => open("Migrate from AppFolio")}
+                >
+                  Migrate from AppFolio
+                </button>
               )}
               {host && ["Properties", "Tenants"].includes(page) && (
                 <button

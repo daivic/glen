@@ -122,6 +122,14 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Please sign in again", 401)
 		return
 	}
+	if path == "performance" {
+		s.performance(w, r, u)
+		return
+	}
+	if path == "onboarding" {
+		s.onboarding(w, r)
+		return
+	}
 	if path == "review" {
 		s.review(w, r, u)
 		return

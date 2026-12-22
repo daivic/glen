@@ -1,0 +1,50 @@
+# Glen engineering handoff
+
+## Current state
+
+The feature branch contains the MVP. Its source and the deployment are separate. Check `git status -sb`, `git log -5 --oneline` and `git ls-remote origin refs/heads/feat/glen-property-mvp` when resuming. See [CHANGELOG](../CHANGELOG.md), [backlog](BACKLOG.md), [operations](../DOCKER.md) and [strategy](vision/README.md). Main is older until the feature branch is merged.
+
+The private pilot is a nine-unit apartment scenario with synthetic residents and finances. Its owner-specific fixture and correspondence stay outside Git. Use the generic synthetic fixture described in DOCKER.md on a fresh database. Do not infer the pilot's actual occupancy, rent, acquisition basis or debt from either demo. AppFolio remains the official system until parallel close succeeds.
+
+## Local verification
+
+Use Node 24, Go 1.24.1 or newer, PostgreSQL 15, Poppler, Tesseract English and Chromium. Install frontend dependencies with npm ci. Compose builds the web bundle into the API image. For a native test run use a separate disposable UTC database with migrations 001–015, no demo, private mode off and no live provider credentials. Supply DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, and GLEN_TEST_DSN in the test environment. See README and DOCKER for database setup. Run these from the repository root in separate terminals as appropriate.
+
+```sh
+(cd frontend && npm ci && npm run build && node --test *.test.js)
+(cd backend && go test -count=1 ./... && go vet ./...)
+(cd backend && HTTP_PORT=3002 GRPC_PORT=50052 go run ./cmd/api)
+(cd frontend && TEST_URL=http://localhost:3002 CHROMIUM=/usr/bin/chromium npm test)
+```
+
+The browser suite creates fictional accounts and records. Expected permission and validation rejections appear in the logs. Check exit status and final assertions. Database tests skip without GLEN_TEST_DSN. A separate private-mode test requires its own database and key. Never point the test suite at the owner's books.
+
+## Code map
+
+- `backend/cmd/api/main.go` starts the application, checks private deployment settings and schedules rent. `backend/internal/portal/server.go` contains routes and state queries. `actions.go` dispatches transactional mutations. `sessions.go`, `access.go` and `reviews.go` enforce authentication and delegated reporting.
+- `backend/internal/portal/onboarding.go` parses address matches, document fields and grouped exports. `imports.go` validates and commits the selected units. `monthly.go` maintains rolling leases. `collections.go`, `bank.go`, `ledger.go` and `bills.go` own financial workflows. Review SQL triggers as well as Go before changing how money posts.
+- `frontend/main.jsx` loads state and routes workspaces. `Overview.jsx`, `Performance.jsx`, `RentRoll.jsx`, `Payments.jsx`, `Books.jsx` and `Reviews.jsx` cover operations and reporting. `Details.jsx`, `PropertyStart.jsx`, `ImportRoll.jsx` and `importRoll.js` cover onboarding and review. `flow.mjs` exercises real HTTP and browser workflows.
+- Backend-first is an ongoing transition. Some column mapping, report aggregation, underwriting, projections and assistant logic still live in JavaScript. Port these behind versioned contracts with parity tests before duplicating them in a mobile client.
+
+## HTTP contracts for another client
+
+Use the same-origin cookie session and X-Glen header set to 1 for requests with bodies. Responses are JSON on success, usually text on errors. Handle expired sessions. Private mode requires MFA, disables legacy password-only APIs and uses 12-hour sessions. Never put provider keys on the client.
+
+| Route | Request and result |
+| --- | --- |
+| GET /api/config and GET /api/state | Session flags and authorized workspace snapshot. Dates use ISO calendar strings. Read the business date from me[0].today. |
+| GET /api/performance?month=YYYY-MM | Owner identity comes from the session. Returns months, t12 and gaps. Monetary outputs are USD. Each gap links to a property_id or payment_id. No cross-owner ID input. |
+| POST /api/onboarding | Send kind address with address, or kind document with document as a base64 data URL. Returns draft candidates with source and available fields. Address lookup uses Census. An unverified fallback parses the entered address. Document extraction runs locally without saving the original. |
+| POST /api/onboarding with kind appfolio | Send document as a CSV data URL. Returns skipped and groups. Each group has Building, Rows, Fields and CSV. Keep these sensitive results in memory. Inspect mappings and preview one building at a time. |
+| POST /api/import-roll | Send request UUID, building, address, city, state, zip, roll. Each row uses unit, rent and vacant or resident, start, end, monthly, firstDue. Additional fields include email, held, prepaid, assistance, authority, beds, baths and arrears. Review frontend/importRoll.js and backend/internal/portal/imports.go for the complete mapping. Writes are atomic per building. Existing units are comparison-only in the UI. |
+| POST /api/grant-review and /api/revoke-review, GET /api/review?id=UUID | Private access only. Grants use email, current password, building, sorted units and a first-of-month cutoff date. Revoke by id. Read-only reports return scoped groups and journal lines without free-text notes. |
+
+## Financial definitions
+
+Migration 015 calculates the 12 calendar months ending with the selected month. Current-month vacancy stops at the business date. Each unit enters coverage at its creation or first recorded lease start, whichever came earlier. T12 vacancy is vacant unit-days divided by tracked unit-days. A missing denominator yields null. Earlier histories and periods missing lease records can distort vacancy. Each unit-month uses current asking rent times vacant days divided by calendar days, capped at the positive difference between asking and billed rent. This is a model, not a historical market appraisal.
+
+Potential equals scheduled rent plus estimated vacancy loss. Scheduled rent consists of receipts allocated to the due month, imported prepayments, resident balances and authority balances including pending checks. Collections update when old charges are paid. Cash flow is grouped by posting date. Historical figures are current views of past obligations, not frozen snapshots. Missing schedules are counted separately. Deposits are excluded. Keep these distinctions in any future client.
+
+## Next checkpoint
+
+Use a redacted AppFolio export to validate column variants, original due dates, separate assistance, credit allocation and historical coverage against the source. Reconcile an entire month in shadow mode with one collection system. Continue with [the launch backlog](BACKLOG.md). No live banking or real tenant cutover has been performed.

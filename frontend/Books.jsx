@@ -13,7 +13,13 @@ export default function Books(ctx) {
   const { data, prop, props } = ctx;
   const [period, set] = useState(month),
     [unit, scope] = useState(""),
-    [tab, show] = useState(ctx.filter === "Bills" ? "Bills" : "Cash book");
+    [tab, show] = useState(
+      ctx.filter === "Sharing" && ctx.config.private
+        ? "Sharing"
+        : ctx.filter === "Bills"
+          ? "Bills"
+          : "Cash book",
+    );
   const rows = data.book.filter(
     (e) => e.posted.startsWith(period) && (!unit || unit === e.property_id),
   );

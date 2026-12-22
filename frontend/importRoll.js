@@ -75,11 +75,11 @@ const usd = (s) =>
   /^\$?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(s)
     ? s.replace(/[$,]/g, "")
     : s;
-export function reviewRoll({ labels, rows, map }, first, today) {
+export function reviewRoll({ labels, rows, map, edits = {} }, first, today) {
   const seen = new Set();
   const mapped = Object.values(map).filter((i) => i >= 0);
   return rows.map((cells, i) => {
-    const get = (key) => cells[map[key]]?.trim() || "";
+    const get = (key) => (edits[i]?.[key] ?? cells[map[key]] ?? "").trim();
     const unit = get("unit").replace(/\s+/g, " "),
       resident = get("resident"),
       status = get("status");

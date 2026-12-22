@@ -2,6 +2,14 @@
 
 Glen helps independent owners and residents manage the rental lifecycle, from application and lease through rent, maintenance and renewal. The current mobile-friendly web app uses React, Go and PostgreSQL. Each listing represents one independently rentable home, apartment or room. Apartments can be grouped into complexes. Amounts are in USD.
 
+[Engineering handoff](docs/HANDOFF.md) · [Change log](CHANGELOG.md) · [Requested features](docs/BACKLOG.md)
+
+## New owner workflow
+
+1. In Overview search a U.S. address or upload a searchable PDF, JPG, PNG or text memorandum. Address search sends the entered query to the U.S. Census geocoder. Confirm the result, especially a fallback labeled unverified. Use **Purchase & loan** for available sale records. Document extraction uses the local server and labeled fields. Verify the street, unit count, area and monthly rent. Asking price and NOI appear for review only. Uploaded originals are not retained by this preview.
+2. Select **Fill one unit** for an editable off-market draft, or **Add a rent roll** for a building. You can also start with **Migrate from AppFolio**. Export the AppFolio Rent Roll as CSV with a Unit column and a Property column or property section headings. Select one building, verify its address and column mappings, check vacancy rents, edit individual rows and review the totals before confirming. Reopen the CSV to process another building. Existing units are skipped. Confirm historical balances separately. Only the explicitly confirmed unit import writes records.
+3. In Overview use **Trailing 12 months** to switch between vacancy and rent. Select a month on the chart or in Rent breakdown. Open a row to inspect a resident balance, pending authority share or vacant unit. **Export T12** downloads monthly values and weighted totals. Current occupancy and vacancy over time answer different questions. See [calculation definitions and limitations](docs/HANDOFF.md#financial-definitions).
+
 ## Product direction
 
 [Vision and strategy](docs/vision/README.md) · [Product requirements](docs/GLEN%20PRD.md) · [Roadmap](docs/Glen%20Roadmap.md) · [Pilot criteria](docs/MVP%20Spec.md)

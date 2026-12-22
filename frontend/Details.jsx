@@ -1,3 +1,4 @@
+import PropertyStart from "./PropertyStart";
 import TermActions from "./TermActions";
 import ImportRoll from "./ImportRoll";
 import { BillForm } from "./Bills";
@@ -116,8 +117,15 @@ export default function Details({
   );
   const offline = mine.find((l) => l.offline);
   switch (title) {
+    case "Migrate from AppFolio":
     case "Import rent roll":
-      return host ? <ImportRoll {...{ data, run, busy, go, config }} /> : null;
+      return host ? (
+        <ImportRoll
+          appfolio={title === "Migrate from AppFolio"}
+          draft={x.draft}
+          {...{ data, run, busy, go, config }}
+        />
+      ) : null;
     case "Connect resident":
       return owner
         ? submit("Connect verified account", (v) =>
@@ -450,6 +458,13 @@ export default function Details({
         },
       )(
         <>
+          {x.source ? (
+            <p>
+              {x.source} · Review before saving. This unit starts off market.
+            </p>
+          ) : (
+            !x.property_id && <PropertyStart open={open} />
+          )}
           <div className="pair">
             <Field
               label="Property name"

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Field, today, money, date, sum } from "./common";
+import { api, readFile, Field, today, money, date, sum } from "./common";
 import { csv } from "./Payments";
 import {
   attachBalances,
@@ -11,11 +11,22 @@ import {
 import { monthAt } from "./finance";
 
 const normalize = (s) => s.trim().replace(/\s+/g, " ").toLowerCase();
-export default function ImportRoll({ data, run, busy, go, config }) {
+export default function ImportRoll({
+  data,
+  run,
+  busy,
+  go,
+  config,
+  appfolio,
+  draft = {},
+}) {
   const [source, set] = useState(null),
     [balanceFile, selectBalances] = useState(null),
     [error, warn] = useState(""),
-    [building, name] = useState(""),
+    [building, name] = useState(draft.title || draft.address || ""),
+    [batch, batchSet] = useState(null),
+    [group, chooseGroup] = useState(null),
+    [loading, wait] = useState(false),
     [first, start] = useState(""),
     [request] = useState(() => crypto.randomUUID()),
     [confirmation, confirm] = useState(false);
@@ -77,17 +88,54 @@ export default function ImportRoll({ data, run, busy, go, config }) {
       fresh.filter((r) => !r.row.vacant).map((r) => ({ amount: +r.row[key] })),
     );
   const comparison = result.filter((r) => r.g);
+  const activeGroup = batch?.groups.indexOf(group) ?? 0;
+  function editCell(i, k, v) {
+    confirm(false);
+    set((prev) => ({
+      ...prev,
+      edits: { ...prev.edits, [i]: { ...prev.edits?.[i], [k]: v } },
+    }));
+  }
+  function selectGroup(g) {
+    warn("");
+    confirm(false);
+    set(null);
+    selectBalances(null);
+    chooseGroup(g);
+    name(g.Building || draft.title || draft.address || building);
+    try {
+      set(readRoll(g.CSV));
+    } catch (e) {
+      warn(e.message);
+    }
+  }
+  const address = {
+    ...(batch?.groups.length > 1 ? {} : draft),
+    ...group?.Fields,
+  };
   async function load(file) {
+    batchSet(null);
+    chooseGroup(null);
     warn("");
     set(null);
     selectBalances(null);
     confirm(false);
     if (!file) return;
+    wait(true);
     try {
       if (file.size > 2000000) throw Error("Choose a CSV under 2 MB.");
-      set(readRoll(await file.text()));
+      if (appfolio) {
+        const parsed = await api("onboarding", {
+          kind: "appfolio",
+          document: await readFile(file),
+        });
+        batchSet(parsed);
+        selectGroup(parsed.groups[0]);
+      } else set(readRoll(await file.text()));
     } catch (e) {
       warn(e.message);
+    } finally {
+      wait(false);
     }
   }
   return (
@@ -112,11 +160,28 @@ export default function ImportRoll({ data, run, busy, go, config }) {
           go("Properties");
       }}
     >
-      <p>
-        {config.demo && "Use fictional information only. "}Start with a flat CSV
-        for one building. Existing units are compared by building and unit. New
-        units stay off market. Nobody receives an invitation.
-      </p>
+      {appfolio ? (
+        <div className="migrationIntro">
+          <b>1 · Export your Rent Roll</b>
+          <p>
+            In AppFolio, open Reports → Rent Roll. Include unit, tenant, lease
+            dates, rent and deposits held. Export as CSV. Glen separates
+            properties and leaves totals out of the import.
+          </p>
+          <p>
+            {config.demo && "Demo only. Use fictional records. "}Review one
+            building at a time. Existing units stay unchanged. No invitations or
+            payments are sent.
+          </p>
+          {draft.units && <p>Memorandum · {draft.units} units expected</p>}
+        </div>
+      ) : (
+        <p>
+          {config.demo && "Use fictional information only. "}Start with a flat
+          CSV for one building. Existing units are compared by building and
+          unit. New units stay off market. Nobody receives an invitation.
+        </p>
+      )}
       <button
         type="button"
         className="link"
@@ -178,12 +243,52 @@ export default function ImportRoll({ data, run, busy, go, config }) {
       <Field
         label="Rent roll CSV"
         type="file"
+        disabled={loading}
         accept=".csv,text/csv"
         onChange={(e) => load(e.target.files[0])}
       />
+      {loading && <p role="status">Reading units and lease terms…</p>}
+      {batch && (
+        <>
+          <b>2 · Review a property</b>
+          <label>
+            Property in file
+            <select
+              value={batch.groups.indexOf(group)}
+              onChange={(e) => selectGroup(batch.groups[+e.target.value])}
+            >
+              {batch.groups.map((g, i) => (
+                <option key={i} value={i}>
+                  {g.Building || "Rent roll"} · {g.Rows}{" "}
+                  {g.Rows === 1 ? "row" : "rows"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {batch.skipped} header, group or summary lines skipped.{" "}
+            {draft.units &&
+              +draft.units !== group.Rows &&
+              "Unit count differs from the memorandum. "}
+            Vacancies with no contract rent use the market rent column if
+            present. Verify mapped columns, names and balances. Reopen this file
+            for the next building.
+          </p>
+        </>
+      )}
       {error && <p role="alert">{error}</p>}
       {source && (
         <>
+          {appfolio &&
+            source.labels.some((h) =>
+              /^(past due|balance|delinquent|amount due|unpaid rent)$/i.test(h),
+            ) && (
+              <p role="alert">
+                This file includes balances. Enter any outstanding rent by
+                original due month below. Summary balances may include fees or
+                deposits and are never applied automatically.
+              </p>
+            )}
           <details>
             <summary>Review column mapping</summary>
             {Object.keys(rollFields).map((key) => (
@@ -254,6 +359,7 @@ export default function ImportRoll({ data, run, busy, go, config }) {
               type="file"
               accept=".csv,text/csv"
               optional
+              key={activeGroup}
               onChange={async (e) => {
                 const input = e.target,
                   file = input.files[0];
@@ -425,6 +531,40 @@ export default function ImportRoll({ data, run, busy, go, config }) {
                       </small>
                     )
                   )}
+                  {appfolio && !g && (
+                    <details key={activeGroup + "-" + index}>
+                      <summary>Edit row {index}</summary>
+                      <div className="corrections">
+                        {Object.entries(rollFields).map(([k, aliases]) => (
+                          <label key={k}>
+                            {aliases[0]}
+                            <input
+                              aria-label={aliases[0] + " for row " + index}
+                              value={
+                                source.edits?.[index - 1]?.[k] ??
+                                source.rows[index - 1][source.map[k]] ??
+                                ""
+                              }
+                              placeholder={
+                                k === "end"
+                                  ? "Date or MTM"
+                                  : k === "status"
+                                    ? "Occupied or Vacant"
+                                    : undefined
+                              }
+                              onChange={(e) =>
+                                editCell(index - 1, k, e.target.value)
+                              }
+                            />
+                          </label>
+                        ))}
+                      </div>
+                      <p>
+                        Corrections apply to this preview only. Switching
+                        properties discards them.
+                      </p>
+                    </details>
+                  )}
                   {problems.length > 0 && (
                     <small role="alert">{problems.join(" · ")}</small>
                   )}
@@ -434,15 +574,36 @@ export default function ImportRoll({ data, run, busy, go, config }) {
           </div>
           {!!fresh.length && (
             <>
+              {appfolio && <b>3 · Confirm the address and opening amounts</b>}
               <Field
+                key={"a" + activeGroup}
+                value={address.address}
                 label="Street address without unit"
                 name="address"
                 maxLength={205}
               />
-              <Field label="City" name="city" maxLength={100} />
+              <Field
+                key={"c" + activeGroup}
+                value={address.city}
+                label="City"
+                name="city"
+                maxLength={100}
+              />
               <div className="pair">
-                <Field label="State" name="state" maxLength={50} />
-                <Field label="ZIP code" name="zip" maxLength={20} />
+                <Field
+                  key={"s" + activeGroup}
+                  value={address.state}
+                  label="State"
+                  name="state"
+                  maxLength={50}
+                />
+                <Field
+                  key={"z" + activeGroup}
+                  value={address.zip}
+                  label="ZIP code"
+                  name="zip"
+                  maxLength={20}
+                />
               </div>
               {blocked ? (
                 <p role="alert">
@@ -478,7 +639,8 @@ export default function ImportRoll({ data, run, busy, go, config }) {
                     records immediately.
                   </label>
                   <button className="primary" disabled={busy || !confirmation}>
-                    Import {fresh.length} {fresh.length === 1 ? "unit" : "units"}
+                    Import {fresh.length}{" "}
+                    {fresh.length === 1 ? "unit" : "units"}
                   </button>
                 </>
               )}

@@ -1,0 +1,142 @@
+.performance {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr);
+  gap: 16px 36px;
+  padding: 26px 0 17px;
+  border-bottom: 1px solid var(--line);
+}
+.performance h2 {
+  font-size: 21px;
+  margin: 0;
+}
+.performance .between {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.periodTabs {
+  display: flex;
+  gap: 3px;
+  border-radius: 9px;
+  background: #f5f1eb;
+  padding: 3px;
+}
+.periodTabs button,
+.rentGap select {
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  width: auto;
+}
+.periodTabs button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 3px #45241021;
+  color: var(--rust, #a14324);
+}
+.perfStats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 0;
+}
+.perfStats b {
+  display: block;
+  font: 500 clamp(17px, 1.55vw, 24px) var(--serif);
+  margin-top: 3px;
+}
+.performance p,
+.performance small,
+.performance summary {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.performance p {
+  margin: 6px 0;
+}
+.performance details {
+  grid-column: 1/-1;
+}
+.performance summary {
+  cursor: pointer;
+}
+.rentGap h3 {
+  font: 500 27px var(--serif);
+  margin: 14px 0 8px;
+}
+.rentGap h3 small {
+  font: 400 14px var(--sans, sans-serif);
+}
+.collectionMeter {
+  display: flex;
+  height: 9px;
+  gap: 1px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #eee8df;
+}
+.collectionMeter i:nth-child(1) {
+  background: #617357;
+}
+.collectionMeter i:nth-child(2) {
+  background: #9ca98d;
+}
+.collectionMeter i:nth-child(3) {
+  background: #d59b55;
+}
+.collectionMeter i:nth-child(4) {
+  background: #b5532c;
+}
+.collectionMeter i:nth-child(5) {
+  background: #998f81;
+}
+.gapRows {
+  max-height: 207px;
+  overflow: auto;
+}
+.gapRows button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 10px;
+  padding: 10px 1px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 13px;
+}
+.gapRows button:hover {
+  color: #af4b26;
+}
+.gapRows span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gapRows small {
+  display: block;
+  margin-top: 2px;
+}
+.gapRows button > b {
+  white-space: nowrap;
+}
+@media (max-width: 1050px) {
+  .performance {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .perfStats b {
+    font-size: 20px;
+  }
+}
+
+.collectionMeter i {
+  border-radius: 0;
+}
+@media (max-width: 800px) {
+  .heading .flex:has(.migrationShortcut) {
+    flex-wrap: wrap;
+  }
+  .heading .flex .migrationShortcut {
+    order: 3;
+    flex: 1 0 100%;
+  }
+}

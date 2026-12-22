@@ -1,5 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+// Match the UTC business date of the test PostgreSQL instance.
+process.env.TZ = "UTC";
 const base = process.env.TEST_URL || "http://localhost:3002";
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 const id = Date.now(),
@@ -1033,6 +1035,52 @@ try {
   assert(oldRows.includes("$75") && oldRows.includes("$350"));
   console.log(
     "Rent aging separates agency and resident balances across periods",
+  );
+  await nav(h, "Overview");
+  await h.getByText("Trailing 12 months").waitFor();
+  assert(
+    !(await h.locator(".performance").innerText()).includes("Invalid Date"),
+  );
+  const exportT12 = h.waitForEvent("download");
+  await click(h, "Export T12");
+  assert((await exportT12).suggestedFilename().includes("rental-performance"));
+  await click(h, "Rent");
+  await h.getByText("Potential", { exact: true }).waitFor();
+  await click(h, "Add property");
+  await h.getByLabel("Property memorandum").setInputFiles({
+    name: "listing.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "Property Name: Elm Court\n123 Main St, San Jose, CA 95112\nAverage rent: $2,100\nUnits: 3",
+    ),
+  });
+  await click(h, "Fill one unit");
+  assert.equal(await h.locator("[name=city]").inputValue(), "San Jose");
+  assert.equal(await h.locator("[name=rent]").inputValue(), "2100");
+  assert.equal(await h.locator("[name=available]").isChecked(), false);
+  await click(h, "Migrate from AppFolio");
+  await h.getByLabel("Rent roll CSV").setInputFiles({
+    name: "export.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      'Rent Roll\nProperty,Unit,Tenant,Lease From,Lease To,Rent,Market Rent,First Due\n"Elm - 123 Main St, San Jose, CA 95112",A,Vacant,,,,2200,\n"Maple - 55 Park St, San Jose, CA 95112",B,Vacant,,,,2300,\nTotals,,,,,,,',
+    ),
+  });
+  await h.getByText(/Review a property/).waitFor();
+  assert.equal(await h.locator("[name=address]").inputValue(), "123 Main St");
+  await h.getByLabel(/Property in file/).selectOption("1");
+  assert.equal(await h.locator("[name=address]").inputValue(), "55 Park St");
+  await h.locator(".importConfirm input").check();
+  await h.getByText("Edit row 1").click();
+  await h.getByLabel("Rent for row 1", { exact: true }).fill("2375");
+  assert.equal(await h.locator(".importConfirm input").isChecked(), false);
+  await h.locator(".importConfirm input").check();
+  await save(h, "Import 1 unit");
+  assert((await state(h)).properties.some((p) => p.rent_amount === 2375));
+  assert((await state(h)).groups.some((g) => g.building === "Maple"));
+  assert(!(await state(h)).groups.some((g) => g.building === "Elm"));
+  console.log(
+    "T12, memorandum prefill and multi-building AppFolio migration passed",
   );
   assert.deepEqual(errors, []);
   console.log(
