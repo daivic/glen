@@ -2,6 +2,10 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Rent deposit setup (sandbox)
+
+Migration 018 adds owner-scoped Stripe test destinations per complex. Units and Rent roll open hosted setup and show masked status. Go tests, disposable PostgreSQL with mocked Stripe and frontend build passed. Browser layout and real provider onboarding unverified. No live routing.
+
 ## Overview cash flow summary cards, Payments, and desktop typography
 
 - Replaced Overview cash flow deduction toggles with three fixed summary cards (`Cash flow` showing NOI before debt, `Revenue`, and an actionable `Expenses` link scoped to the active `Month` / `YTD` / `12M` range) with hover/focus chart highlighting and no series deselection (`frontend/Owner.jsx`, `frontend/CashflowStackChart.jsx`, `frontend/cashflowStack.js`, `frontend/cashflowStack.css`, `frontend/spending.js`).

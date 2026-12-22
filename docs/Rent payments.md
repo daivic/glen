@@ -6,6 +6,8 @@ Proposed product requirements for [P3 and P6](MVP%20Spec.md). The preview simula
 
 Make ACH the dependable default. Let residents choose from more eligible funding sources over time while owners receive USD and reconcile one ledger. Measure success by on-time settled rent, resident cost, failed and returned payments, automatic matching and minutes spent closing each property. Add a method when it improves access or collection outcomes without creating unexplained differences at close.
 
+Prioritize familiar tenant methods, then sustainable fee revenue, then additional choices. Preserve bank-initiated ACH alongside in-app debit. The owner chooses a destination for all units in a complex; tenants never supply the recipient. Migration 018 tests one Stripe Express account per complex, not a live provider decision.
+
 | Priority | Resident or manager experience | Required controls |
 | --- | --- | --- |
 | Foundation | One-time ACH debit and optional recurring ACH from eligible checking, savings and cash management accounts. Offer manual bank verification where supported. | Record authorization, amount or limit, schedule and cancellation. Provide a receipt and notices. Recheck the resident balance before debit. Skip paid installments and prevent overlapping retries. |

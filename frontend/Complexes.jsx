@@ -13,6 +13,7 @@ import { money, date, today, Row, Empty, Tag } from "./common";
 import { Listings } from "./Listings";
 import { Documents } from "./Documents";
 import Performance, { usePerformance } from "./Performance";
+import RentBank from "./RentBank";
 import RentRoll from "./RentRoll";
 import SpendingExplorer from "./SpendingExplorer.jsx";
 import CalendarView, {
@@ -1094,6 +1095,7 @@ function Landing(ctx) {
               setFilter={setUnitFilter}
             />
           )}
+      {(tab === "Units" || tab === "Rent roll") && <RentBank complex={c} />}
       {tab === "Rent roll" && (
         <>
           {missingRentLabel && <p className="cxMissing">{missingRentLabel}</p>}
