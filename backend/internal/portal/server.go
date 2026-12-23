@@ -78,7 +78,7 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if path == "config" {
-		reply(w, map[string]bool{"authenticated": s.identity(r) != "", "demo": demo, "private": Private(), "stripe": stripeEnabled(), "ach": achEnabled()})
+		reply(w, map[string]bool{"authenticated": s.identity(r) != "", "demo": demo, "private": Private(), "stripe": stripeEnabled(), "ach": achEnabled(), "neighbors": true})
 		return
 	}
 	if demo && (path == "demo" || path == "renter") && r.Method == "POST" {
@@ -124,6 +124,10 @@ func (s server) api(w http.ResponseWriter, r *http.Request) {
 	u := s.identity(r)
 	if u == "" {
 		http.Error(w, "Please sign in again", 401)
+		return
+	}
+	if path == "neighbors" {
+		s.neighbors(w, r, u)
 		return
 	}
 	if path == "rent-bank" {

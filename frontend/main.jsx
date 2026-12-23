@@ -72,6 +72,7 @@ import {
   Parts,
   formatUnitName,
 } from "./common";
+import Neighbors from "./Neighbors";
 import ResidentHome from "./ResidentHome";
 import Repairs from "./Repairs";
 const Complexes = React.lazy(() => import("./Complexes"));
@@ -98,6 +99,7 @@ const listing = params.get("listing");
 const icons = {
   Overview: LayoutDashboard,
   Home: House,
+  Neighbors: Users,
   Listings: Megaphone,
   Valuation: Calculator,
   Documents: FolderOpen,
@@ -375,7 +377,8 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
   const [prompt, setPrompt] = useState(null);
   const [rentOnly, setRentOnly] = useState(false);
   const [page, setPage] = useState(
-      params.has("payment") ? "Payments" : initialComplex ? "Properties" : home,
+      params.has("payment") ? "Payments" : initialComplex ? "Properties" :
+      !host && config.neighbors && location.hash === "#neighbors" ? "Neighbors" : home,
     ),
     [modal, setModal] = useState(null),
     [filter, setFilter] = useState(initialComplex?.id || "All"),
@@ -799,7 +802,7 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
         ["Maintenance", "Messages", "Notifications", "Documents"],
       ]
     : [
-        ["Home", "Payments", "Maintenance", "Leases", "Documents", "Messages", "Notifications"],
+        ["Home", "Payments", "Maintenance", "Leases", "Documents", "Messages", ...(config.neighbors ? ["Neighbors"] : []), "Notifications"],
         ["Find a home", "Applications"],
       ];
   const navOrder = nav.flat();
@@ -1226,7 +1229,9 @@ function Workspace({ data, role, config, refresh, login, switchRole }) {
             />
           )}
           <React.Activity mode={showTopLevelCalendar ? "hidden" : "visible"}>
-          {!host && page === "Home" ? (
+          {!host && page === "Neighbors" ? (
+            <Neighbors key={user} {...{ user, config }} />
+          ) : !host && page === "Home" ? (
             <ResidentHome {...context} />
           ) : page === "Payments" ? (
             <Payments

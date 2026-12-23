@@ -10,6 +10,12 @@ The private pilot is a nine-unit apartment scenario with synthetic residents and
 
 In a separate synthetic demo, use `/?demo=renter` while signed out or Settings → Open renter demo. Renter accounts with a lease land on Home; accounts without one start under Home hunting. Check the selected lease, resident-only due balance, next posted bill, payment detail or receipt, request form, documents and account switching at desktop and phone widths. Home never creates a charge. Demo autopay previews a schedule only; it is not authorization, a bank debit or a background payment job. See the payment gates below for real recurring payments.
 
+## Neighbors
+
+Apply `020_neighbors.sql` after migration 019. On a disposable synthetic demo only, optionally run `backend/scripts/demo_neighbors.sql` after `demo.sql`. Renter → Neighbors opens an independent room per building for current leases only. Standalone homes and applicants have no room. Members can read the last 80 posts, including posts from before move-in. Every read and write checks the current lease; host ownership does not confer chat access. Separate from Messages, exports and notifications.
+
+Aliases are random per account and building, not full anonymity. The database retains the account mapping for moderation. Reports enter `neighbor_reports` for manual operator review; there is no automatic enforcement or owner dashboard. Authors can clear their post text. Before a public launch, assign a moderator, define retention and test the report queue. The shared renter demo account is public; never use real content there.
+
 ## Payment decisions
 
 Read [Rent collection and Glen revenue](Rent%20payments.md) and the [pilot gates](MVP%20Spec.md) before changing checkout or settlement. ACH comes first. Additional methods must preserve USD reconciliation. Provider candidates and hypothetical margins are proposals. No new processing or fees were enabled by this specification.

@@ -2,6 +2,11 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Residents-only Neighbors chat
+
+- Added a separate renter discussion per complex with random building-specific aliases, own-post removal, reports, a 600-character limit and a ten-post-per-minute cap. Migration 020 and the authenticated Neighbors API keep attribution separate from the shared portal state. Includes optional synthetic demo posts.
+- Added PostgreSQL coverage for membership, expiry, account isolation, moderation actions and rate limits. Operators still need to review reports manually; shared demo accounts are not private.
+
 ## Desktop Overview reporting period and Insights cleanup
 
 - Replaced the Overview header month picker and cash-card period selector (`frontend/Overview.jsx`, `frontend/Owner.jsx`) with a shared reporting-period control offering `Month` (current business month by default, abbreviated month label for historical selections with a picker), `YTD`, and `12 months` through the current business month.

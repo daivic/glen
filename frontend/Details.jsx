@@ -62,6 +62,7 @@ function Info({ values }) {
   );
 }
 function CommandPalette({
+  config,
   host,
   user,
   data,
@@ -103,7 +104,7 @@ function CommandPalette({
           "Books",
           "Expenses",
         ]
-      : ["Home", "Find a home"]
+      : ["Home", ...(config.neighbors ? ["Neighbors"] : []), "Find a home"]
   )
     .concat([
       "Payments",
@@ -797,6 +798,7 @@ export default function Details({
     case "Search":
       return (
         <CommandPalette
+          config={config}
           {...{
             host,
             user,
