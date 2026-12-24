@@ -2,6 +2,12 @@
 
 Newest first. Each entry describes shipped source, not live deployment. See Git history for per-file changes.
 
+## Desktop first-property onboarding and address suggestions
+
+- Simplified empty desktop Overview to a large **Upload property docs for auto parsing** button with a small **or add manually** action below. Uploading one searchable PDF, JPG, PNG or TXT file (up to 8 MB; TXT up to 500,000 bytes, images up to 20 MP, first 50 PDF pages) parses locally without retaining the original and opens an editable, unsaved **Add property** draft directly. **or add manually** opens **Add property** with address autocomplete plus rent roll and AppFolio import entry points.
+- Added authenticated U.S. address typeahead (`POST /api/onboarding` `kind` `"suggest"` via `GLEN_PHOTON_URL`, capped at 5) alongside saved owner addresses in **Add property**, with keyboard/click prefill of editable, unsaved fields and explicit U.S. Census lookup (`kind` `"address"`) on Enter when no candidate is highlighted. External typeahead is disabled unless `GLEN_PHOTON_URL` is configured or running non-private `GLEN_DEMO=1` (public Photon is blocked outside demo); provider matches may omit fields such as ZIP code and require OpenStreetMap attribution (© OpenStreetMap contributors, ODbL). Passed `GLEN_PHOTON_URL` through `docker-compose.yml` and updated `README.md`, `DOCKER.md` and `docs/HANDOFF.md`. No database migration.
+- Verification: `go test ./...` and `go vet ./...`, focused address `-race` test, migrated isolated PostgreSQL `TestRentHistory` (complex creation), frontend unit tests, production web build, `docker compose config`, and one live public landmark smoke lookup prefilling 4 address fields with no writes. Full DB-writing `flow.mjs` was not run.
+
 ## Residents-only Neighbors chat
 
 - Added a separate renter discussion per complex with random building-specific aliases, own-post removal, reports, a 600-character limit and a ten-post-per-minute cap. Migration 020 and the authenticated Neighbors API keep attribution separate from the shared portal state. Includes optional synthetic demo posts.

@@ -83,6 +83,15 @@ Keep backups encrypted and outside the source tree. They contain personal inform
 
 The authenticated /api/sales endpoint queries Connecticut OPM or NYC Finance over HTTPS. Allow outbound connections to data.ct.gov and data.cityofnewyork.us. To enable additional US addresses, set RENTCAST_API_KEY on the server and allow api.rentcast.io. Requests may incur provider fees. Restrict access and rate-limit the route before enabling a paid key. The demo uses only the free public feeds. Glen sends the address only when the owner requests a lookup. Mortgage terms and valuation history stay in the private database.
 
+## Address suggestions
+
+The authenticated `POST /api/onboarding` endpoint accepts `kind` `"suggest"` with `address` and returns a JSON array of U.S. address candidates. Set `GLEN_PHOTON_URL` to a complete, trusted Photon endpoint URL (passed through `docker-compose.yml`).
+
+- **Default behavior:** External typeahead is off by default. Private (`GLEN_PRIVATE=1`) and production deployments must configure a dedicated or self-hosted Photon instance, or leave `GLEN_PHOTON_URL` empty to keep typeahead disabled.
+- **Demo fallback:** The public Photon endpoint (`https://photon.komoot.io/api/`) is used only as an occasional fallback for non-private `GLEN_DEMO=1` instances. Do not send private or production traffic to the public server; follow [Photon's usage policy](https://photon.komoot.io/) and self-host for private or sustained traffic.
+- **Data flow and fallback:** Typed address text is sent to the configured Photon endpoint as you type only when suggestions are enabled. Explicit `kind` `"address"` lookup via the U.S. Census geocoder (`geocoding.geo.census.gov`) and manual address entry remain available regardless.
+- **Attribution:** Photon results derive from OpenStreetMap data (© OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright)).
+
 ## Partner inventory feed
 
 Under **Listings → Partner inventory feed**, create a read-only bearer key for a trusted integration. Store the key securely. It covers the signed-in owner’s entire tracked external inventory. Glen stores a digest and shows the plaintext once. Revoke access there when the integration ends. Never share a demo key with a production service.

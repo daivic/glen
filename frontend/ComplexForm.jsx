@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { Field, Amount } from "./common";
-import PropertyStart from "./PropertyStart";
+import { PropertyAddressBlock } from "./PropertyStart";
 
-export default function ComplexForm({ open, submit, run, x }) {
+export default function ComplexForm({ open, submit, run, x, existingProperties }) {
   const [count, setCount] = useState(x.units || ""),
     [labels, setLabels] = useState("");
   const units = labels.trim()
@@ -32,11 +32,31 @@ export default function ComplexForm({ open, submit, run, x }) {
         <button
           type="button"
           className="link"
-          onClick={() => open("Add property", { ...x, single: true })}
+          onClick={(e) => {
+            const els = e.currentTarget.form?.elements;
+            open("Add property", {
+              ...x,
+              ...(els?.address ? { address_line1: els.address.value.trim() } : {}),
+              ...(els?.city ? { city: els.city.value.trim() } : {}),
+              ...(els?.state ? { state: els.state.value.trim() } : {}),
+              ...(els?.zip ? { zip_code: els.zip.value.trim() } : {}),
+              single: true,
+            });
+          }}
         >
           Single unit or home
         </button>
       </div>
+      <PropertyAddressBlock
+        label="Street address"
+        maxLength={210}
+        initial={x}
+        existingProperties={existingProperties}
+        stripUnit
+        complex
+        open={open}
+        onCount={setCount}
+      />
       <div className="pair">
         <Field
           label="Complex name"
@@ -63,32 +83,12 @@ export default function ComplexForm({ open, submit, run, x }) {
         optional
         onChange={(e) => setLabels(e.target.value)}
       />
-      {x.source ? (
-        <small>{x.source}. Review these details before creating units.</small>
-      ) : (
-        <PropertyStart open={open} complex onCount={setCount} />
-      )}
-      <Field
-        label="Street address"
-        name="address"
-        value={x.address_line1}
-        maxLength={210}
-      />
-      <div className="triple">
-        <Field label="City" name="city" value={x.city} />
-        <Field label="State" name="state" value={x.state} />
-        <Field label="ZIP code" name="zip" value={x.zip_code} />
-      </div>
       <Amount
         label="Monthly asking rent per unit ($)"
         name="rent"
         optional
         placeholder="Set individually later"
       />
-      <small>
-        Units start off market. You can edit rent, bedrooms and availability in
-        each unit.
-      </small>
     </>,
   );
 }

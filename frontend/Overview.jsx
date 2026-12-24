@@ -3,7 +3,6 @@ import Owner, { formatPeriodRange } from "./Owner.jsx";
 import { Directory } from "./Complexes";
 import React, { useMemo, useState } from "react";
 import {
-  ArrowRight,
   ChevronDown,
   ChevronRight,
   KeyRound,
@@ -195,28 +194,25 @@ export default function Overview(ctx) {
   );
   if (!props.length)
     return (
-      <section className="welcomeProperty">
-        <div>
-          <h2>Bring your first property into Glen</h2>
-          <p>
-            Find a U.S. address, upload an offering memorandum or bring over an
-            AppFolio rent roll. Review the details before you save.
-          </p>
-          <PropertyStart open={open} welcome />
-          <button className="link" onClick={() => open("Add property")}>
-            Enter details manually <ArrowRight size={15} />
-          </button>
-          {ctx.data.reviews?.some((r) => !r.outgoing) && (
-            <p>
-              Reviewing someone else’s books? Open{" "}
-              <button className="link" onClick={() => go("Books", "Sharing")}>
-                Shared reports
-              </button>
-            </p>
-          )}
-        </div>
-        <img src="/hills.svg" alt="" />
-      </section>
+      <>
+        <section className="welcomeProperty">
+          <div className="welcomePropertyBody">
+            <PropertyStart open={open} welcome />
+          </div>
+          <img src="/hills.svg" alt="" />
+        </section>
+        {ctx.data.reviews?.some((r) => !r.outgoing) && (
+          <div className="welcomeSharedLink">
+            <button
+              type="button"
+              className="link"
+              onClick={() => go("Books", "Sharing")}
+            >
+              Shared reports
+            </button>
+          </div>
+        )}
+      </>
     );
   return (
     <>

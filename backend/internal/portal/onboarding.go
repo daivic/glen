@@ -234,6 +234,10 @@ func (s server) onboarding(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Check the input or file size.", 400)
 		return
 	}
+	if a.Kind == "suggest" {
+		reply(w, addressSuggest(r.Context(), a.Address))
+		return
+	}
 	if a.Kind == "address" {
 		if len(a.Address) < 5 || len(a.Address) > 220 {
 			http.Error(w, "Enter a street, city and state.", 422)

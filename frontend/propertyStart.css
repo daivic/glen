@@ -1,0 +1,450 @@
+/* First property onboarding & Add property typeahead */
+
+.welcomeProperty {
+  min-height: 320px;
+  overflow: hidden;
+}
+
+.welcomeProperty > img {
+  border-radius: 0 17px 17px 0;
+}
+
+.welcomePropertyBody {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+}
+
+.welcomeStart {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+}
+
+.welcomeFileInput {
+  display: none;
+}
+
+button.welcomeUploadBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 15px 24px;
+  border-radius: 12px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  background: #b3502a;
+  border: 1px solid #a64622;
+  color: #fffdf9;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(179, 80, 42, 0.18);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 120ms ease;
+}
+
+button.welcomeUploadBtn svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+button.welcomeUploadBtn:hover:not(:disabled) {
+  background: #984120;
+  border-color: #8c3a1b;
+  box-shadow: 0 4px 12px rgba(152, 65, 32, 0.22);
+}
+
+button.welcomeUploadBtn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button.welcomeUploadBtn:focus-visible {
+  outline: 2px solid #d99370;
+  outline-offset: 3px;
+}
+
+button.welcomeUploadBtn:disabled {
+  opacity: 0.68;
+  cursor: progress;
+}
+
+button.welcomeManualBtn {
+  background: none;
+  border: 0;
+  padding: 4px 8px;
+  margin: 0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: color 140ms ease;
+}
+
+button.welcomeManualBtn:hover {
+  color: #8f4120;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.welcomeManualBtn:focus-visible {
+  outline: 2px solid rgba(182, 85, 45, 0.45);
+  outline-offset: 2px;
+}
+
+.welcomeStatus {
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.welcomeStatus--error {
+  color: #9b351e;
+}
+
+.welcomeSharedLink {
+  max-width: 1060px;
+  margin: -24px auto 24px;
+  text-align: center;
+}
+
+.propertyStartClean {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.propertyStartClean--compact {
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* Typeahead combobox */
+.addrBox {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.addrLabel {
+  display: block;
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--ink);
+  margin: 0;
+}
+
+.addrControl {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.addrIcon {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+  opacity: 0.72;
+  pointer-events: none;
+  flex: none;
+}
+
+.addrControl input {
+  width: 100%;
+  min-width: 0;
+  padding-left: 36px;
+  padding-right: 34px;
+  background: #fffdf9;
+  border: 1px solid #dfd6ca;
+  border-radius: 9px;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+.addrControl input:hover:not(:focus) {
+  border-color: #cbbba9;
+}
+
+.addrControl input:focus {
+  background: #ffffff;
+  border-color: var(--terracotta);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(182, 85, 45, 0.16);
+}
+
+.addrSpinner {
+  position: absolute;
+  right: 11px;
+  color: var(--terracotta);
+  pointer-events: none;
+  animation: addrSpin 900ms linear infinite;
+}
+
+@keyframes addrSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Anchored suggestion popover */
+.addrPopover {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 5px);
+  z-index: 40;
+  background: #fffdf9;
+  border: 1px solid #dfd5c8;
+  border-radius: 10px;
+  box-shadow:
+    0 10px 26px rgba(50, 41, 33, 0.1),
+    0 2px 6px rgba(50, 41, 33, 0.05);
+  overflow: hidden;
+}
+
+.addrMenu {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 248px;
+  overflow-y: auto;
+  display: grid;
+  gap: 2px;
+}
+
+.addrOption {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+
+.addrOption:hover,
+.addrOption.is-active {
+  background: #f5ede2;
+}
+
+.addrOptionMain {
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.addrOptionMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.addrOptionSub {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.addrOptionBadge {
+  font-size: 11px;
+  font-weight: 560;
+  color: #8f4120;
+  background: #f3e4d4;
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.addrOptionBadge--muted {
+  color: var(--muted);
+  background: #efe7dc;
+}
+
+.addrStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.addrInlineAction {
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #984521;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.addrInlineAction:hover {
+  color: #7c3114;
+  text-decoration: underline;
+}
+
+.addrAttr {
+  border-top: 1px solid var(--line);
+  padding: 5px 11px;
+  background: #faf6f0;
+  text-align: right;
+  font-size: 11px;
+}
+
+.addrAttr a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.addrAttr a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* Understated secondary actions row (no middots, no paragraphs) */
+.startSecondary {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.startSecondary .startAction,
+.startSecondary label.startAction,
+.startSecondary button.startAction {
+  position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  width: auto;
+  min-height: 0;
+  line-height: 1.3;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  margin: 0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 5px;
+  transition: color 140ms ease;
+}
+
+.startSecondary .startAction svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.startSecondary .startAction:hover,
+.startSecondary label.startAction:hover,
+.startSecondary button.startAction:hover {
+  color: #8f4120;
+}
+
+.startSecondary .startAction:focus-within,
+.startSecondary .startAction:focus-visible {
+  outline: 2px solid rgba(182, 85, 45, 0.45);
+  outline-offset: 3px;
+}
+
+.startSecondary .startAction input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+}
+
+.startStatus {
+  font-size: 12.5px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.memoCard {
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 7px;
+}
+
+.memoCardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.memoCardTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.memoCardSource {
+  font-size: 11.5px;
+  color: var(--muted);
+  flex: none;
+}
+
+.memoCardMeta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.memoCardActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 950px) {
+  .welcomeProperty {
+    min-height: 0;
+  }
+  .welcomeProperty > img {
+    border-radius: 17px 17px 0 0;
+  }
+  .welcomeSharedLink {
+    margin: 0 auto 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addrSpinner {
+    animation: none;
+  }
+}

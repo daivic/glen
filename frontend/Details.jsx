@@ -1,6 +1,6 @@
 import { residentShare } from "./collectionsChart";
 import ComplexForm from "./ComplexForm";
-import PropertyStart from "./PropertyStart";
+import { PropertyAddressBlock } from "./PropertyStart";
 import TermActions from "./TermActions";
 import ImportRoll from "./ImportRoll.jsx";
 import { BillForm } from "./Bills";
@@ -907,7 +907,12 @@ export default function Details({
     case "Add unit":
     case "Edit property":
       if (title === "Add property" && !x.single)
-        return <ComplexForm {...{ open, submit, run, x }} />;
+        return (
+          <ComplexForm
+            {...{ open, submit, run, x }}
+            existingProperties={props}
+          />
+        );
       const group = data.groups.find((g) => g.property_id === property);
       const unitMode = title === "Add unit";
 
@@ -946,12 +951,13 @@ export default function Details({
         );
       })(
         <>
-          {x.source ? (
-            <p>
-              {x.source}. Review before saving. This unit starts off market.
-            </p>
-          ) : (
-            !unitMode && !x.property_id && <PropertyStart open={open} />
+          {!unitMode && !x.property_id && (
+            <PropertyAddressBlock
+              label="Street address and unit"
+              initial={x}
+              existingProperties={props}
+              open={open}
+            />
           )}
           <div className="pair">
             <Field
@@ -996,16 +1002,20 @@ export default function Details({
               value={data.groups.find((g) => g.property_id === property)?.unit}
             />
           </div>
-          <Field
-            label="Street address and unit"
-            name="address"
-            value={x.address_line1}
-          />
-          <div className="triple">
-            <Field label="City" name="city" value={x.city} />
-            <Field label="State" name="state" value={x.state} />
-            <Field label="ZIP code" name="zip" value={x.zip_code} />
-          </div>
+          {(unitMode || Boolean(x.property_id)) && (
+            <>
+              <Field
+                label="Street address and unit"
+                name="address"
+                value={x.address_line1}
+              />
+              <div className="triple">
+                <Field label="City" name="city" value={x.city} />
+                <Field label="State" name="state" value={x.state} />
+                <Field label="ZIP code" name="zip" value={x.zip_code} />
+              </div>
+            </>
+          )}
           <div className="pair">
             <Amount
               label="Monthly rent ($)"
